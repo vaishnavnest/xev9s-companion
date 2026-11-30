@@ -51,7 +51,7 @@ The backend communicates vehicle telemetry across the WebSocket using flat snake
 }
 ```
 
-The Flutter client's `WebSocketRealtimeService` automatically maps these frames directly into `RealtimeEvent` (with `RealtimeEventType.vehicleStatus`), and falls back to decoding structured envelope frames:
+The Flutter client's `WebSocketRealtimeService` automatically maps flat `TelemetryResponse` frames directly into `RealtimeEvent` (with `RealtimeEventType.vehicleStatus`), supports backend `charging_update` payloads (`{ "type": "charging_update", "vehicle_id": ..., "event": {...}, "session": {...} }`), and decodes structured envelope frames:
 ```json
 {
   "event": "<event_name>",
@@ -60,6 +60,7 @@ The Flutter client's `WebSocketRealtimeService` automatically maps these frames 
   "data": { ... }
 }
 ```
+*(Both `vehicleId` and `vehicle_id` are accepted by `RealtimeEvent.fromJson`.)*
 
 ### 2.2 Supported Event Catalog
 
@@ -67,12 +68,13 @@ The Flutter client's `WebSocketRealtimeService` automatically maps these frames 
 |----------------------|-------------------|-----------------|
 | Telemetry Stream | `TelemetryResponse` (flat snake_case) | Evaluates latest telemetry, updating battery, location, range, lock, and state. |
 | `vehicle.status` | `VehicleStatus` | Replaces active telemetry state if `lastUpdatedAt` or `timestamp` is newer. |
-| `vehicle.location` | `VehicleLocation` | Updates active vehicle location in `vehicleLocationProvider` if `reportedAt` or `timestamp` is newer. |
-| `charging.updated` | `ChargingOverview` | Merges active charging state, power in kW, battery percentage, target percentage, schedule, and current session ID. |
-| `command.updated` | `Command` | Realtime progress updates for remote lock/climate commands (lifecycle: `SUBMITTED` $\to$ `ACCEPTED` $\to$ `EXECUTING` $\to$ `SUCCEEDED` / `FAILED` / `TIMED_OUT`). |
+| `vehicle.location` | `VehicleLocation` | Updates active vehicle location in `vehicleLocationProvider` if `reportedAt` or `timestamp` is newer (also fed by `vehicle.status` coordinates). |
+| `charging.updated` / `charging_update` | `ChargingOverview` / `{ event, session }` | Merges active charging state, power in kW, battery percentage, target percentage, schedule, and current session ID; invalidates `chargingSessionsProvider` on session completion/change. |
+| `command.updated` / `command_updated` | `Command` | Realtime progress updates for remote lock/climate commands (lifecycle: `SUBMITTED` $\to$ `ACCEPTED` $\to$ `EXECUTING` $\to$ `SUCCEEDED` / `FAILED` / `TIMED_OUT`). |
+| `trip.completed` | `TripDetail` summary envelope | Emitted when an active trip finishes; triggers `TripsNotifier` and matching `TripDetailNotifier` to refresh trip data. |
 | `connectivity.changed` | `ConnectivityStatus` | Updates vehicle connectivity (`ONLINE` / `OFFLINE`), toggles `isStale`, and nulls live-only fields (speed, charging power). |
 
-### 2.2 Vehicle Location Event (`vehicle.location`)
+### 2.3 Vehicle Location Event (`vehicle.location`)
 
 The `vehicle.location` event transmits geospatial coordinates and status updates for the vehicle location tracking feature (UC-03):
 
@@ -99,7 +101,7 @@ The `vehicle.location` event transmits geospatial coordinates and status updates
 - **Coordinate Validation:** Coordinates are only valid when `latitude` $\in [-90, 90]$ and `longitude` $\in [-180, 180]$. Out-of-range coordinates are rejected safely without crashing.
 - **Ordering & Filtering:** Events for mismatched vehicles or with timestamps older than the currently held `reportedAt` are discarded.
 
-### 2.3 Charging Update Event (`charging.updated`)
+### 2.4 Charging Update Event (`charging.updated` / `charging_update`)
 
 The `charging.updated` event transmits real-time telemetry updates for the active charging status (UC-04):
 
@@ -139,7 +141,35 @@ The `charging.updated` event transmits real-time telemetry updates for the activ
   - **Organic Power Surge Animation:** Active exclusively when `isCharging: true`, displaying an organic power surge flowing across the active segments with a pulsing charging tip.
   - **State-Aware Status Chip:** The status chip label, background, border, and indicator dot adapt to match the exact charging state (`Charging`, `Charging complete`, `Plugged in - not charging`, `Paused`, `Interrupted`, `Not plugged in`).
 
-### 2.4 Unknown & Forward-Compatible Events
+### 2.5 Trip Completed Event (`trip.completed`)
+
+When an active trip transitions to a terminal state (`parked`, `charging`, or `interrupted`), the backend (`trip_runtime.py`) broadcasts a `trip.completed` envelope:
+
+```json
+{
+  "event": "trip.completed",
+  "vehicle_id": "veh_9S0001",
+  "timestamp": "2026-11-27T10:15:00.000Z",
+  "data": {
+    "trip_id": "trip_001",
+    "status": "completed",
+    "started_at": "2026-11-27T09:45:00.000Z",
+    "ended_at": "2026-11-27T10:15:00.000Z",
+    "distance_km": 18.4,
+    "duration_seconds": 1800,
+    "average_speed_kmh": 36.8,
+    "energy_consumed_kwh": 3.2,
+    "start_location": { "latitude": 12.9716, "longitude": 77.5946 },
+    "end_location": { "latitude": 12.9352, "longitude": 77.6245 }
+  }
+}
+```
+
+- **Frontend Handling:**
+  - `TripsNotifier` (`trips_provider.dart`) listens for `trip.completed` for the active vehicle (as well as `vehicle.status` transitions from `DRIVING` to non-driving and `onResync` signals) and refreshes the first page of trips.
+  - `TripDetailNotifier` (`trip_detail_provider.dart`) refreshes the active trip detail view when a matching `trip_id` (or vehicle-level event without `trip_id`) arrives.
+
+### 2.6 Unknown & Forward-Compatible Events
 The client's JSON decoder is intentionally tolerant:
 - Unknown event types map to `RealtimeEventType.unknown` without throwing an exception or disconnecting the socket.
 - Malformed payloads are discarded cleanly and logged to debug output.
@@ -214,13 +244,13 @@ The following questions have been identified during implementation and verificat
 
 ---
 
-## 8. Trips & History (UC-06) Backend & Realtime Confirmation Items
+## 8. Trips & History (UC-06) Backend & Realtime Integration
 
-Please confirm the following contract and behaviour details for `GET /vehicles/{vehicle_id}/trips` and `GET /vehicles/{vehicle_id}/trips/{trip_id}`:
+Contract and realtime behavior for `GET /vehicles/{vehicle_id}/trips`, `GET /vehicles/{vehicle_id}/trips/{trip_id}`, and `trip.completed`:
 
-1. **Ongoing Trips in List:** Do active/in-progress trips appear in `GET /vehicles/{vehicle_id}/trips` with status `ongoing` (or `ONGOING`) and `null` end fields (`ended_at`, `end_location`, `duration_seconds`, `energy_consumed_kwh`)?
-2. **Route Ordering & Limits:** Are `route` points guaranteed to be ordered chronologically, what is the maximum number of points returned per trip, and does the list endpoint ever return `route` arrays?
-3. **UTC Filtering:** Are `from` and `to` query parameters interpreted as UTC instants and filtered against `started_at`?
-4. **Units:** Confirm that `distance_km` is in kilometers (`km`), `energy_consumed_kwh` is in kilowatt-hours (`kWh`), and `average_speed_kmh` is in `km/h`.
-5. **Trip Detection Rules:** What are the trip start/end detection rules (e.g., minimum distance, minimum duration, or ignition/gear transitions)?
-6. **Realtime Events for Trips:** Will a dedicated realtime WebSocket event (e.g. `trip.started` / `trip.completed`) be added later, or should the client continue relying on `vehicle.status` (`DRIVING` $\to$ non-driving) and `onResync`?
+1. **Ongoing Trips in List:** Active/in-progress trips appear in `GET /vehicles/{vehicle_id}/trips` with `status: "ongoing"` and `null` end fields (`ended_at`, `end_location`, `duration_seconds`, `energy_consumed_kwh`). While viewing an ongoing trip, `TripsNotifier` and `TripDetailNotifier` auto-refresh on a periodic timer only while the screen is visible.
+2. **Route Ordering & GPS Samples:** Route points are appended chronologically as driving telemetry arrives (`latitude`, `longitude`, `timestamp`, `speed_kmh`) and returned in `GET /vehicles/{vehicle_id}/trips/{trip_id}` (`TripDetail`).
+3. **UTC Filtering:** `from` and `to` query parameters are normalized to UTC instants and filtered against `started_at`.
+4. **Units:** `distance_km` is in kilometers (`km`), `energy_consumed_kwh` is in kilowatt-hours (`kWh`), and `average_speed_kmh` is in `km/h`.
+5. **Trip Detection Rules:** Managed by `TripLifecycleManager` (`backend/app/services/trip_lifecycle.py`): telemetry with `operating_state == "driving"` (`TRIP_START_STATE`) starts an active trip if none exists and appends route points; transitions to `"parked"` (`TRIP_END_STATE`), `"charging"`, or `"interrupted"` complete the active trip, compute distance/duration/average speed/energy consumed, and trigger `trip.completed`.
+6. **Realtime Events for Trips:** `trip.completed` is broadcast over WebSocket by `backend/app/services/trip_runtime.py`. Frontend `TripsNotifier` refreshes on `trip.completed`, `vehicle.status` (`DRIVING` $\to$ non-driving), and `onResync`; `TripDetailNotifier` refreshes on matching `trip.completed`.
