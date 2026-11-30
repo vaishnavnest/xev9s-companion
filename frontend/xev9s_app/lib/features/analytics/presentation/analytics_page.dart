@@ -81,17 +81,6 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
     final analyticsAsync = ref.watch(analyticsProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Driving & Energy'),
-        actions: [
-          TextButton.icon(
-            key: const Key('analytics_reports_nav_btn'),
-            onPressed: () => context.go('/analytics/reports'),
-            icon: const Icon(Icons.description_outlined),
-            label: const Text('Reports'),
-          ),
-        ],
-      ),
       body: AsyncValueView<AnalyticsState>(
         value: analyticsAsync,
         onRetry: () => ref.read(analyticsProvider.notifier).refresh(),
@@ -218,60 +207,102 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
         ? AnalyticsViewModel.formatPeriodSubtitle(state.summary!.period)
         : null;
 
-    final periodSelector = Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        _PeriodChip(
-          key: const Key('analytics_period_day'),
-          label: 'Day',
-          selected: state.query.period == AnalyticsPeriodType.day,
-          onSelected: () {
-            setState(() => _customValidationError = null);
-            ref
-                .read(analyticsProvider.notifier)
-                .setPreset(AnalyticsPeriodType.day);
-          },
+    final periodSelector = Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: 0.5),
         ),
-        _PeriodChip(
-          key: const Key('analytics_period_week'),
-          label: 'Week',
-          selected: state.query.period == AnalyticsPeriodType.week,
-          onSelected: () {
-            setState(() => _customValidationError = null);
-            ref
-                .read(analyticsProvider.notifier)
-                .setPreset(AnalyticsPeriodType.week);
-          },
-        ),
-        _PeriodChip(
-          key: const Key('analytics_period_month'),
-          label: 'Month',
-          selected: state.query.period == AnalyticsPeriodType.month,
-          onSelected: () {
-            setState(() => _customValidationError = null);
-            ref
-                .read(analyticsProvider.notifier)
-                .setPreset(AnalyticsPeriodType.month);
-          },
-        ),
-        _PeriodChip(
-          key: const Key('analytics_period_custom'),
-          label: 'Custom...',
-          selected: state.query.period == AnalyticsPeriodType.custom,
-          onSelected: () => _selectCustomRange(state),
-        ),
-      ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _PeriodChip(
+              key: const Key('analytics_period_day'),
+              label: 'Day',
+              selected: state.query.period == AnalyticsPeriodType.day,
+              onSelected: () {
+                setState(() => _customValidationError = null);
+                ref
+                    .read(analyticsProvider.notifier)
+                    .setPreset(AnalyticsPeriodType.day);
+              },
+            ),
+          ),
+          Expanded(
+            child: _PeriodChip(
+              key: const Key('analytics_period_week'),
+              label: 'Week',
+              selected: state.query.period == AnalyticsPeriodType.week,
+              onSelected: () {
+                setState(() => _customValidationError = null);
+                ref
+                    .read(analyticsProvider.notifier)
+                    .setPreset(AnalyticsPeriodType.week);
+              },
+            ),
+          ),
+          Expanded(
+            child: _PeriodChip(
+              key: const Key('analytics_period_month'),
+              label: 'Month',
+              selected: state.query.period == AnalyticsPeriodType.month,
+              onSelected: () {
+                setState(() => _customValidationError = null);
+                ref
+                    .read(analyticsProvider.notifier)
+                    .setPreset(AnalyticsPeriodType.month);
+              },
+            ),
+          ),
+          Expanded(
+            child: _PeriodChip(
+              key: const Key('analytics_period_custom'),
+              label: 'Custom...',
+              selected: state.query.period == AnalyticsPeriodType.custom,
+              onSelected: () => _selectCustomRange(state),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final reportsButton = OutlinedButton.icon(
+      key: const Key('analytics_reports_nav_btn'),
+      onPressed: () => context.go('/analytics/reports'),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(120, 48),
+        backgroundColor: colors.surface,
+        foregroundColor: colors.primary,
+        side: BorderSide(color: colors.primary.withValues(alpha: 0.45)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      ),
+      icon: const Icon(Icons.description_outlined, size: 18),
+      label: const Text('Reports'),
     );
 
     final generateButton = FilledButton.icon(
       key: const Key('analytics_generate_report_btn'),
       onPressed: () => _openReportSheet(state),
-      style: FilledButton.styleFrom(minimumSize: const Size(160, 48)),
-      icon: const Icon(Icons.file_download_outlined),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(160, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      ),
+      icon: const Icon(Icons.file_download_outlined, size: 18),
       label: const Text('Generate report'),
     );
+
+    final dayCount = state.summary != null
+        ? state.summary!.period.to
+                .difference(state.summary!.period.from)
+                .inDays +
+            1
+        : null;
+    final dayCountLabel = dayCount != null
+        ? (dayCount == 1 ? '1 Day' : '$dayCount Days')
+        : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,21 +313,59 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
               Expanded(child: periodSelector),
               const SizedBox(width: 12),
               generateButton,
+              const SizedBox(width: 8),
+              reportsButton,
             ],
           )
         else ...[
           periodSelector,
           const SizedBox(height: 12),
-          SizedBox(width: double.infinity, child: generateButton),
+          Row(
+            children: [
+              Expanded(child: generateButton),
+              const SizedBox(width: 10),
+              Expanded(child: reportsButton),
+            ],
+          ),
         ],
         if (subtitle != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            subtitle,
-            key: const Key('analytics_period_subtitle'),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 16,
+                color: colors.primary,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                subtitle,
+                key: const Key('analytics_period_subtitle'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: colors.onSurface,
+                ),
+              ),
+              const Spacer(),
+              if (dayCountLabel != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    dayCountLabel,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ],
@@ -318,11 +387,48 @@ class _PeriodChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onSelected(),
-      materialTapTargetSize: MaterialTapTargetSize.padded,
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onSelected,
+        borderRadius: BorderRadius.circular(24),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected
+                ? colors.primaryContainer.withValues(alpha: 0.55)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+            border: selected
+                ? Border.all(color: colors.primary.withValues(alpha: 0.45))
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) ...[
+                Icon(Icons.check, size: 15, color: colors.onSurface),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: selected ? colors.onSurface : colors.onSurfaceVariant,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -335,6 +441,29 @@ class _SummaryGrid extends StatelessWidget {
 
   final List<AnalyticsCardItem> cards;
   final int crossAxisCount;
+
+  static IconData _iconForCard(String id) => switch (id) {
+        'total_distance' => Icons.trending_up_rounded,
+        'trip_count' => Icons.map_outlined,
+        'driving_time' => Icons.schedule,
+        'average_speed' => Icons.speed_rounded,
+        'energy_used' => Icons.bolt_rounded,
+        'efficiency' => Icons.bar_chart_rounded,
+        _ => Icons.analytics_outlined,
+      };
+
+  static (String primary, String unit) _splitValueAndUnit(String valueText) {
+    final parts = valueText.split(' ');
+    if (parts.length == 2 &&
+        valueText != AnalyticsViewModel.unavailableLabel &&
+        !valueText.contains('h ')) {
+      return (parts[0], ' ${parts[1]}');
+    }
+    if (parts.length == 3 && parts[1] == 'kWh/100') {
+      return (parts[0], ' ${parts[1]} ${parts[2]}');
+    }
+    return (valueText, '');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -354,34 +483,79 @@ class _SummaryGrid extends StatelessWidget {
       itemCount: cards.length,
       itemBuilder: (context, index) {
         final item = cards[index];
+        final (primary, unit) = _splitValueAndUnit(item.valueText);
+        final isUnavailable = item.valueText == AnalyticsViewModel.unavailableLabel;
         return Semantics(
           label: '${item.title}: ${item.valueText}',
-          child: Card(
+          child: Container(
             key: Key('analytics_card_${item.id}'),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    item.title,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    item.valueText,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: colors.primary.withValues(alpha: 0.25),
               ),
+            ),
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.title,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: colors.primaryContainer.withValues(alpha: 0.45),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        _iconForCard(item.id),
+                        size: 15,
+                        color: colors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: primary,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: isUnavailable
+                              ? colors.onSurfaceVariant
+                              : colors.onSurface,
+                        ),
+                      ),
+                      if (unit.isNotEmpty)
+                        TextSpan(
+                          text: unit,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
           ),
         );

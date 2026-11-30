@@ -53,51 +53,60 @@ class _AnalyticsTrendChartState extends State<AnalyticsTrendChart> {
           )
         : null;
 
-    return Card(
+    return Container(
       key: const Key('analytics_trend_card'),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                SegmentedButton<AnalyticsMetricToggle>(
-                  key: const Key('analytics_metric_toggle'),
-                  segments: const [
-                    ButtonSegment(
-                      value: AnalyticsMetricToggle.energy,
-                      label: Text('Energy (kWh)'),
-                    ),
-                    ButtonSegment(
-                      value: AnalyticsMetricToggle.distance,
-                      label: Text('Distance (km)'),
-                    ),
-                  ],
-                  selected: {_metric},
-                  onSelectionChanged: (selection) {
-                    setState(() {
-                      _metric = selection.first;
-                    });
-                  },
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: colors.primary.withValues(alpha: 0.25),
+        ),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              SegmentedButton<AnalyticsMetricToggle>(
+                key: const Key('analytics_metric_toggle'),
+                segments: const [
+                  ButtonSegment(
+                    value: AnalyticsMetricToggle.energy,
+                    label: Text('Energy (kWh)'),
+                  ),
+                  ButtonSegment(
+                    value: AnalyticsMetricToggle.distance,
+                    label: Text('Distance (km)'),
+                  ),
+                ],
+                selected: {_metric},
+                onSelectionChanged: (selection) {
+                  setState(() {
+                    _metric = selection.first;
+                  });
+                },
+              ),
+              TextButton.icon(
+                key: const Key('analytics_view_table_toggle'),
+                onPressed: () {
+                  setState(() {
+                    _showTable = !_showTable;
+                  });
+                },
+                icon: Icon(
+                  _showTable ? Icons.bar_chart : Icons.table_chart_outlined,
+                  size: 18,
                 ),
-                TextButton.icon(
-                  key: const Key('analytics_view_table_toggle'),
-                  onPressed: () {
-                    setState(() {
-                      _showTable = !_showTable;
-                    });
-                  },
-                  icon: Icon(_showTable ? Icons.bar_chart : Icons.table_chart),
-                  label: Text(_showTable ? 'View as chart' : 'View as table'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+                label: Text(_showTable ? 'View as chart' : 'View as table'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
             if (_showTable)
               _TrendDataTable(
                 pointVms: pointVms,
@@ -127,7 +136,6 @@ class _AnalyticsTrendChartState extends State<AnalyticsTrendChart> {
             ],
           ],
         ),
-      ),
     );
   }
 
@@ -168,7 +176,7 @@ class _AnalyticsTrendChartState extends State<AnalyticsTrendChart> {
           show: true,
           drawVerticalLine: false,
           getDrawingHorizontalLine: (_) => FlLine(
-            color: colors.outlineVariant.withValues(alpha: 0.4),
+            color: colors.outlineVariant.withValues(alpha: 0.25),
             strokeWidth: 1,
           ),
         ),
@@ -176,16 +184,28 @@ class _AnalyticsTrendChartState extends State<AnalyticsTrendChart> {
         barTouchData: BarTouchData(
           enabled: true,
           touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => colors.inverseSurface,
+            tooltipBorderRadius: BorderRadius.circular(12),
+            tooltipPadding: const EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: 3,
+            ),
+            tooltipMargin: 6,
+            getTooltipColor: (_) =>
+                colors.primaryContainer.withValues(alpha: 0.85),
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
               if (groupIndex < 0 || groupIndex >= pointVms.length) return null;
               final vm = pointVms[groupIndex];
+              final label = vm.metricValue == null
+                  ? 'No data'
+                  : vm.metricValue!.toStringAsFixed(
+                      vm.metricValue! < 1 ? 2 : 1,
+                    );
               return BarTooltipItem(
-                vm.tooltipText,
+                label,
                 TextStyle(
-                  color: colors.onInverseSurface,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
+                  color: colors.primary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 11,
                 ),
               );
             },
@@ -261,16 +281,26 @@ class _AnalyticsTrendChartState extends State<AnalyticsTrendChart> {
           // Null metric values are drawn as NO bar (never 0).
           return BarChartGroupData(
             x: index,
+            showingTooltipIndicators: value != null ? const [0] : const [],
             barRods: value == null
                 ? const []
                 : [
                     BarChartRodData(
                       toY: value,
-                      width: pointVms.length > 20 ? 8 : 16,
+                      width: pointVms.length > 20 ? 10 : 20,
                       borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(4),
+                        top: Radius.circular(6),
                       ),
-                      color: isSelected ? colors.secondary : colors.primary,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: isSelected
+                            ? [colors.secondary, colors.primary]
+                            : [
+                                colors.primaryContainer,
+                                colors.primary,
+                              ],
+                      ),
                     ),
                   ],
           );
