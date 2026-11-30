@@ -135,3 +135,35 @@ def ensure_database_indexes(database) -> None:
         ],
         name="idx_trips_vehicle_history",
     )
+
+    database["notifications"].create_index(
+        [("notification_id", ASCENDING)],
+        unique=True,
+        name="uq_notifications_notification_id",
+    )
+
+    database["notifications"].create_index(
+        [
+            ("user_id", ASCENDING),
+            ("dedup_key", ASCENDING),
+        ],
+        unique=True,
+        name="uq_notifications_user_dedup_key",
+    )
+
+    database["notifications"].create_index(
+        [
+            ("user_id", ASCENDING),
+            ("created_at", DESCENDING),
+        ],
+        name="idx_notifications_user_created",
+    )
+
+    database["notifications"].create_index(
+        [
+            ("user_id", ASCENDING),
+            ("vehicle_id", ASCENDING),
+            ("created_at", DESCENDING),
+        ],
+        name="idx_notifications_user_vehicle_created",
+    )

@@ -56,3 +56,7 @@ class TripAlreadyActiveError(Exception):
 
 class InvalidTripTransitionError(Exception):
     """Raised when a trip state transition violates lifecycle rules."""
+
+
+class NotificationNotFoundError(Exception):
+    """Raised when a requested notification cannot be found."""
