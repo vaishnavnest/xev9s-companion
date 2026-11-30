@@ -1,9 +1,6 @@
 
 from datetime import UTC, datetime
 
-from pymongo.collection import Collection
-from pymongo.errors import DuplicateKeyError
-
 from backend.app.core.exceptions import (
     InvalidPairingCodeError,
     VehicleAlreadyAssociatedError,
@@ -16,6 +13,8 @@ from backend.app.repositories.vehicle_repository_helpers import (
     build_user_vehicle_summaries,
     validate_user_object_id,
 )
+from pymongo.collection import Collection
+from pymongo.errors import DuplicateKeyError
 
 
 class VehicleRepository:
