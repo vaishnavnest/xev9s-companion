@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../shared/widgets/async_value_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../auth/application/auth_controller.dart';
 import '../application/vehicles_controller.dart';
+import '../data/vehicle_repository.dart';
 import '../domain/vehicle_summary.dart';
 import '../selected_vehicle_provider.dart';
 import 'vehicle_card.dart';
@@ -26,6 +28,43 @@ class VehiclesPage extends ConsumerWidget {
       await ref.read(authControllerProvider.notifier).logout();
       if (context.mounted) {
         context.go('/login');
+      }
+    }
+  }
+
+  Future<void> _handleEditNickname(
+    BuildContext context,
+    WidgetRef ref,
+    VehicleSummary vehicle,
+  ) async {
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (_) => _EditNicknameDialog(initialName: vehicle.name),
+    );
+
+    if (newName == null || newName == vehicle.name.trim()) return;
+
+    try {
+      await ref
+          .read(vehicleNicknameRepositoryProvider)
+          .updateVehicleName(vehicle.vehicleId, newName);
+      await ref.read(vehiclesControllerProvider.notifier).refresh();
+      if (context.mounted) {
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Vehicle nickname updated')),
+          );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text("Couldn't update nickname. Try again."),
+            ),
+          );
       }
     }
   }
@@ -115,6 +154,8 @@ class VehiclesPage extends ConsumerWidget {
                     return VehicleCard(
                       vehicle: vehicle,
                       isSelected: isSelected,
+                      onEditName: () =>
+                          _handleEditNickname(context, ref, vehicle),
                       onTap: () async {
                         if (vehicle.isPending) {
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -140,6 +181,73 @@ class VehiclesPage extends ConsumerWidget {
           },
         ),
       ),
+    );
+  }
+}
+
+class _EditNicknameDialog extends StatefulWidget {
+  const _EditNicknameDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_EditNicknameDialog> createState() => _EditNicknameDialogState();
+}
+
+class _EditNicknameDialogState extends State<_EditNicknameDialog> {
+  late final TextEditingController _controller;
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit vehicle nickname'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          key: const Key('vehicle_nickname_field'),
+          controller: _controller,
+          autofocus: true,
+          maxLength: AppConstants.maxNameLength,
+          decoration: const InputDecoration(
+            labelText: 'Nickname',
+            hintText: 'e.g. XEV 9S Performance',
+          ),
+          validator: (value) {
+            if (value == null || value.trim().isEmpty) {
+              return 'Please enter a nickname';
+            }
+            return null;
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('save_vehicle_nickname_button'),
+          onPressed: () {
+            if (_formKey.currentState?.validate() ?? false) {
+              Navigator.of(context).pop(_controller.text.trim());
+            }
+          },
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

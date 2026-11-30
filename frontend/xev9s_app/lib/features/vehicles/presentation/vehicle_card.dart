@@ -11,11 +11,13 @@ class VehicleCard extends StatelessWidget {
     required this.vehicle,
     required this.isSelected,
     required this.onTap,
+    this.onEditName,
   });
 
   final VehicleSummary vehicle;
   final bool isSelected;
   final VoidCallback onTap;
+  final VoidCallback? onEditName;
 
   @override
   Widget build(BuildContext context) {
@@ -94,6 +96,13 @@ class VehicleCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (onEditName != null)
+                    IconButton(
+                      key: Key('edit_vehicle_name_${vehicle.vehicleId}'),
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                      tooltip: 'Edit nickname',
+                      onPressed: onEditName,
+                    ),
                   if (isSelected)
                     Container(
                       padding: const EdgeInsets.all(4),
