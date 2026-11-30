@@ -14,6 +14,7 @@ from backend.app.communication.websocket_notifications import (
 )
 from backend.app.core.database import close_database_connection, connect_to_database
 from backend.app.core.indexes import ensure_database_indexes
+from backend.app.core.security_headers import configure_security_middleware
 from backend.app.repositories.command_repository import CommandRepository
 from backend.app.repositories.telemetry_repository import TelemetryRepository
 from backend.app.repositories.vehicle_repository import VehicleRepository
@@ -154,6 +155,8 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+configure_security_middleware(app)
 
 app.include_router(auth_router)
 app.include_router(vehicles_router)
