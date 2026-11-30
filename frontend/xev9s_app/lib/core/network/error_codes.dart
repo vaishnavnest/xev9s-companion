@@ -58,6 +58,9 @@ enum ApiErrorCode {
       if (lower.contains('command') || lower.contains('progress')) {
         return ApiErrorCode.commandInProgress;
       }
+      if (lower.contains('report') || lower.contains('not ready')) {
+        return ApiErrorCode.reportNotReady;
+      }
       return ApiErrorCode.duplicateEmail;
     }
     return switch (status) {

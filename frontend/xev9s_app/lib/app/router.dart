@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/analytics/presentation/analytics_page.dart';
+import '../features/reports/presentation/reports_page.dart';
 import '../features/auth/application/auth_controller.dart';
 import '../features/auth/presentation/help_support_page.dart';
 import '../features/auth/presentation/legal_document_page.dart';
@@ -215,6 +216,12 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/analytics',
                 builder: (context, state) => const AnalyticsPage(),
+                routes: [
+                  GoRoute(
+                    path: 'reports',
+                    builder: (context, state) => const ReportsPage(),
+                  ),
+                ],
               ),
             ],
           ),
