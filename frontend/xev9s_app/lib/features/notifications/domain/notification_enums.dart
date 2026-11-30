@@ -19,6 +19,10 @@ enum NotificationType {
   static NotificationType fromApi(String? value) {
     if (value == null || value.trim().isEmpty) return NotificationType.unknown;
     final normalized = value.trim().toUpperCase();
+    if (normalized == 'BATTERY_LOW') return NotificationType.lowBattery;
+    if (normalized == 'CONNECTIVITY_LOST') {
+      return NotificationType.vehicleOffline;
+    }
     for (final item in NotificationType.values) {
       if (item.wireValue == normalized) return item;
     }

@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_response.dart';
+import '../../../core/network/error_codes.dart';
 import '../../../core/providers.dart';
 import '../domain/app_notification.dart';
 import '../domain/notification_enums.dart';
@@ -48,17 +50,18 @@ class ApiNotificationRepository implements NotificationRepository {
     int? page,
     int? pageSize,
   }) async {
+    final resolvedPageSize = pageSize ?? AppConstants.notificationsPageSize;
     final query = <String, dynamic>{
       'page': page ?? 1,
-      'pageSize': pageSize ?? AppConstants.notificationsPageSize,
+      'page_size': resolvedPageSize,
       'sort': '-occurredAt',
     };
 
     if (vehicleId != null && vehicleId.isNotEmpty) {
-      query['vehicleId'] = vehicleId;
+      query['vehicle_id'] = vehicleId;
     }
     if (read != null) {
-      query['read'] = read;
+      query['is_read'] = read;
     }
     if (category != null && category != NotificationCategory.unknown) {
       query['category'] = category.toApi();
@@ -118,23 +121,37 @@ class ApiNotificationRepository implements NotificationRepository {
   Future<int> unreadCount({String? vehicleId}) async {
     final query = <String, dynamic>{};
     if (vehicleId != null && vehicleId.isNotEmpty) {
-      query['vehicleId'] = vehicleId;
+      query['vehicle_id'] = vehicleId;
     }
 
-    return apiClient.get<int>(
-      '/notifications/unread-count',
-      query: query.isEmpty ? null : query,
-      parse: (json) {
-        if (json is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON map for unreadCount');
-        }
-        final count = json['unreadCount'] ?? json['unread_count'];
-        if (count is! num) {
-          throw const FormatException('Missing unreadCount field');
-        }
-        return count.toInt().clamp(0, 1 << 30);
-      },
-    );
+    try {
+      return await apiClient.get<int>(
+        '/notifications/unread-count',
+        query: query.isEmpty ? null : query,
+        parse: (json) {
+          if (json is! Map<String, dynamic>) {
+            throw const FormatException('Expected JSON map for unreadCount');
+          }
+          final count = json['unreadCount'] ?? json['unread_count'];
+          if (count is! num) {
+            throw const FormatException('Missing unreadCount field');
+          }
+          return count.toInt().clamp(0, 1 << 30);
+        },
+      );
+    } on AppError catch (e) {
+      if (e.httpStatus == 404 || e.code == ApiErrorCode.notFound) {
+        final paged = await list(
+          vehicleId: vehicleId,
+          read: false,
+          page: 1,
+          pageSize: 1,
+        );
+        return (paged.pagination?.totalItems ?? paged.items.length)
+            .clamp(0, 1 << 30);
+      }
+      rethrow;
+    }
   }
 
   @override
@@ -176,16 +193,36 @@ class ApiNotificationRepository implements NotificationRepository {
   @override
   Future<AppNotification> setRead(String id, bool read) async {
     final encodedId = Uri.encodeComponent(id);
-    return apiClient.patch<AppNotification>(
-      '/notifications/$encodedId',
-      body: {'read': read},
-      parse: (json) {
-        if (json is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON map for AppNotification');
-        }
-        return AppNotification.fromJson(json);
-      },
-    );
+    try {
+      return await apiClient.patch<AppNotification>(
+        '/notifications/$encodedId',
+        body: {'read': read},
+        parse: (json) {
+          if (json is! Map<String, dynamic>) {
+            throw const FormatException('Expected JSON map for AppNotification');
+          }
+          return AppNotification.fromJson(json);
+        },
+      );
+    } on AppError catch (e) {
+      if (read &&
+          (e.httpStatus == 404 ||
+              e.httpStatus == 405 ||
+              e.code == ApiErrorCode.notFound)) {
+        return apiClient.patch<AppNotification>(
+          '/notifications/$encodedId/read',
+          parse: (json) {
+            if (json is! Map<String, dynamic>) {
+              throw const FormatException(
+                'Expected JSON map for AppNotification',
+              );
+            }
+            return AppNotification.fromJson(json);
+          },
+        );
+      }
+      rethrow;
+    }
   }
 
   @override
