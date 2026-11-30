@@ -6,9 +6,6 @@ from backend.app.communication.mqtt_command_handler import MQTTCommandHandler
 from backend.app.communication.mqtt_subscriber import MQTTSubscriber
 from backend.app.communication.websocket_manager import WebSocketManager
 from backend.app.communication.websocket_notifications import (
-    _log_broadcast_error as _log_ws_broadcast_error,
-)
-from backend.app.communication.websocket_notifications import (
     create_command_notification_callback,
     create_telemetry_notification_callback,
 )
@@ -23,10 +20,12 @@ from backend.app.routes.auth import router as auth_router
 from backend.app.routes.charging import router as charging_router
 from backend.app.routes.commands import router as commands_router
 from backend.app.routes.location import router as location_router
+from backend.app.routes.notifications import router as notifications_router
 from backend.app.routes.telemetry import router as telemetry_router
 from backend.app.routes.trips import router as trips_router
 from backend.app.routes.vehicles import router as vehicles_router
 from backend.app.routes.websocket import router as websocket_router
+from backend.app.services import notification_runtime
 from backend.app.services.charging_runtime import (
     create_charging_notification_callback,
     create_charging_runtime,
@@ -66,34 +65,38 @@ async def lifespan(app: FastAPI):
             database["vehicles"], database["user_vehicles"]
         )
         command_repository = CommandRepository(database["commands"])
-        trip_callback = create_trip_notification_callback(websocket_manager, event_loop)
+        notification_service, telemetry_evaluator, notif_cbs = (
+            notification_runtime.build_notification_hooks(
+                database,
+                vehicle_repository,
+                command_repository,
+                websocket_manager,
+                event_loop,
+                create_trip_notification_callback(websocket_manager, event_loop),
+                create_command_notification_callback(websocket_manager, event_loop),
+                create_charging_notification_callback(websocket_manager, event_loop),
+            )
+        )
         trip_repo, trip_service = create_trip_runtime(
-            database, vehicle_repository, on_trip_completed=trip_callback
+            database, vehicle_repository, on_trip_completed=notif_cbs["trip"]
         )
         telemetry_service = TelemetryService(
-            telemetry_repository, vehicle_repository, trip_service=trip_service
-        )
-        notify_websocket_command_clients = create_command_notification_callback(
-            websocket_manager, event_loop
+            telemetry_repository,
+            vehicle_repository,
+            trip_service=trip_service,
+            on_telemetry_ingested=telemetry_evaluator.evaluate,
         )
         timeout_manager = CommandTimeoutManager(
-            command_repository,
-            on_command_timed_out=notify_websocket_command_clients,
+            command_repository, on_command_timed_out=notif_cbs["command"]
         )
-
         command_response_service = CommandResponseService(
-            command_repository, timeout_manager, notify_websocket_command_clients
+            command_repository, timeout_manager, notif_cbs["command"]
         )
-
         notify_websocket_clients = create_telemetry_notification_callback(
             websocket_manager, event_loop
         )
-
-        charging_callback = create_charging_notification_callback(
-            websocket_manager, event_loop
-        )
         charging_event_service, charging_handler = create_charging_runtime(
-            database, on_charging=charging_callback
+            database, on_charging=notif_cbs["charging"]
         )
 
         mqtt_subscriber = MQTTSubscriber(
@@ -107,17 +110,12 @@ async def lifespan(app: FastAPI):
         mqtt_subscriber.command_handler = command_handler
 
         command_service = CommandService(
-            command_repository,
-            vehicle_repository,
-            telemetry_repository,
-            command_handler.publish_command,
-            timeout_manager,
+            command_repository, vehicle_repository, telemetry_repository,
+            command_handler.publish_command, timeout_manager,
         )
         geocoding_service = GeocodingService()
         location_service = LocationService(
-            vehicle_repository,
-            telemetry_repository,
-            geocoding_service=geocoding_service,
+            vehicle_repository, telemetry_repository, geocoding_service=geocoding_service
         )
 
         app.state.telemetry_service = telemetry_service
@@ -129,6 +127,7 @@ async def lifespan(app: FastAPI):
         app.state.location_service = location_service
         app.state.trip_service = trip_service
         app.state.trip_repository = trip_repo
+        app.state.notification_service = notification_service
         app.state.mqtt_subscriber = mqtt_subscriber
 
         mqtt_subscriber.start()
@@ -143,10 +142,6 @@ async def lifespan(app: FastAPI):
             geocoding_service.shutdown(wait=True)
         await websocket_manager.disconnect_all()
         close_database_connection()
-
-
-def _log_broadcast_error(result, message: str) -> None:
-    _log_ws_broadcast_error(result, message)
 
 
 app = FastAPI(
@@ -166,6 +161,7 @@ app.include_router(charging_router)
 app.include_router(location_router)
 app.include_router(trips_router)
 app.include_router(analytics_router)
+app.include_router(notifications_router)
 app.include_router(websocket_router)
 
 
