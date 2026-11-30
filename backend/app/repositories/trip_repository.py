@@ -135,3 +135,32 @@ class TripRepository:
             .limit(page_size)
         )
         return list(cursor), total_items
+
+    def list_completed_trips_in_range(
+        self,
+        vehicle_id: str,
+        start_boundary: datetime,
+        end_boundary: datetime,
+    ) -> list[dict]:
+        """Retrieve completed trips in [start_boundary, end_boundary) for analytics."""
+        query = {
+            "vehicle_id": vehicle_id,
+            "status": TripStatus.COMPLETED.value,
+            "started_at": {
+                "$gte": start_boundary,
+                "$lt": end_boundary,
+            },
+        }
+        projection = {
+            "_id": 0,
+            "trip_id": 1,
+            "started_at": 1,
+            "ended_at": 1,
+            "distance_km": 1,
+            "duration_seconds": 1,
+            "energy_consumed_kwh": 1,
+        }
+        cursor = self.collection.find(query, projection).sort(
+            [("started_at", ASCENDING)]
+        )
+        return list(cursor)
