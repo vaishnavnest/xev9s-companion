@@ -202,8 +202,9 @@ void main() {
     expect(find.byKey(const Key('unread_dot_n1')), findsOneWidget);
     expect(find.byKey(const Key('unread_dot_n2')), findsNothing);
     // Multi-vehicle names shown
-    expect(find.textContaining('XEV Alpha'), findsOneWidget);
-    expect(find.textContaining('XEV Beta'), findsOneWidget);
+    expect(find.text('Active: XEV Alpha'), findsOneWidget);
+    expect(find.text('· XEV Alpha'), findsOneWidget);
+    expect(find.text('· XEV Beta'), findsOneWidget);
   });
 
   testWidgets('renders all 3 empty states and clear filters', (tester) async {
@@ -324,7 +325,12 @@ void main() {
     // Scroll down far enough to trigger page 2 & scrolled state
     await tester.drag(
       find.byKey(const PageStorageKey<String>('notifications_list_scroll')),
-      const Offset(0, -1500),
+      const Offset(0, -3500),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const PageStorageKey<String>('notifications_list_scroll')),
+      const Offset(0, -2500),
     );
     await tester.pumpAndSettle();
 

@@ -37,6 +37,19 @@ String formatNotificationExactTime(DateTime occurredAt) {
   return DateFormat('MMM d, yyyy · HH:mm').format(local);
 }
 
+/// Classifies a notification timestamp into `'TODAY'` or `'EARLIER'`
+/// relative to [now] in local time.
+String notificationDaySection(DateTime occurredAt, {DateTime? now}) {
+  final localNow = (now ?? DateTime.now()).toLocal();
+  final localItem = occurredAt.toLocal();
+  if (localNow.year == localItem.year &&
+      localNow.month == localItem.month &&
+      localNow.day == localItem.day) {
+    return 'TODAY';
+  }
+  return 'EARLIER';
+}
+
 /// Formats a relative time string for recent notifications, falling back to
 /// [formatNotificationExactTime] when older than 7 days.
 String formatNotificationRelativeTime(

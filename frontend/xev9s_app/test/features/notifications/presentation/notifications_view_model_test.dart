@@ -62,6 +62,8 @@ void main() {
         formatNotificationRelativeTime(old, now: now),
         formatNotificationExactTime(old),
       );
+      expect(notificationDaySection(now, now: now), 'TODAY');
+      expect(notificationDaySection(old, now: now), 'EARLIER');
     });
   });
 

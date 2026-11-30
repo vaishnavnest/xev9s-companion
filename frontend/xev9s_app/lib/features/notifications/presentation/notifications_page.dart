@@ -88,11 +88,16 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     }
   }
 
-  Future<void> _handleToggleRead(AppNotification item) async {
+  Future<void> _handleToggleRead(
+    AppNotification item, {
+    bool? forceRead,
+  }) async {
+    final targetRead = forceRead ?? !item.read;
+    if (item.read == targetRead) return;
     final notifier = ref.read(notificationsProvider.notifier);
-    final ok = item.read
-        ? await notifier.markUnread(item.notificationId)
-        : await notifier.markRead(item.notificationId);
+    final ok = targetRead
+        ? await notifier.markRead(item.notificationId)
+        : await notifier.markUnread(item.notificationId);
     if (!ok && mounted) {
       final messenger = ScaffoldMessenger.maybeOf(context);
       messenger
@@ -108,6 +113,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     final notificationsAsync = ref.watch(notificationsProvider);
     final unreadCount = ref.watch(unreadCountProvider);
     final vehicles = ref.watch(vehiclesControllerProvider).asData?.value ?? [];
+    final currentVehicle = ref.watch(currentVehicleProvider);
     final vehicleNames = ref.watch(vehicleNameLookupProvider);
 
     ref.listen<AsyncValue<NotificationsState>>(notificationsProvider,
@@ -134,9 +140,10 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             data: (state) {
               return Column(
                 children: [
-                  _FilterBar(
+                  _FilterHeader(
                     filters: state.filters,
                     showCurrentVehicleToggle: vehicles.length > 1,
+                    activeVehicleName: currentVehicle?.displayName,
                     canMarkAllRead: unreadCount > 0,
                     onMarkAllRead: _handleMarkAllRead,
                     onChanged: (next) =>
@@ -144,7 +151,6 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                     onClear: () =>
                         ref.read(notificationsProvider.notifier).clearFilters(),
                   ),
-                  const Divider(height: 1),
                   Expanded(
                     child: Stack(
                       children: [
@@ -231,12 +237,12 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 
     return RefreshIndicator(
       onRefresh: () => ref.read(notificationsProvider.notifier).refresh(),
-      child: ListView.separated(
+      child: ListView.builder(
         key: const PageStorageKey<String>('notifications_list_scroll'),
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         itemCount: itemCount,
-        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, index) {
           if (index >= state.items.length) {
             if (state.isLoadingMore) {
@@ -270,6 +276,18 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
           }
 
           final item = state.items[index];
+          final section = notificationDaySection(
+            item.occurredAt,
+            now: currentTime,
+          );
+          final prevSection = index > 0
+              ? notificationDaySection(
+                  state.items[index - 1].occurredAt,
+                  now: currentTime,
+                )
+              : null;
+          final showSectionHeader = index == 0 || section != prevSection;
+
           final vm = NotificationItemViewModel.fromNotification(
             item,
             vehicleNames: vehicleNames,
@@ -277,11 +295,78 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             now: currentTime,
           );
 
-          return _NotificationTile(
-            item: item,
-            vm: vm,
-            onTap: () => openNotification(ref, context, item),
-            onToggleRead: () => _handleToggleRead(item),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (showSectionHeader)
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: index == 0 ? 8 : 16,
+                    bottom: 8,
+                    left: 4,
+                    right: 4,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        section,
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.8,
+                            ),
+                      ),
+                      if (index == 0)
+                        Text(
+                          'Swipe to mark read',
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                        ),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Dismissible(
+                  key: ValueKey<String>('dismiss_${item.notificationId}'),
+                  direction: item.read
+                      ? DismissDirection.none
+                      : DismissDirection.endToStart,
+                  confirmDismiss: (_) async {
+                    await _handleToggleRead(item, forceRead: true);
+                    return false;
+                  },
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(
+                      Icons.done_all,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  child: _NotificationCard(
+                    item: item,
+                    vm: vm,
+                    onTap: () => openNotification(ref, context, item),
+                    onToggleRead: () => _handleToggleRead(item),
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -289,10 +374,11 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   }
 }
 
-class _FilterBar extends StatelessWidget {
-  const _FilterBar({
+class _FilterHeader extends StatelessWidget {
+  const _FilterHeader({
     required this.filters,
     required this.showCurrentVehicleToggle,
+    required this.activeVehicleName,
     required this.canMarkAllRead,
     required this.onMarkAllRead,
     required this.onChanged,
@@ -301,6 +387,7 @@ class _FilterBar extends StatelessWidget {
 
   final NotificationsFilters filters;
   final bool showCurrentVehicleToggle;
+  final String? activeVehicleName;
   final bool canMarkAllRead;
   final VoidCallback onMarkAllRead;
   final ValueChanged<NotificationsFilters> onChanged;
@@ -316,49 +403,107 @@ class _FilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Unread only'),
-                    const SizedBox(width: 4),
-                    Switch(
-                      key: const Key('unread_only_switch'),
-                      value: filters.unreadOnly,
-                      onChanged: (v) =>
-                          onChanged(filters.copyWith(unreadOnly: v)),
-                    ),
-                  ],
-                ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: colorScheme.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
               ),
-              if (showCurrentVehicleToggle)
+            ),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('Current vehicle only'),
-                      const SizedBox(width: 4),
+                      Text(
+                        'Unread only',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
                       Switch(
-                        key: const Key('current_vehicle_only_switch'),
-                        value: filters.currentVehicleOnly,
+                        key: const Key('unread_only_switch'),
+                        value: filters.unreadOnly,
                         onChanged: (v) =>
-                            onChanged(filters.copyWith(currentVehicleOnly: v)),
+                            onChanged(filters.copyWith(unreadOnly: v)),
                       ),
                     ],
                   ),
                 ),
+                if (showCurrentVehicleToggle)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Current vehicle only',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Switch(
+                          key: const Key('current_vehicle_only_switch'),
+                          value: filters.currentVehicleOnly,
+                          onChanged: (v) => onChanged(
+                            filters.copyWith(currentVehicleOnly: v),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (activeVehicleName != null && activeVehicleName!.isNotEmpty)
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: colorScheme.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Active: $activeVehicleName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                const Spacer(),
               if (filters.hasActiveFilters)
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
@@ -373,7 +518,7 @@ class _FilterBar extends StatelessWidget {
                 child: TextButton.icon(
                   key: const Key('mark_all_read_button'),
                   onPressed: canMarkAllRead ? onMarkAllRead : null,
-                  icon: const Icon(Icons.done_all),
+                  icon: const Icon(Icons.check, size: 18),
                   label: const Text('Mark all as read'),
                 ),
               ),
@@ -384,38 +529,83 @@ class _FilterBar extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    key: const Key('category_chip_ALL'),
-                    label: const Text('All'),
-                    selected: filters.category == null,
-                    onSelected: (_) =>
-                        onChanged(filters.copyWith(clearCategory: true)),
-                  ),
+                _CategoryPill(
+                  key: const Key('category_chip_ALL'),
+                  label: 'All',
+                  selected: filters.category == null,
+                  onSelected: () =>
+                      onChanged(filters.copyWith(clearCategory: true)),
                 ),
                 for (final cat in _categories)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      key: Key('category_chip_${cat.wireValue}'),
-                      label: Text(notificationCategoryLabel(cat)),
-                      selected: filters.category == cat,
-                      onSelected: (_) =>
-                          onChanged(filters.copyWith(category: cat)),
-                    ),
+                  _CategoryPill(
+                    key: Key('category_chip_${cat.wireValue}'),
+                    label: notificationCategoryLabel(cat),
+                    selected: filters.category == cat,
+                    onSelected: () => onChanged(filters.copyWith(category: cat)),
                   ),
               ],
             ),
           ),
+          const SizedBox(height: 4),
         ],
       ),
     );
   }
 }
 
-class _NotificationTile extends StatelessWidget {
-  const _NotificationTile({
+class _CategoryPill extends StatelessWidget {
+  const _CategoryPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (selected) ...[
+              Icon(Icons.check, size: 16, color: colorScheme.onPrimary),
+              const SizedBox(width: 4),
+            ],
+            Text(label),
+          ],
+        ),
+        selected: selected,
+        showCheckmark: false,
+        selectedColor: colorScheme.primary,
+        backgroundColor: colorScheme.surface,
+        labelStyle: theme.textTheme.labelLarge?.copyWith(
+          color: selected ? colorScheme.onPrimary : colorScheme.onSurface,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        ),
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: selected
+                ? colorScheme.primary
+                : colorScheme.outlineVariant.withValues(alpha: 0.7),
+          ),
+        ),
+        onSelected: (_) => onSelected(),
+      ),
+    );
+  }
+}
+
+class _NotificationCard extends StatelessWidget {
+  const _NotificationCard({
     required this.item,
     required this.vm,
     required this.onTap,
@@ -434,135 +624,193 @@ class _NotificationTile extends StatelessWidget {
     final severityColor = notificationSeverityColor(vm.severity, colorScheme);
     final textColor =
         vm.isQuieter ? colorScheme.onSurfaceVariant : colorScheme.onSurface;
+    final actionLabel = openDestinationLabel(item);
+    final hasDeepLink = resolveDeepLink(item) != null && actionLabel != null;
+
+    final borderColor = vm.isUnread
+        ? severityColor.withValues(alpha: 0.35)
+        : colorScheme.outlineVariant.withValues(alpha: 0.5);
 
     return Semantics(
       label: vm.semanticsLabel,
       button: true,
-      child: InkWell(
-        key: Key('notification_item_${vm.notificationId}'),
-        onTap: onTap,
-        onLongPress: onToggleRead,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 64),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundColor: severityColor.withValues(alpha: 0.14),
-                      child: Icon(
-                        notificationIconOf(item.type),
-                        color: severityColor,
-                        size: 20,
-                      ),
-                    ),
-                    if (vm.isUnread)
-                      Positioned(
-                        right: -1,
-                        top: -1,
-                        child: Container(
-                          key: Key('unread_dot_${vm.notificationId}'),
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: colorScheme.primary,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: colorScheme.surface,
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
+      child: Material(
+        color: colorScheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: borderColor),
+        ),
+        child: InkWell(
+          key: Key('notification_item_${vm.notificationId}'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          onLongPress: onToggleRead,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Stack(
+                      clipBehavior: Clip.none,
                       children: [
-                        Expanded(
-                          child: Text(
-                            vm.title,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: vm.isUnread
-                                  ? FontWeight.bold
-                                  : FontWeight.w500,
-                              color: textColor,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: severityColor.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            notificationIconOf(item.type),
+                            color: severityColor,
+                            size: 22,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Tooltip(
-                          message: vm.exactTime,
-                          child: Text(
-                            vm.relativeTime,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                        if (vm.isUnread)
+                          Positioned(
+                            right: -2,
+                            top: -2,
+                            child: Container(
+                              key: Key('unread_dot_${vm.notificationId}'),
+                              width: 11,
+                              height: 11,
+                              decoration: BoxDecoration(
+                                color: colorScheme.primary,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: colorScheme.surface,
+                                  width: 2,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      vm.message,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          '${vm.categoryLabel} · ${vm.typeLabel}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  vm.title,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: vm.isUnread
+                                        ? FontWeight.bold
+                                        : FontWeight.w600,
+                                    color: textColor,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Tooltip(
+                                message: vm.exactTime,
+                                child: Text(
+                                  vm.relativeTime,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        if (vm.showVehicleName && vm.vehicleName != null)
+                          const SizedBox(height: 4),
                           Text(
-                            '· ${vm.vehicleName}',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                            vm.message,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: textColor,
                             ),
                           ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                '${vm.categoryLabel} · ${vm.typeLabel}',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              if (vm.showVehicleName && vm.vehicleName != null)
+                                Text(
+                                  '· ${vm.vehicleName}',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const SizedBox(width: 56),
+                    if (hasDeepLink && vm.severity == NotificationSeverity.warning)
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: colorScheme.error,
+                          foregroundColor: colorScheme.onError,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          minimumSize: const Size(0, 40),
+                        ),
+                        onPressed: onTap,
+                        icon: const Icon(Icons.open_in_new, size: 16),
+                        label: Text(actionLabel),
+                      )
+                    else if (hasDeepLink)
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          minimumSize: const Size(0, 40),
+                        ),
+                        onPressed: onTap,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(actionLabel),
+                            const SizedBox(width: 2),
+                            const Icon(Icons.chevron_right, size: 18),
+                          ],
+                        ),
+                      ),
+                    const Spacer(),
+                    PopupMenuButton<String>(
+                      key: Key('notification_menu_${vm.notificationId}'),
+                      tooltip: 'Notification actions',
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
+                      onSelected: (_) => onToggleRead(),
+                      itemBuilder: (_) => [
+                        PopupMenuItem<String>(
+                          value: 'toggle_read',
+                          child: Text(
+                            vm.isUnread ? 'Mark as read' : 'Mark as unread',
+                          ),
+                        ),
                       ],
                     ),
                   ],
                 ),
-              ),
-              PopupMenuButton<String>(
-                key: Key('notification_menu_${vm.notificationId}'),
-                tooltip: 'Notification actions',
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                onSelected: (_) => onToggleRead(),
-                itemBuilder: (_) => [
-                  PopupMenuItem<String>(
-                    value: 'toggle_read',
-                    child: Text(
-                      vm.isUnread ? 'Mark as read' : 'Mark as unread',
-                    ),
-                  ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
