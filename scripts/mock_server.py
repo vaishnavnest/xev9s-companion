@@ -1418,6 +1418,19 @@ class MockApiHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         path = self.path.split('?')[0]
+        if path.startswith('/vehicles/') or path.startswith('/api/v1/vehicles/'):
+            vid = urllib.parse.unquote(path.split('/vehicles/')[-1].strip('/'))
+            removed = 0
+            with _state_lock:
+                for token_key, veh_list in user_vehicles.items():
+                    before = len(veh_list)
+                    user_vehicles[token_key] = [v for v in veh_list if v.get('vehicleId') != vid]
+                    removed += before - len(user_vehicles[token_key])
+            if removed == 0:
+                self._send_raw_json(404, {"error": {"code": "NOT_FOUND", "message": f"Vehicle {vid} not found"}})
+                return
+            self._send_raw_json(200, {"deleted": True})
+            return
         if path.startswith('/notifications/') or path.startswith('/api/v1/notifications/'):
             notif_id = urllib.parse.unquote(path.split('/notifications/')[-1].strip('/'))
             with _state_lock:

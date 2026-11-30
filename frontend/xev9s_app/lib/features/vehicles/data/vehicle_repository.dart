@@ -76,10 +76,11 @@ class ApiVehicleRepository implements VehicleRepository {
   }
 }
 
-/// Separate repository for updating a vehicle's nickname (`PATCH /vehicles/{id}`)
+/// Separate repository for updating or removing a vehicle (`PATCH`/`DELETE /vehicles/{id}`)
 /// so existing [VehicleRepository] test mocks remain backwards compatible.
 abstract class VehicleNicknameRepository {
   Future<VehicleSummary> updateVehicleName(String vehicleId, String name);
+  Future<void> removeVehicle(String vehicleId);
 }
 
 class ApiVehicleNicknameRepository implements VehicleNicknameRepository {
@@ -99,6 +100,15 @@ class ApiVehicleNicknameRepository implements VehicleNicknameRepository {
         }
         return VehicleSummary.fromJson(json);
       },
+    );
+  }
+
+  @override
+  Future<void> removeVehicle(String vehicleId) async {
+    final encodedId = Uri.encodeComponent(vehicleId);
+    await apiClient.delete<void>(
+      '/vehicles/$encodedId',
+      parse: (_) {},
     );
   }
 }
