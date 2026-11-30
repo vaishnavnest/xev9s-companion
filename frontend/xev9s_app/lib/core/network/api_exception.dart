@@ -94,6 +94,8 @@ class AppError extends Equatable implements Exception {
         return 'Another command is currently in progress. Please wait.';
       case ApiErrorCode.chargingTargetNotApplicable:
         return 'Unable to update charging target in current state.';
+      case ApiErrorCode.reportNotReady:
+        return "This report isn't ready yet.";
       case ApiErrorCode.notFound:
         return 'Requested vehicle or resource was not found.';
       case ApiErrorCode.internalError:

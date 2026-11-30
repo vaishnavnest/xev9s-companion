@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import '../config/app_config.dart';
 import '../storage/token_storage.dart';
@@ -5,6 +7,30 @@ import 'api_exception.dart';
 import 'api_response.dart';
 import 'auth_interceptor.dart';
 import 'error_codes.dart';
+
+/// Raw binary HTTP response returned by [ApiClient.getBytes].
+class BytesResponse {
+  const BytesResponse({
+    required this.bytes,
+    required this.headers,
+    this.statusCode,
+  });
+
+  final Uint8List bytes;
+  final Map<String, List<String>> headers;
+  final int? statusCode;
+
+  /// Case-insensitive lookup for the first header value matching [name].
+  String? headerValue(String name) {
+    final lower = name.toLowerCase();
+    for (final entry in headers.entries) {
+      if (entry.key.toLowerCase() == lower && entry.value.isNotEmpty) {
+        return entry.value.first;
+      }
+    }
+    return null;
+  }
+}
 
 /// Central HTTP Client for communicating with the XEV 9S Companion Platform API.
 class ApiClient {
@@ -49,6 +75,69 @@ class ApiClient {
       () => _dio.get(path, queryParameters: query, options: Options(headers: headers)),
       (json, _) => parse(json),
     );
+  }
+
+  /// Performs a GET request expecting a binary payload (e.g. PDF/CSV download).
+  /// Never logs response bodies.
+  Future<BytesResponse> getBytes(
+    String path, {
+    Map<String, dynamic>? query,
+    Map<String, dynamic>? headers,
+  }) async {
+    Response<List<int>> response;
+    try {
+      response = await _dio.get<List<int>>(
+        path,
+        queryParameters: query,
+        options: Options(
+          headers: headers,
+          responseType: ResponseType.bytes,
+        ),
+      );
+    } on DioException catch (e) {
+      throw _handleDioError(_decodeBytesErrorResponse(e));
+    } catch (e) {
+      if (e is AppError) rethrow;
+      throw AppError.unknown(e.toString());
+    }
+
+    final raw = response.data;
+    if (raw == null) {
+      throw AppError.malformedResponse('Received empty binary response');
+    }
+    final bytes = raw is Uint8List ? raw : Uint8List.fromList(raw);
+    return BytesResponse(
+      bytes: bytes,
+      headers: response.headers.map,
+      statusCode: response.statusCode,
+    );
+  }
+
+  DioException _decodeBytesErrorResponse(DioException error) {
+    final data = error.response?.data;
+    if (data is List<int> && data.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(utf8.decode(data));
+        if (decoded is Map<String, dynamic>) {
+          return DioException(
+            requestOptions: error.requestOptions,
+            response: Response<dynamic>(
+              requestOptions: error.requestOptions,
+              data: decoded,
+              headers: error.response?.headers,
+              statusCode: error.response?.statusCode,
+              statusMessage: error.response?.statusMessage,
+            ),
+            type: error.type,
+            error: error.error,
+            message: error.message,
+          );
+        }
+      } catch (_) {
+        // Non-JSON binary error payload; fall through to default error handling.
+      }
+    }
+    return error;
   }
 
   Future<T> post<T>(
