@@ -1,0 +1,3 @@
+# OWASP ZAP Baseline Rules Configuration
+# 10049 (Non-Storable Content): intentional Cache-Control: no-store on API responses
+10049	IGNORE	(Non-Storable Content - intentional no-store for API responses)
