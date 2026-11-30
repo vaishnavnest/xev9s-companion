@@ -147,6 +147,49 @@ def _build_mock_trips():
 mock_trips = _build_mock_trips()
 
 
+def _build_mock_notifications():
+    now = datetime.now(timezone.utc)
+    templates = [
+        ("LOW_BATTERY", "BATTERY", "Low battery alert", "Battery level dropped to 18%. Charge soon.", "CHARGING", None),
+        ("CHARGING_STARTED", "CHARGING", "Charging started", "DC fast charging started at 48.5 kW.", "CHARGING", "ses_mock_01"),
+        ("CHARGING_COMPLETED", "CHARGING", "Charging completed", "Vehicle reached your 80% target.", "CHARGING", "ses_mock_01"),
+        ("CHARGING_INTERRUPTED", "CHARGING", "Charging interrupted", "Charging stopped unexpectedly at 62%.", "CHARGING", "ses_missing_999"),
+        ("VEHICLE_UNLOCKED", "VEHICLE", "Vehicle unlocked", "Doors were unlocked via companion app.", "CONTROLS", None),
+        ("COMMAND_FAILED", "REMOTE_OPERATION", "Remote command failed", "Lock command failed because the vehicle is in motion.", "CONTROLS", "cmd_9001"),
+        ("COMMAND_TIMED_OUT", "REMOTE_OPERATION", "Remote command timed out", "Cabin preconditioning did not acknowledge in time.", "CONTROLS", "cmd_9002"),
+        ("VEHICLE_OFFLINE", "CONNECTIVITY", "Vehicle offline", "No telemetry heartbeat received in the last 15 minutes.", "LOCATION", None),
+        ("CONNECTIVITY_RESTORED", "CONNECTIVITY", "Connectivity restored", "Vehicle reconnected to the cloud platform.", "HOME", None),
+        ("TRIP_COMPLETED", "VEHICLE", "Trip completed", "Completed an 18.4 km trip with 3.1 kWh consumed.", "TRIPS", "trp_0101"),
+    ]
+    items = []
+    for i in range(45):
+        n_type, cat, title, msg, screen, ref_id = templates[i % len(templates)]
+        vid = "veh_mock_9s_02" if i % 3 == 0 else "veh_mock_9s_01"
+        occurred = (now - timedelta(hours=i * 4, minutes=(i % 5) * 3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        is_unread = (i % 3 != 2) if i < 14 else (i % 5 == 0)
+        if i == 1:
+            screen, ref_id = "TRIPS", "trp_missing_999"
+        elif i == 2:
+            screen, ref_id = "DRIVING_ENERGY", None
+        elif i == 4:
+            screen, ref_id = "PROFILE", None
+        items.append({
+            "notificationId": f"notif_{i + 1:03d}",
+            "vehicleId": vid,
+            "type": n_type,
+            "category": cat,
+            "title": title,
+            "message": f"{msg} (#{i + 1})",
+            "occurredAt": occurred,
+            "read": not is_unread,
+            "link": {"screen": screen, "referenceId": ref_id},
+        })
+    return items
+
+
+mock_notifications = _build_mock_notifications()
+
+
 def _get_vehicle_trips(vehicle_id: str):
     """Returns mock trips for vehicle_id with trp_ongoing_01 reflecting live vehicleState."""
     v_state = _get_vehicle_state(vehicle_id).get("vehicleState", "PARKED")
@@ -677,6 +720,52 @@ class MockApiHandler(BaseHTTPRequestHandler):
                 }
             })
             return
+        elif path in ('/notifications/unread-count', '/api/v1/notifications/unread-count'):
+            qs = parse_qs(urlparse(self.path).query)
+            vid = qs.get('vehicleId', [None])[0]
+            with _state_lock:
+                count = sum(1 for n in mock_notifications if not n['read'] and (not vid or n['vehicleId'] == vid))
+            self._send_raw_json(200, {"unreadCount": count})
+            return
+        elif path.startswith('/notifications/') or path.startswith('/api/v1/notifications/'):
+            notif_id = path.split('/notifications/')[-1].strip('/')
+            with _state_lock:
+                found = next((dict(n) for n in mock_notifications if n['notificationId'] == notif_id), None)
+            if not found:
+                self._send_raw_json(404, {"error": {"code": "NOT_FOUND", "message": f"Notification {notif_id} not found"}})
+                return
+            self._send_raw_json(200, found)
+            return
+        elif path in ('/notifications', '/api/v1/notifications'):
+            qs = parse_qs(urlparse(self.path).query)
+            page = max(1, int(qs.get('page', ['1'])[0]))
+            page_size = max(1, min(100, int(qs.get('pageSize', qs.get('page_size', ['20']))[0])))
+            vid = qs.get('vehicleId', [None])[0]
+            category = qs.get('category', [None])[0]
+            read_param = qs.get('read', [None])[0]
+            with _state_lock:
+                filtered = [dict(n) for n in mock_notifications]
+            if vid:
+                filtered = [n for n in filtered if n['vehicleId'] == vid]
+            if category:
+                filtered = [n for n in filtered if n['category'] == category.upper()]
+            if read_param is not None:
+                want_read = read_param.lower() == 'true'
+                filtered = [n for n in filtered if n['read'] is want_read]
+            filtered.sort(key=lambda n: n['occurredAt'], reverse=True)
+            total_items = len(filtered)
+            total_pages = max(1, (total_items + page_size - 1) // page_size)
+            offset = (page - 1) * page_size
+            self._send_raw_json(200, {
+                "notifications": filtered[offset:offset + page_size],
+                "pagination": {
+                    "page": page,
+                    "pageSize": page_size,
+                    "totalItems": total_items,
+                    "totalPages": total_pages,
+                },
+            })
+            return
         elif path in ('/control/state', '/api/v1/control/state'):
             # Read-only view of current mock state
             with _state_lock:
@@ -728,11 +817,25 @@ class MockApiHandler(BaseHTTPRequestHandler):
                     target_state['powerKw'] = body['powerKw']
                 if 'odometerKm' in body:
                     target_state['odometerKm'] = float(body['odometerKm'])
+                if isinstance(body.get('notification'), dict):
+                    mock_notifications.insert(0, dict(body['notification']))
+                if isinstance(body.get('trip'), dict):
+                    mock_trips.insert(0, dict(body['trip']))
                 current = dict(target_state)
             print(f"[MockServer] /control → state updated: {current}")
             sys.stdout.flush()
             _sync_to_ws_server(dict(body))
             self._send_json(200, data={"message": "State updated", "state": current})
+        elif path in ('/notifications/read-all', '/api/v1/notifications/read-all'):
+            vid = body.get('vehicleId') if isinstance(body, dict) else None
+            updated_count = 0
+            with _state_lock:
+                for n in mock_notifications:
+                    if not n['read'] and (not vid or n['vehicleId'] == vid):
+                        n['read'] = True
+                        updated_count += 1
+            self._send_raw_json(200, {"updatedCount": updated_count})
+            return
             return
         # ─────────────────────────────────────────────────────────────────────
 
@@ -1006,6 +1109,25 @@ class MockApiHandler(BaseHTTPRequestHandler):
             })
         else:
             self._send_json(200, data={})
+
+    def do_PATCH(self):
+        path = self.path.split('?')[0]
+        body = self._read_body_json()
+        if path.startswith('/notifications/') or path.startswith('/api/v1/notifications/'):
+            notif_id = path.split('/notifications/')[-1].strip('/')
+            if not isinstance(body, dict) or not isinstance(body.get('read'), bool):
+                self._send_raw_json(400, {"error": {"code": "VALIDATION_ERROR", "message": "Field 'read' must be a boolean"}})
+                return
+            with _state_lock:
+                found = next((n for n in mock_notifications if n['notificationId'] == notif_id), None)
+                if found is None:
+                    self._send_raw_json(404, {"error": {"code": "NOT_FOUND", "message": f"Notification {notif_id} not found"}})
+                    return
+                found['read'] = body['read']
+                snapshot = dict(found)
+            self._send_raw_json(200, snapshot)
+            return
+        self._send_json(404, error={"code": "NOT_FOUND", "message": "Endpoint not found"})
 
     def do_DELETE(self):
         path = self.path.split('?')[0]
