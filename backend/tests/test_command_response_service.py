@@ -168,3 +168,13 @@ def test_response_without_notification_callback():
     }
 
     assert service.handle_response(response) is True
+
+
+def test_callback_exception_is_logged_and_isolated(setup_service, caplog):
+    service, repository, _, response, callback = setup_service
+    callback.side_effect = RuntimeError("ws failure")
+
+    assert service.handle_response(response) is True
+
+    repository.update_command_result.assert_called_once()
+    assert "Command response callback failed" in caplog.text

@@ -77,6 +77,7 @@ async def vehicle_telemetry_socket(
             vehicle_id,
             websocket,
             accept_connection=False,
+            user_id=user_id,
         )
 
         while True:

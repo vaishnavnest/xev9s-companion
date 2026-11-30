@@ -1,6 +1,9 @@
 
 from datetime import UTC, datetime
 
+from pymongo.collection import Collection
+from pymongo.errors import DuplicateKeyError
+
 from backend.app.core.exceptions import (
     InvalidPairingCodeError,
     VehicleAlreadyAssociatedError,
@@ -13,8 +16,6 @@ from backend.app.repositories.vehicle_repository_helpers import (
     build_user_vehicle_summaries,
     validate_user_object_id,
 )
-from pymongo.collection import Collection
-from pymongo.errors import DuplicateKeyError
 
 
 class VehicleRepository:
@@ -185,3 +186,11 @@ class VehicleRepository:
         }
 
         return build_user_vehicle_summaries(associations, vehicles)
+
+    def get_associated_user_ids(self, vehicle_id: str) -> list[str]:
+        """Return active associated user IDs as strings for a vehicle."""
+        cursor = self.associations.find(
+            {"vehicle_id": vehicle_id, "association_status": "active"},
+            {"_id": 0, "user_id": 1},
+        )
+        return [str(doc["user_id"]) for doc in cursor]
