@@ -202,9 +202,8 @@ void main() {
     expect(find.byKey(const Key('unread_dot_n1')), findsOneWidget);
     expect(find.byKey(const Key('unread_dot_n2')), findsNothing);
     // Multi-vehicle names shown
-    expect(find.text('Active: XEV Alpha'), findsOneWidget);
-    expect(find.text('· XEV Alpha'), findsOneWidget);
-    expect(find.text('· XEV Beta'), findsOneWidget);
+    expect(find.textContaining('XEV Alpha'), findsOneWidget);
+    expect(find.textContaining('XEV Beta'), findsOneWidget);
   });
 
   testWidgets('renders all 3 empty states and clear filters', (tester) async {

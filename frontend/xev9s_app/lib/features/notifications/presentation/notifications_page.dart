@@ -113,7 +113,6 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     final notificationsAsync = ref.watch(notificationsProvider);
     final unreadCount = ref.watch(unreadCountProvider);
     final vehicles = ref.watch(vehiclesControllerProvider).asData?.value ?? [];
-    final currentVehicle = ref.watch(currentVehicleProvider);
     final vehicleNames = ref.watch(vehicleNameLookupProvider);
 
     ref.listen<AsyncValue<NotificationsState>>(notificationsProvider,
@@ -143,7 +142,6 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                   _FilterHeader(
                     filters: state.filters,
                     showCurrentVehicleToggle: vehicles.length > 1,
-                    activeVehicleName: currentVehicle?.displayName,
                     canMarkAllRead: unreadCount > 0,
                     onMarkAllRead: _handleMarkAllRead,
                     onChanged: (next) =>
@@ -378,7 +376,6 @@ class _FilterHeader extends StatelessWidget {
   const _FilterHeader({
     required this.filters,
     required this.showCurrentVehicleToggle,
-    required this.activeVehicleName,
     required this.canMarkAllRead,
     required this.onMarkAllRead,
     required this.onChanged,
@@ -387,7 +384,6 @@ class _FilterHeader extends StatelessWidget {
 
   final NotificationsFilters filters;
   final bool showCurrentVehicleToggle;
-  final String? activeVehicleName;
   final bool canMarkAllRead;
   final VoidCallback onMarkAllRead;
   final ValueChanged<NotificationsFilters> onChanged;
@@ -407,12 +403,12 @@ class _FilterHeader extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
             decoration: BoxDecoration(
               color: colorScheme.surface,
               borderRadius: BorderRadius.circular(14),
@@ -420,90 +416,81 @@ class _FilterHeader extends StatelessWidget {
                 color: colorScheme.outlineVariant.withValues(alpha: 0.6),
               ),
             ),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 4,
+            child: Row(
               children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Unread only',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Switch(
-                        key: const Key('unread_only_switch'),
-                        value: filters.unreadOnly,
-                        onChanged: (v) =>
-                            onChanged(filters.copyWith(unreadOnly: v)),
-                      ),
-                    ],
-                  ),
-                ),
-                if (showCurrentVehicleToggle)
-                  ConstrainedBox(
+                Expanded(
+                  child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 48),
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Current vehicle only',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w500,
+                        Flexible(
+                          child: Text(
+                            'Unread only',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Switch(
-                          key: const Key('current_vehicle_only_switch'),
-                          value: filters.currentVehicleOnly,
-                          onChanged: (v) => onChanged(
-                            filters.copyWith(currentVehicleOnly: v),
+                        Transform.scale(
+                          scale: 0.85,
+                          child: Switch(
+                            key: const Key('unread_only_switch'),
+                            value: filters.unreadOnly,
+                            onChanged: (v) =>
+                                onChanged(filters.copyWith(unreadOnly: v)),
                           ),
                         ),
                       ],
                     ),
                   ),
+                ),
+                if (showCurrentVehicleToggle) ...[
+                  Container(
+                    width: 1,
+                    height: 22,
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                  ),
+                  Expanded(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Current vehicle',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Transform.scale(
+                            scale: 0.85,
+                            child: Switch(
+                              key: const Key('current_vehicle_only_switch'),
+                              value: filters.currentVehicleOnly,
+                              onChanged: (v) => onChanged(
+                                filters.copyWith(currentVehicleOnly: v),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Row(
             children: [
-              if (activeVehicleName != null && activeVehicleName!.isNotEmpty)
-                Expanded(
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: colorScheme.primary,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          'Active: $activeVehicleName',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                const Spacer(),
               if (filters.hasActiveFilters)
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
@@ -513,6 +500,7 @@ class _FilterHeader extends StatelessWidget {
                     child: const Text('Clear filters'),
                   ),
                 ),
+              const Spacer(),
               ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
                 child: TextButton.icon(
@@ -524,7 +512,7 @@ class _FilterHeader extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -730,33 +718,23 @@ class _NotificationCard extends StatelessWidget {
                               color: textColor,
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                '${vm.categoryLabel} · ${vm.typeLabel}',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              if (vm.showVehicleName && vm.vehicleName != null)
-                                Text(
-                                  '· ${vm.vehicleName}',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                            ],
+                          const SizedBox(height: 6),
+                          Text(
+                            vm.showVehicleName && vm.vehicleName != null
+                                ? '${vm.categoryLabel} · ${vm.vehicleName}'
+                                : '${vm.categoryLabel} · ${vm.typeLabel}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 Row(
                   children: [
                     const SizedBox(width: 56),
