@@ -488,7 +488,29 @@ class _FilterHeader extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _CategoryPill(
+                  key: const Key('category_chip_ALL'),
+                  label: 'All',
+                  selected: filters.category == null,
+                  onSelected: () =>
+                      onChanged(filters.copyWith(clearCategory: true)),
+                ),
+                for (final cat in _categories)
+                  _CategoryPill(
+                    key: Key('category_chip_${cat.wireValue}'),
+                    label: notificationCategoryLabel(cat),
+                    selected: filters.category == cat,
+                    onSelected: () => onChanged(filters.copyWith(category: cat)),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
           Row(
             children: [
               if (filters.hasActiveFilters)
@@ -512,29 +534,6 @@ class _FilterHeader extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 2),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _CategoryPill(
-                  key: const Key('category_chip_ALL'),
-                  label: 'All',
-                  selected: filters.category == null,
-                  onSelected: () =>
-                      onChanged(filters.copyWith(clearCategory: true)),
-                ),
-                for (final cat in _categories)
-                  _CategoryPill(
-                    key: Key('category_chip_${cat.wireValue}'),
-                    label: notificationCategoryLabel(cat),
-                    selected: filters.category == cat,
-                    onSelected: () => onChanged(filters.copyWith(category: cat)),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 4),
         ],
       ),
     );
