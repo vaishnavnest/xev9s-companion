@@ -188,6 +188,33 @@ def _build_mock_notifications():
 
 
 mock_notifications = _build_mock_notifications()
+mock_reports = []
+_report_seq = 1
+
+
+def _build_report_bytes(report):
+    if report['format'] == 'csv':
+        csv_text = (
+            'date,vehicle_id,report_type,distance_km,energy_kwh\n'
+            f"{report['from']},{report['vehicle_id']},{report['report_type']},24.1,4.2\n"
+            f"{report['to']},{report['vehicle_id']},{report['report_type']},44.3,7.7\n"
+        )
+        return csv_text.encode('utf-8')
+    pdf_body = (
+        f"BT /F1 14 Tf 50 750 Td (XEV 9S {report['report_type'].upper()} Report) Tj "
+        f"0 -24 Td (Vehicle: {report['vehicle_id']} | Range: {report['from']} to {report['to']}) Tj ET"
+    )
+    pdf = (
+        "%PDF-1.4\n"
+        "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+        "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
+        "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n"
+        f"4 0 obj << /Length {len(pdf_body)} >> stream\n{pdf_body}\nendstream\nendobj\n"
+        "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n"
+        "xref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000241 00000 n \n"
+        "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n390\n%%EOF\n"
+    )
+    return pdf.encode('utf-8')
 
 
 def _get_vehicle_trips(vehicle_id: str):
@@ -842,6 +869,63 @@ class MockApiHandler(BaseHTTPRequestHandler):
 
             self._send_raw_json(200, summary_payload)
             return
+        elif path.startswith('/reports/') and path.endswith('/download'):
+            report_id = path.split('/reports/')[-1].split('/download')[0].strip('/')
+            with _state_lock:
+                report = next((dict(r) for r in mock_reports if r['report_id'] == report_id), None)
+            if not report:
+                self._send_json(404, error={"code": "NOT_FOUND", "message": f"Report {report_id} not found.", "retryable": False})
+                return
+            if report['status'] != 'completed':
+                self._send_json(409, error={"code": "REPORT_NOT_READY", "message": "Report is not ready yet.", "retryable": True})
+                return
+            content = _build_report_bytes(report)
+            filename = f"xev9s_{report['report_type']}_{report['from']}_{report['to']}.{report['format']}"
+            ctype = 'text/csv; charset=utf-8' if report['format'] == 'csv' else 'application/pdf'
+            self.send_response(200)
+            self.send_header('Content-Type', ctype)
+            self.send_header('Content-Disposition', f'attachment; filename="{filename}"')
+            self.send_header('Access-Control-Expose-Headers', 'Content-Disposition')
+            self.send_header('Content-Length', str(len(content)))
+            self.send_header('Connection', 'close')
+            self._send_cors_headers()
+            self.end_headers()
+            self.wfile.write(content)
+            return
+        elif path.startswith('/reports/') or path.startswith('/api/v1/reports/'):
+            report_id = path.split('/reports/')[-1].strip('/')
+            with _state_lock:
+                report = next((dict(r) for r in mock_reports if r['report_id'] == report_id), None)
+            if not report:
+                self._send_json(404, error={"code": "NOT_FOUND", "message": f"Report {report_id} not found.", "retryable": False})
+                return
+            self._send_raw_json(200, report)
+            return
+        elif path in ('/reports', '/api/v1/reports'):
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            page = max(1, int(qs.get('page', ['1'])[0]))
+            page_size = max(1, min(100, int(qs.get('page_size', qs.get('pageSize', ['20']))[0])))
+            vid = qs.get('vehicle_id', qs.get('vehicleId', [None]))[0]
+            status_f = qs.get('status', [None])[0]
+            with _state_lock:
+                filtered = [dict(r) for r in mock_reports]
+            if vid:
+                filtered = [r for r in filtered if r['vehicle_id'] == vid]
+            if status_f:
+                filtered = [r for r in filtered if r['status'] == status_f.lower()]
+            total_items = len(filtered)
+            total_pages = max(1, (total_items + page_size - 1) // page_size)
+            offset = (page - 1) * page_size
+            self._send_raw_json(200, {
+                "reports": filtered[offset:offset + page_size],
+                "pagination": {
+                    "page": page,
+                    "page_size": page_size,
+                    "total_items": total_items,
+                    "total_pages": total_pages,
+                },
+            })
+            return
         elif path in ('/notifications/unread-count', '/api/v1/notifications/unread-count'):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             vid = qs.get('vehicleId', [None])[0]
@@ -948,6 +1032,57 @@ class MockApiHandler(BaseHTTPRequestHandler):
             sys.stdout.flush()
             _sync_to_ws_server(dict(body))
             self._send_json(200, data={"message": "State updated", "state": current})
+        elif path in ('/reports', '/api/v1/reports'):
+            global _report_seq
+            vid = body.get('vehicle_id') or body.get('vehicleId')
+            report_type = str(body.get('report_type') or body.get('reportType') or 'trip').lower()
+            fmt = str(body.get('format') or 'pdf').lower()
+            from_d = str(body.get('from') or '')
+            to_d = str(body.get('to') or '')
+            if not vid or not from_d or not to_d or to_d < from_d:
+                self._send_json(400, error={"code": "VALIDATION_ERROR", "message": "Invalid report request parameters.", "retryable": False})
+                return
+            with _state_lock:
+                report_id = f"rpt_{_report_seq:04d}"
+                _report_seq += 1
+                report = {
+                    "report_id": report_id,
+                    "vehicle_id": vid,
+                    "report_type": report_type,
+                    "format": fmt,
+                    "from": from_d,
+                    "to": to_d,
+                    "status": "requested",
+                    "requested_at": datetime.now(timezone.utc).isoformat(),
+                    "completed_at": None,
+                    "failure_reason": None,
+                    "download_url": None,
+                }
+                mock_reports.insert(0, report)
+
+            should_fail = (report_type == 'energy' and fmt == 'csv' and from_d < '2020-01-01')
+
+            def _advance_report(rid=report_id, fail=should_fail):
+                time.sleep(3)
+                with _state_lock:
+                    r = next((x for x in mock_reports if x['report_id'] == rid), None)
+                    if r:
+                        r['status'] = 'processing'
+                time.sleep(5)
+                with _state_lock:
+                    r = next((x for x in mock_reports if x['report_id'] == rid), None)
+                    if r:
+                        r['completed_at'] = datetime.now(timezone.utc).isoformat()
+                        if fail:
+                            r['status'] = 'failed'
+                            r['failure_reason'] = 'No data available for the requested range'
+                        else:
+                            r['status'] = 'completed'
+                            r['download_url'] = f'/reports/{rid}/download'
+
+            threading.Thread(target=_advance_report, daemon=True).start()
+            self._send_raw_json(202, dict(report))
+            return
         elif path in ('/notifications/read-all', '/api/v1/notifications/read-all'):
             vid = body.get('vehicleId') if isinstance(body, dict) else None
             updated_count = 0
