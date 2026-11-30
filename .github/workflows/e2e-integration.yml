@@ -1,0 +1,92 @@
+name: E2E Integration Tests
+
+on:
+  pull_request:
+    branches: [dev, 'release/*', main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-integration:
+    name: E2E Integration Suite (Backend + Simulator + MongoDB + Frontend)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Start Full Stack with Docker Compose
+        run: |
+          docker compose up -d --build mongodb mosquitto backend simulator frontend
+
+      - name: Wait for Backend & Frontend Readiness
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health > /dev/null && \
+               curl -sf http://localhost:8000/health/database > /dev/null && \
+               curl -sf http://localhost:8080/healthz > /dev/null; then
+              echo "All services are healthy!"
+              exit 0
+            fi
+            echo "Waiting for services ($i/30)..."
+            sleep 3
+          done
+          docker compose ps
+          docker compose logs --tail 50 backend simulator
+          exit 1
+
+      - name: Seed E2E Test Vehicle (XEV9S000007)
+        run: |
+          docker exec xev9s-backend python -c "
+          from datetime import UTC, datetime, timedelta
+          from backend.app.core.database import connect_to_database, close_database_connection
+          from backend.app.core.security import hash_pairing_code
+          db = connect_to_database()
+          now = datetime.now(UTC)
+          db['vehicles'].update_one(
+              {'vehicle_id': 'XEV9S000007'},
+              {
+                  '\$set': {
+                      'vehicle_id': 'XEV9S000007',
+                      'model': 'XEV 9S',
+                      'is_active': True,
+                      'pairing_code_hash': hash_pairing_code('E2E-PAIR-CODE-9007'),
+                      'pairing_expires_at': now + timedelta(minutes=30),
+                      'updated_at': now,
+                  },
+                  '\$unset': {'pairing_code_used_at': ''},
+              },
+              upsert=True,
+          )
+          close_database_connection()
+          print('Seeded XEV9S000007')
+          "
+
+      - name: Trigger Simulator Driving & Charging Scenarios
+        run: |
+          docker exec xev9s-simulator python mqtt_main.py --vehicle-id XEV9S000007 --scenario driving_route --telemetry-interval 1 &
+          SIM_PID=$!
+          sleep 12
+          kill $SIM_PID || true
+
+          docker exec xev9s-simulator python mqtt_main.py --vehicle-id XEV9S000007 --scenario charging_to_target --telemetry-interval 1 &
+          CHG_PID=$!
+          sleep 10
+          kill $CHG_PID || true
+
+      - name: Run E2E Integration Tests (PRD §4.5)
+        run: |
+          python3 scripts/e2e_tests.py
+
+      - name: Collect Logs on Failure & Tear Down
+        if: always()
+        run: |
+          docker compose ps
+          docker compose logs --tail 30 backend simulator
+          docker compose down -v
