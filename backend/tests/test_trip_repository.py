@@ -8,7 +8,6 @@ from backend.app.schemas.telemetry import TelemetryPayload
 from backend.app.schemas.trip import TripStatus
 from pymongo.errors import DuplicateKeyError
 
-
 def make_telemetry(**kwargs):
     defaults = {
         "vehicle_id": "XEV-001",
@@ -28,7 +27,6 @@ def make_telemetry(**kwargs):
     defaults.update(kwargs)
     return TelemetryPayload(**defaults)
 
-
 def test_create_trip_success():
     collection = MagicMock()
     repo = TripRepository(collection)
@@ -37,7 +35,6 @@ def test_create_trip_success():
     assert trip["trip_id"] == "trp_001"
     collection.insert_one.assert_called_once_with(trip)
 
-
 def test_create_trip_duplicate_key_error():
     collection = MagicMock()
     collection.insert_one.side_effect = DuplicateKeyError("E11000 duplicate key error")
@@ -45,7 +42,6 @@ def test_create_trip_duplicate_key_error():
     tel = make_telemetry()
     with pytest.raises(TripAlreadyActiveError, match="already has an active trip"):
         repo.create_trip(tel)
-
 
 def test_get_active_trip():
     collection = MagicMock()
@@ -57,7 +53,6 @@ def test_get_active_trip():
         {"vehicle_id": "XEV-001", "status": TripStatus.ONGOING.value}
     )
 
-
 def test_get_trip_by_id():
     collection = MagicMock()
     repo = TripRepository(collection)
@@ -65,7 +60,6 @@ def test_get_trip_by_id():
     res = repo.get_trip_by_id("trp_1")
     assert res["trip_id"] == "trp_1"
     collection.find_one.assert_called_once_with({"trip_id": "trp_1"})
-
 
 def test_append_route_point():
     collection = MagicMock()
@@ -80,7 +74,6 @@ def test_append_route_point():
     assert success is True
     collection.update_one.assert_called_once()
 
-
 def test_complete_trip():
     collection = MagicMock()
     collection.find_one_and_update.return_value = {
@@ -92,7 +85,6 @@ def test_complete_trip():
     res = repo.complete_trip("trp_1", updates)
     assert res["status"] == "completed"
     collection.find_one_and_update.assert_called_once()
-
 
 def test_list_trips_pagination_and_sorting():
     collection = MagicMock()
@@ -120,7 +112,6 @@ def test_list_trips_pagination_and_sorting():
     cursor.skip.assert_called_once_with(10)
     cursor.limit.assert_called_once_with(10)
 
-
 def test_list_trips_default_sort_field():
     collection = MagicMock()
     cursor = MagicMock()
@@ -133,7 +124,6 @@ def test_list_trips_default_sort_field():
     repo = TripRepository(collection)
     repo.list_trips(vehicle_id="XEV-001", sort="+")
     cursor.sort.assert_called_once_with([("started_at", 1)])
-
 
 @pytest.mark.parametrize(
     ("sort_arg", "expected_field", "expected_dir"),
@@ -159,3 +149,42 @@ def test_list_trips_normalizes_and_validates_sort_keys(
     repo = TripRepository(collection)
     repo.list_trips(vehicle_id="XEV-001", sort=sort_arg)
     cursor.sort.assert_called_once_with([(expected_field, expected_dir)])
+
+def test_list_completed_trips_in_range_filters_and_projects():
+    collection = MagicMock()
+    cursor = MagicMock()
+    expected_docs = [
+        {"trip_id": "trp_1", "distance_km": 12.5},
+        {"trip_id": "trp_2", "distance_km": 8.0},
+    ]
+    cursor.sort.return_value = expected_docs
+    collection.find.return_value = cursor
+
+    repo = TripRepository(collection)
+    start = datetime(2026, 11, 20, 0, 0, tzinfo=UTC)
+    end = datetime(2026, 11, 22, 0, 0, tzinfo=UTC)
+
+    result = repo.list_completed_trips_in_range(
+        vehicle_id="XEV-001",
+        start_boundary=start,
+        end_boundary=end,
+    )
+
+    assert result == expected_docs
+    collection.find.assert_called_once_with(
+        {
+            "vehicle_id": "XEV-001",
+            "status": TripStatus.COMPLETED.value,
+            "started_at": {"$gte": start, "$lt": end},
+        },
+        {
+            "_id": 0,
+            "trip_id": 1,
+            "started_at": 1,
+            "ended_at": 1,
+            "distance_km": 1,
+            "duration_seconds": 1,
+            "energy_consumed_kwh": 1,
+        },
+    )
+    cursor.sort.assert_called_once_with([("started_at", 1)])
