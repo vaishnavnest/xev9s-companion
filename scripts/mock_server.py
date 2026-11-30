@@ -720,6 +720,128 @@ class MockApiHandler(BaseHTTPRequestHandler):
                 }
             })
             return
+        elif '/analytics/summary' in path:
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            period_type = (qs.get('period', ['week'])[0] or 'week').lower()
+            from_param = qs.get('from', [None])[0]
+            to_param = qs.get('to', [None])[0]
+            now = datetime.now(timezone.utc)
+            today_str = now.strftime('%Y-%m-%d')
+
+            if period_type == 'custom' and from_param and to_param and to_param < from_param:
+                self._send_raw_json(422, {"detail": "'to' date must be on or after 'from' date"})
+                return
+
+            if period_type == 'day':
+                summary_payload = {
+                    "period": {"type": "day", "from": today_str, "to": today_str},
+                    "summary": {
+                        "total_distance_km": 34.6,
+                        "trip_count": 3,
+                        "total_driving_time_seconds": 3120,
+                        "average_speed_kmh": 39.9,
+                        "total_energy_kwh": 6.1,
+                        "efficiency_kwh_per_100km": 17.6,
+                    },
+                    "trend": {
+                        "granularity": "hour",
+                        "points": [
+                            {"date": f"{today_str}T08:00:00Z", "energy_kwh": 2.1, "distance_km": 12.0, "trip_ids": ["trp_0101"]},
+                            {"date": f"{today_str}T10:00:00Z", "energy_kwh": None, "distance_km": None, "trip_ids": []},
+                            {"date": f"{today_str}T13:00:00Z", "energy_kwh": 1.6, "distance_km": 9.2, "trip_ids": ["trp_0102"]},
+                            {"date": f"{today_str}T18:00:00Z", "energy_kwh": 2.4, "distance_km": 13.4, "trip_ids": ["trp_0103"]},
+                        ],
+                    },
+                }
+            elif period_type == 'month':
+                start = now - timedelta(days=29)
+                w1 = start.strftime('%Y-%m-%d')
+                w2 = (start + timedelta(days=7)).strftime('%Y-%m-%d')
+                w3 = (start + timedelta(days=14)).strftime('%Y-%m-%d')
+                w4 = (start + timedelta(days=21)).strftime('%Y-%m-%d')
+                summary_payload = {
+                    "period": {"type": "month", "from": w1, "to": today_str},
+                    "summary": {
+                        "total_distance_km": 412.8,
+                        "trip_count": 24,
+                        "total_driving_time_seconds": 37440,
+                        "average_speed_kmh": 39.7,
+                        "total_energy_kwh": 73.4,
+                        "efficiency_kwh_per_100km": 17.8,
+                    },
+                    "trend": {
+                        "granularity": "week",
+                        "points": [
+                            {"date": w1, "energy_kwh": 18.2, "distance_km": 102.0, "trip_ids": []},
+                            {"date": w2, "energy_kwh": 16.5, "distance_km": 94.5, "trip_ids": []},
+                            {"date": w3, "energy_kwh": 21.1, "distance_km": 118.3, "trip_ids": []},
+                            {"date": w4, "energy_kwh": 17.6, "distance_km": 98.0, "trip_ids": []},
+                        ],
+                    },
+                }
+            elif period_type == 'custom':
+                from_d = from_param or (now - timedelta(days=6)).strftime('%Y-%m-%d')
+                to_d = to_param or today_str
+                if from_d <= '2020-12-31':
+                    summary_payload = {
+                        "period": {"type": "custom", "from": from_d, "to": to_d},
+                        "summary": {
+                            "total_distance_km": 0.0,
+                            "trip_count": 0,
+                            "total_driving_time_seconds": 0,
+                            "average_speed_kmh": None,
+                            "total_energy_kwh": None,
+                            "efficiency_kwh_per_100km": None,
+                        },
+                        "trend": {"granularity": "day", "points": []},
+                    }
+                else:
+                    summary_payload = {
+                        "period": {"type": "custom", "from": from_d, "to": to_d},
+                        "summary": {
+                            "total_distance_km": 68.4,
+                            "trip_count": 5,
+                            "total_driving_time_seconds": 6120,
+                            "average_speed_kmh": 40.2,
+                            "total_energy_kwh": 11.9,
+                            "efficiency_kwh_per_100km": 17.4,
+                        },
+                        "trend": {
+                            "granularity": "day",
+                            "points": [
+                                {"date": from_d, "energy_kwh": 4.2, "distance_km": 24.1, "trip_ids": ["trp_0101"]},
+                                {"date": to_d, "energy_kwh": 7.7, "distance_km": 44.3, "trip_ids": ["trp_0102", "trp_0103"]},
+                            ],
+                        },
+                    }
+            else:  # default: week
+                days = [(now - timedelta(days=6 - i)).strftime('%Y-%m-%d') for i in range(7)]
+                summary_payload = {
+                    "period": {"type": "week", "from": days[0], "to": days[6]},
+                    "summary": {
+                        "total_distance_km": 146.2,
+                        "trip_count": 9,
+                        "total_driving_time_seconds": 13680,
+                        "average_speed_kmh": 38.5,
+                        "total_energy_kwh": 26.8,
+                        "efficiency_kwh_per_100km": 18.3,
+                    },
+                    "trend": {
+                        "granularity": "day",
+                        "points": [
+                            {"date": days[0], "energy_kwh": 3.8, "distance_km": 21.0, "trip_ids": ["trp_0101"]},
+                            {"date": days[1], "energy_kwh": 5.4, "distance_km": 29.8, "trip_ids": ["trp_0102", "trp_0103"]},
+                            {"date": days[2], "energy_kwh": None, "distance_km": None, "trip_ids": []},
+                            {"date": days[3], "energy_kwh": 4.1, "distance_km": 22.5, "trip_ids": ["trp_0104"]},
+                            {"date": days[4], "energy_kwh": 6.2, "distance_km": 34.0, "trip_ids": ["trp_0105", "trp_0106"]},
+                            {"date": days[5], "energy_kwh": 3.1, "distance_km": 16.9, "trip_ids": ["trp_0107"]},
+                            {"date": days[6], "energy_kwh": 4.2, "distance_km": 22.0, "trip_ids": ["trp_0108", "trp_0109"]},
+                        ],
+                    },
+                }
+
+            self._send_raw_json(200, summary_payload)
+            return
         elif path in ('/notifications/unread-count', '/api/v1/notifications/unread-count'):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             vid = qs.get('vehicleId', [None])[0]
