@@ -1,4 +1,5 @@
 
+import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -7,6 +8,8 @@ from backend.app.core.exceptions import InvalidCommandResponseError
 from backend.app.repositories.command_repository import CommandRepository
 from backend.app.schemas.command import CommandStatus
 from backend.app.services.command_timeout_manager import CommandTimeoutManager
+
+logger = logging.getLogger(__name__)
 
 
 class CommandResponseService:
@@ -121,6 +124,13 @@ class CommandResponseService:
                 "completed_at": completed_at,
                 "failure_reason": failure_reason,
             }
-            self.on_command_updated(notification)
+            try:
+                self.on_command_updated(notification)
+            except Exception:
+                logger.exception(
+                    "Command response callback failed for command %s on vehicle %s",
+                    command_id,
+                    vehicle_id,
+                )
 
         return updated

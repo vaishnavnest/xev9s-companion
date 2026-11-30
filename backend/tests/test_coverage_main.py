@@ -2,7 +2,10 @@ from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
-from backend.app.main import _log_broadcast_error, lifespan
+from backend.app.communication.websocket_notifications import (
+    _log_broadcast_error,
+)
+from backend.app.main import lifespan
 
 
 def test_log_broadcast_error_variants():

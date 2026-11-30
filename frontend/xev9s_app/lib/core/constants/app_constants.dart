@@ -55,4 +55,37 @@ class AppConstants {
 
   /// Available date preset windows for trip filtering (UC-06).
   static const List<String> tripDatePresets = ['today', 'last_7_days', 'last_30_days'];
+
+  /// Maximum allowed custom date range span in days for analytics & reports (UC-07).
+  static const int analyticsMaxCustomRangeDays = 366;
+
+  /// Default page size for reports history pagination (UC-07).
+  static const int reportsPageSize = 20;
+
+  /// Initial polling interval in seconds for non-final reports (UC-07).
+  static const int reportPollIntervalSeconds = 3;
+
+  /// Back-off cap in seconds for report status polling (UC-07).
+  static const int reportPollMaxIntervalSeconds = 10;
+
+  /// Maximum total polling duration in seconds before timing out client-side (UC-07).
+  static const int reportPollMaxTotalSeconds = 300;
+
+  /// Maximum visible bars in the analytics trend chart (UC-07).
+  static const int chartMaxVisiblePoints = 60;
+
+  /// Default page size for notifications history pagination (UC-08).
+  static const int notificationsPageSize = 20;
+
+  /// Maximum numeric unread badge count before showing "99+" (UC-08).
+  static const int unreadBadgeMax = 99;
+
+  /// Window in seconds to collapse bursts of live notification banners (UC-08).
+  static const int liveBannerCollapseWindowSeconds = 2;
+
+  /// Refresh interval in seconds for unread count in polling or disconnected WS mode (UC-08).
+  static const int unreadCountRefreshSeconds = 60;
+
+  /// Maximum number of command IDs retained for duplicate banner suppression (UC-08).
+  static const int announcedCommandIdsMax = 50;
 }

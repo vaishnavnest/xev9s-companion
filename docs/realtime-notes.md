@@ -254,3 +254,32 @@ Contract and realtime behavior for `GET /vehicles/{vehicle_id}/trips`, `GET /veh
 4. **Units:** `distance_km` is in kilometers (`km`), `energy_consumed_kwh` is in kilowatt-hours (`kWh`), and `average_speed_kmh` is in `km/h`.
 5. **Trip Detection Rules:** Managed by `TripLifecycleManager` (`backend/app/services/trip_lifecycle.py`): telemetry with `operating_state == "driving"` (`TRIP_START_STATE`) starts an active trip if none exists and appends route points; transitions to `"parked"` (`TRIP_END_STATE`), `"charging"`, or `"interrupted"` complete the active trip, compute distance/duration/average speed/energy consumed, and trigger `trip.completed`.
 6. **Realtime Events for Trips:** `trip.completed` is broadcast over WebSocket by `backend/app/services/trip_runtime.py`. Frontend `TripsNotifier` refreshes on `trip.completed`, `vehicle.status` (`DRIVING` $\to$ non-driving), and `onResync`; `TripDetailNotifier` refreshes on matching `trip.completed`.
+
+---
+
+## 9. Driving & Energy Analytics & Reports (UC-07) Backend Confirmation Items
+
+Please confirm the following contract and operational details for `GET /vehicles/{vehicle_id}/analytics/summary` and `/reports`:
+
+1. **Max Custom Range & Future Dates:** Confirm `366` days as the maximum custom date range span and whether `to` dates in the future are rejected with `400 VALIDATION_ERROR`.
+2. **CORS Exposure of `Content-Disposition`:** For the web client to read server-suggested download filenames, backend CORS responses must include `Access-Control-Expose-Headers: Content-Disposition`.
+3. **Granularity per Period:** Confirm the exact `granularity` returned for each `period`: `day` $\to$ `hour`, `week` $\to$ `day`, `month` $\to$ `day` or `week`, and how `custom` chooses `hour` vs `day` vs `week`.
+4. **Efficiency Calculation & Tiny Distances:** How is `efficiency_kwh_per_100km` computed, and at what minimum distance threshold does the backend return `null` instead of an inflated ratio?
+5. **Report Retention & File Format Details:** How long are generated report files retained before `download_url` expires? What are the exact CSV columns/encoding (UTF-8 with/without BOM) and PDF layout?
+6. **Concurrent Report Request Limits:** What is the maximum number of concurrent non-final report requests allowed per user/vehicle before returning `429` or `409`?
+7. **Realtime Event for Report Completion:** Will a WebSocket event (e.g. `report.updated` / `report.completed`) be added later, or should the client continue polling `GET /reports/{id}`?
+8. **Timezone for Date Boundaries:** Confirm whether `from`/`to` (`yyyy-MM-dd`) boundaries for analytics aggregation and report generation are evaluated in UTC or vehicle/user local timezone.
+
+---
+
+## 10. Notifications (UC-08) Backend Confirmation Items
+
+Please confirm the following contract and operational details for `/notifications` and `notification.created`:
+
+1. **Server-Side Preference Filtering:** Are notifications filtered server-side according to the user's notification preferences before persisting/pushing, or should the client expect all categories?
+2. **`link.referenceId` Semantics by Type:** Confirm the exact identifier placed in `link.referenceId` for each `NotificationType` (e.g. charging `sessionId` for `CHARGING_*`, `commandId` for `COMMAND_*`, `tripId` for `TRIP_COMPLETED`, or `null` when not applicable).
+3. **`unread-count` Scope When `vehicleId` Is Omitted:** Confirm that `GET /notifications/unread-count` without `vehicleId` returns the total unread count across all vehicles associated with the authenticated user.
+4. **Retention & History Limits:** What is the server retention window / maximum history depth for stored notifications?
+5. **Cross-Device Read-State Sync:** Will read-state changes (`PATCH /notifications/{id}` or `POST /notifications/read-all`) on one device ever be pushed to other active sessions via WebSocket (currently not; client reconciles on resync/reconnect/foreground)?
+6. **Ordering & Uniqueness Guarantees:** Confirm that `notificationId` is globally unique and identical between `notification.created` WebSocket events and `GET /notifications` REST responses, and that `GET /notifications` defaults to `-occurredAt` (newest first).
+7. **OS Push Notifications Roadmap:** Are there plans to add FCM / APNs / Web Push delivery in a future phase (currently out of scope for UC-08)?

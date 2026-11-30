@@ -147,6 +147,76 @@ def _build_mock_trips():
 mock_trips = _build_mock_trips()
 
 
+def _build_mock_notifications():
+    now = datetime.now(timezone.utc)
+    templates = [
+        ("LOW_BATTERY", "BATTERY", "Low battery alert", "Battery level dropped to 18%. Charge soon.", "CHARGING", None),
+        ("CHARGING_STARTED", "CHARGING", "Charging started", "DC fast charging started at 48.5 kW.", "CHARGING", "ses_mock_01"),
+        ("CHARGING_COMPLETED", "CHARGING", "Charging completed", "Vehicle reached your 80% target.", "CHARGING", "ses_mock_01"),
+        ("CHARGING_INTERRUPTED", "CHARGING", "Charging interrupted", "Charging stopped unexpectedly at 62%.", "CHARGING", "ses_missing_999"),
+        ("VEHICLE_UNLOCKED", "VEHICLE", "Vehicle unlocked", "Doors were unlocked via companion app.", "CONTROLS", None),
+        ("COMMAND_FAILED", "REMOTE_OPERATION", "Remote command failed", "Lock command failed because the vehicle is in motion.", "CONTROLS", "cmd_9001"),
+        ("COMMAND_TIMED_OUT", "REMOTE_OPERATION", "Remote command timed out", "Cabin preconditioning did not acknowledge in time.", "CONTROLS", "cmd_9002"),
+        ("VEHICLE_OFFLINE", "CONNECTIVITY", "Vehicle offline", "No telemetry heartbeat received in the last 15 minutes.", "LOCATION", None),
+        ("CONNECTIVITY_RESTORED", "CONNECTIVITY", "Connectivity restored", "Vehicle reconnected to the cloud platform.", "HOME", None),
+        ("TRIP_COMPLETED", "VEHICLE", "Trip completed", "Completed an 18.4 km trip with 3.1 kWh consumed.", "TRIPS", "trp_0101"),
+    ]
+    items = []
+    for i in range(45):
+        n_type, cat, title, msg, screen, ref_id = templates[i % len(templates)]
+        vid = "veh_mock_9s_02" if i % 3 == 0 else "veh_mock_9s_01"
+        occurred = (now - timedelta(hours=i * 4, minutes=(i % 5) * 3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        is_unread = (i % 3 != 2) if i < 14 else (i % 5 == 0)
+        if i == 1:
+            screen, ref_id = "TRIPS", "trp_missing_999"
+        elif i == 2:
+            screen, ref_id = "DRIVING_ENERGY", None
+        elif i == 4:
+            screen, ref_id = "PROFILE", None
+        items.append({
+            "notificationId": f"notif_{i + 1:03d}",
+            "vehicleId": vid,
+            "type": n_type,
+            "category": cat,
+            "title": title,
+            "message": f"{msg} (#{i + 1})",
+            "occurredAt": occurred,
+            "read": not is_unread,
+            "link": {"screen": screen, "referenceId": ref_id},
+        })
+    return items
+
+
+mock_notifications = _build_mock_notifications()
+mock_reports = []
+_report_seq = 1
+
+
+def _build_report_bytes(report):
+    if report['format'] == 'csv':
+        csv_text = (
+            'date,vehicle_id,report_type,distance_km,energy_kwh\n'
+            f"{report['from']},{report['vehicle_id']},{report['report_type']},24.1,4.2\n"
+            f"{report['to']},{report['vehicle_id']},{report['report_type']},44.3,7.7\n"
+        )
+        return csv_text.encode('utf-8')
+    pdf_body = (
+        f"BT /F1 14 Tf 50 750 Td (XEV 9S {report['report_type'].upper()} Report) Tj "
+        f"0 -24 Td (Vehicle: {report['vehicle_id']} | Range: {report['from']} to {report['to']}) Tj ET"
+    )
+    pdf = (
+        "%PDF-1.4\n"
+        "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+        "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
+        "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n"
+        f"4 0 obj << /Length {len(pdf_body)} >> stream\n{pdf_body}\nendstream\nendobj\n"
+        "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n"
+        "xref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000241 00000 n \n"
+        "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n390\n%%EOF\n"
+    )
+    return pdf.encode('utf-8')
+
+
 def _get_vehicle_trips(vehicle_id: str):
     """Returns mock trips for vehicle_id with trp_ongoing_01 reflecting live vehicleState."""
     v_state = _get_vehicle_state(vehicle_id).get("vehicleState", "PARKED")
@@ -677,6 +747,231 @@ class MockApiHandler(BaseHTTPRequestHandler):
                 }
             })
             return
+        elif '/analytics/summary' in path:
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            period_type = (qs.get('period', ['week'])[0] or 'week').lower()
+            from_param = qs.get('from', [None])[0]
+            to_param = qs.get('to', [None])[0]
+            now = datetime.now(timezone.utc)
+            today_str = now.strftime('%Y-%m-%d')
+
+            if period_type == 'custom' and from_param and to_param and to_param < from_param:
+                self._send_raw_json(422, {"detail": "'to' date must be on or after 'from' date"})
+                return
+
+            if period_type == 'day':
+                summary_payload = {
+                    "period": {"type": "day", "from": today_str, "to": today_str},
+                    "summary": {
+                        "total_distance_km": 34.6,
+                        "trip_count": 3,
+                        "total_driving_time_seconds": 3120,
+                        "average_speed_kmh": 39.9,
+                        "total_energy_kwh": 6.1,
+                        "efficiency_kwh_per_100km": 17.6,
+                    },
+                    "trend": {
+                        "granularity": "hour",
+                        "points": [
+                            {"date": f"{today_str}T08:00:00Z", "energy_kwh": 2.1, "distance_km": 12.0, "trip_ids": ["trp_0101"]},
+                            {"date": f"{today_str}T10:00:00Z", "energy_kwh": None, "distance_km": None, "trip_ids": []},
+                            {"date": f"{today_str}T13:00:00Z", "energy_kwh": 1.6, "distance_km": 9.2, "trip_ids": ["trp_0102"]},
+                            {"date": f"{today_str}T18:00:00Z", "energy_kwh": 2.4, "distance_km": 13.4, "trip_ids": ["trp_0103"]},
+                        ],
+                    },
+                }
+            elif period_type == 'month':
+                start = now - timedelta(days=29)
+                w1 = start.strftime('%Y-%m-%d')
+                w2 = (start + timedelta(days=7)).strftime('%Y-%m-%d')
+                w3 = (start + timedelta(days=14)).strftime('%Y-%m-%d')
+                w4 = (start + timedelta(days=21)).strftime('%Y-%m-%d')
+                summary_payload = {
+                    "period": {"type": "month", "from": w1, "to": today_str},
+                    "summary": {
+                        "total_distance_km": 412.8,
+                        "trip_count": 24,
+                        "total_driving_time_seconds": 37440,
+                        "average_speed_kmh": 39.7,
+                        "total_energy_kwh": 73.4,
+                        "efficiency_kwh_per_100km": 17.8,
+                    },
+                    "trend": {
+                        "granularity": "week",
+                        "points": [
+                            {"date": w1, "energy_kwh": 18.2, "distance_km": 102.0, "trip_ids": []},
+                            {"date": w2, "energy_kwh": 16.5, "distance_km": 94.5, "trip_ids": []},
+                            {"date": w3, "energy_kwh": 21.1, "distance_km": 118.3, "trip_ids": []},
+                            {"date": w4, "energy_kwh": 17.6, "distance_km": 98.0, "trip_ids": []},
+                        ],
+                    },
+                }
+            elif period_type == 'custom':
+                from_d = from_param or (now - timedelta(days=6)).strftime('%Y-%m-%d')
+                to_d = to_param or today_str
+                if from_d <= '2020-12-31':
+                    summary_payload = {
+                        "period": {"type": "custom", "from": from_d, "to": to_d},
+                        "summary": {
+                            "total_distance_km": 0.0,
+                            "trip_count": 0,
+                            "total_driving_time_seconds": 0,
+                            "average_speed_kmh": None,
+                            "total_energy_kwh": None,
+                            "efficiency_kwh_per_100km": None,
+                        },
+                        "trend": {"granularity": "day", "points": []},
+                    }
+                else:
+                    summary_payload = {
+                        "period": {"type": "custom", "from": from_d, "to": to_d},
+                        "summary": {
+                            "total_distance_km": 68.4,
+                            "trip_count": 5,
+                            "total_driving_time_seconds": 6120,
+                            "average_speed_kmh": 40.2,
+                            "total_energy_kwh": 11.9,
+                            "efficiency_kwh_per_100km": 17.4,
+                        },
+                        "trend": {
+                            "granularity": "day",
+                            "points": [
+                                {"date": from_d, "energy_kwh": 4.2, "distance_km": 24.1, "trip_ids": ["trp_0101"]},
+                                {"date": to_d, "energy_kwh": 7.7, "distance_km": 44.3, "trip_ids": ["trp_0102", "trp_0103"]},
+                            ],
+                        },
+                    }
+            else:  # default: week
+                days = [(now - timedelta(days=6 - i)).strftime('%Y-%m-%d') for i in range(7)]
+                summary_payload = {
+                    "period": {"type": "week", "from": days[0], "to": days[6]},
+                    "summary": {
+                        "total_distance_km": 146.2,
+                        "trip_count": 9,
+                        "total_driving_time_seconds": 13680,
+                        "average_speed_kmh": 38.5,
+                        "total_energy_kwh": 26.8,
+                        "efficiency_kwh_per_100km": 18.3,
+                    },
+                    "trend": {
+                        "granularity": "day",
+                        "points": [
+                            {"date": days[0], "energy_kwh": 3.8, "distance_km": 21.0, "trip_ids": ["trp_0101"]},
+                            {"date": days[1], "energy_kwh": 5.4, "distance_km": 29.8, "trip_ids": ["trp_0102", "trp_0103"]},
+                            {"date": days[2], "energy_kwh": None, "distance_km": None, "trip_ids": []},
+                            {"date": days[3], "energy_kwh": 4.1, "distance_km": 22.5, "trip_ids": ["trp_0104"]},
+                            {"date": days[4], "energy_kwh": 6.2, "distance_km": 34.0, "trip_ids": ["trp_0105", "trp_0106"]},
+                            {"date": days[5], "energy_kwh": 3.1, "distance_km": 16.9, "trip_ids": ["trp_0107"]},
+                            {"date": days[6], "energy_kwh": 4.2, "distance_km": 22.0, "trip_ids": ["trp_0108", "trp_0109"]},
+                        ],
+                    },
+                }
+
+            self._send_raw_json(200, summary_payload)
+            return
+        elif path.startswith('/reports/') and path.endswith('/download'):
+            report_id = path.split('/reports/')[-1].split('/download')[0].strip('/')
+            with _state_lock:
+                report = next((dict(r) for r in mock_reports if r['report_id'] == report_id), None)
+            if not report:
+                self._send_json(404, error={"code": "NOT_FOUND", "message": f"Report {report_id} not found.", "retryable": False})
+                return
+            if report['status'] != 'completed':
+                self._send_json(409, error={"code": "REPORT_NOT_READY", "message": "Report is not ready yet.", "retryable": True})
+                return
+            content = _build_report_bytes(report)
+            filename = f"xev9s_{report['report_type']}_{report['from']}_{report['to']}.{report['format']}"
+            ctype = 'text/csv; charset=utf-8' if report['format'] == 'csv' else 'application/pdf'
+            self.send_response(200)
+            self.send_header('Content-Type', ctype)
+            self.send_header('Content-Disposition', f'attachment; filename="{filename}"')
+            self.send_header('Access-Control-Expose-Headers', 'Content-Disposition')
+            self.send_header('Content-Length', str(len(content)))
+            self.send_header('Connection', 'close')
+            self._send_cors_headers()
+            self.end_headers()
+            self.wfile.write(content)
+            return
+        elif path.startswith('/reports/') or path.startswith('/api/v1/reports/'):
+            report_id = path.split('/reports/')[-1].strip('/')
+            with _state_lock:
+                report = next((dict(r) for r in mock_reports if r['report_id'] == report_id), None)
+            if not report:
+                self._send_json(404, error={"code": "NOT_FOUND", "message": f"Report {report_id} not found.", "retryable": False})
+                return
+            self._send_raw_json(200, report)
+            return
+        elif path in ('/reports', '/api/v1/reports'):
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            page = max(1, int(qs.get('page', ['1'])[0]))
+            page_size = max(1, min(100, int(qs.get('page_size', qs.get('pageSize', ['20']))[0])))
+            vid = qs.get('vehicle_id', qs.get('vehicleId', [None]))[0]
+            status_f = qs.get('status', [None])[0]
+            with _state_lock:
+                filtered = [dict(r) for r in mock_reports]
+            if vid:
+                filtered = [r for r in filtered if r['vehicle_id'] == vid]
+            if status_f:
+                filtered = [r for r in filtered if r['status'] == status_f.lower()]
+            total_items = len(filtered)
+            total_pages = max(1, (total_items + page_size - 1) // page_size)
+            offset = (page - 1) * page_size
+            self._send_raw_json(200, {
+                "reports": filtered[offset:offset + page_size],
+                "pagination": {
+                    "page": page,
+                    "page_size": page_size,
+                    "total_items": total_items,
+                    "total_pages": total_pages,
+                },
+            })
+            return
+        elif path in ('/notifications/unread-count', '/api/v1/notifications/unread-count'):
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            vid = qs.get('vehicle_id', qs.get('vehicleId', [None]))[0]
+            with _state_lock:
+                count = sum(1 for n in mock_notifications if not n['read'] and (not vid or n['vehicleId'] == vid))
+            self._send_raw_json(200, {"unreadCount": count})
+            return
+        elif path.startswith('/notifications/') or path.startswith('/api/v1/notifications/'):
+            notif_id = path.split('/notifications/')[-1].strip('/')
+            with _state_lock:
+                found = next((dict(n) for n in mock_notifications if n['notificationId'] == notif_id), None)
+            if not found:
+                self._send_raw_json(404, {"error": {"code": "NOT_FOUND", "message": f"Notification {notif_id} not found"}})
+                return
+            self._send_raw_json(200, found)
+            return
+        elif path in ('/notifications', '/api/v1/notifications'):
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            page = max(1, int(qs.get('page', ['1'])[0]))
+            page_size = max(1, min(100, int(qs.get('page_size', qs.get('pageSize', ['20']))[0])))
+            vid = qs.get('vehicle_id', qs.get('vehicleId', [None]))[0]
+            category = qs.get('category', [None])[0]
+            read_param = qs.get('is_read', qs.get('read', [None]))[0]
+            with _state_lock:
+                filtered = [dict(n) for n in mock_notifications]
+            if vid:
+                filtered = [n for n in filtered if n['vehicleId'] == vid]
+            if category:
+                filtered = [n for n in filtered if n['category'] == category.upper()]
+            if read_param is not None:
+                want_read = read_param.lower() == 'true'
+                filtered = [n for n in filtered if n['read'] is want_read]
+            filtered.sort(key=lambda n: n['occurredAt'], reverse=True)
+            total_items = len(filtered)
+            total_pages = max(1, (total_items + page_size - 1) // page_size)
+            offset = (page - 1) * page_size
+            self._send_raw_json(200, {
+                "notifications": filtered[offset:offset + page_size],
+                "pagination": {
+                    "page": page,
+                    "pageSize": page_size,
+                    "totalItems": total_items,
+                    "totalPages": total_pages,
+                },
+            })
+            return
         elif path in ('/control/state', '/api/v1/control/state'):
             # Read-only view of current mock state
             with _state_lock:
@@ -728,11 +1023,88 @@ class MockApiHandler(BaseHTTPRequestHandler):
                     target_state['powerKw'] = body['powerKw']
                 if 'odometerKm' in body:
                     target_state['odometerKm'] = float(body['odometerKm'])
+                if isinstance(body.get('notification'), dict):
+                    mock_notifications.insert(0, dict(body['notification']))
+                if isinstance(body.get('trip'), dict):
+                    mock_trips.insert(0, dict(body['trip']))
                 current = dict(target_state)
             print(f"[MockServer] /control → state updated: {current}")
             sys.stdout.flush()
             _sync_to_ws_server(dict(body))
             self._send_json(200, data={"message": "State updated", "state": current})
+        elif path in ('/reports', '/api/v1/reports'):
+            global _report_seq
+            vid = body.get('vehicle_id') or body.get('vehicleId')
+            report_type = str(body.get('report_type') or body.get('reportType') or 'trip').lower()
+            fmt = str(body.get('format') or 'pdf').lower()
+            from_d = str(body.get('from') or '')
+            to_d = str(body.get('to') or '')
+            if not vid or not from_d or not to_d or to_d < from_d:
+                self._send_json(400, error={"code": "VALIDATION_ERROR", "message": "Invalid report request parameters.", "retryable": False})
+                return
+            with _state_lock:
+                report_id = f"rpt_{_report_seq:04d}"
+                _report_seq += 1
+                report = {
+                    "report_id": report_id,
+                    "vehicle_id": vid,
+                    "report_type": report_type,
+                    "format": fmt,
+                    "from": from_d,
+                    "to": to_d,
+                    "status": "requested",
+                    "requested_at": datetime.now(timezone.utc).isoformat(),
+                    "completed_at": None,
+                    "failure_reason": None,
+                    "download_url": None,
+                }
+                mock_reports.insert(0, report)
+
+            should_fail = (report_type == 'energy' and fmt == 'csv' and from_d < '2020-01-01')
+
+            def _advance_report(rid=report_id, fail=should_fail):
+                time.sleep(3)
+                with _state_lock:
+                    r = next((x for x in mock_reports if x['report_id'] == rid), None)
+                    if r:
+                        r['status'] = 'processing'
+                time.sleep(5)
+                with _state_lock:
+                    r = next((x for x in mock_reports if x['report_id'] == rid), None)
+                    if r:
+                        r['completed_at'] = datetime.now(timezone.utc).isoformat()
+                        if fail:
+                            r['status'] = 'failed'
+                            r['failure_reason'] = 'No data available for the requested range'
+                        else:
+                            r['status'] = 'completed'
+                            r['download_url'] = f'/reports/{rid}/download'
+
+            threading.Thread(target=_advance_report, daemon=True).start()
+            self._send_raw_json(202, dict(report))
+            return
+        elif path in ('/notifications/delete', '/api/v1/notifications/delete'):
+            ids = body.get('notificationIds') or body.get('notification_ids') or []
+            if not isinstance(ids, list):
+                self._send_raw_json(400, {"error": {"code": "VALIDATION_ERROR", "message": "notificationIds must be a list"}})
+                return
+            id_set = set(str(i) for i in ids)
+            with _state_lock:
+                before = len(mock_notifications)
+                mock_notifications[:] = [n for n in mock_notifications if n['notificationId'] not in id_set]
+                deleted_count = before - len(mock_notifications)
+            self._send_raw_json(200, {"deletedCount": deleted_count})
+            return
+        elif path in ('/notifications/read-all', '/api/v1/notifications/read-all'):
+            vid = body.get('vehicleId') if isinstance(body, dict) else None
+            updated_count = 0
+            with _state_lock:
+                for n in mock_notifications:
+                    if not n['read'] and (not vid or n['vehicleId'] == vid):
+                        n['read'] = True
+                        updated_count += 1
+            self._send_raw_json(200, {"updatedCount": updated_count})
+            return
             return
         # ─────────────────────────────────────────────────────────────────────
 
@@ -1007,8 +1379,56 @@ class MockApiHandler(BaseHTTPRequestHandler):
         else:
             self._send_json(200, data={})
 
+    def do_PATCH(self):
+        path = self.path.split('?')[0]
+        body = self._read_body_json()
+        if path.startswith('/vehicles/') or path.startswith('/api/v1/vehicles/'):
+            vid = path.split('/vehicles/')[-1].strip('/')
+            new_name = body.get('name') if isinstance(body, dict) else None
+            if not isinstance(new_name, str) or not new_name.strip():
+                self._send_raw_json(400, {"error": {"code": "VALIDATION_ERROR", "message": "Field 'name' must be a non-empty string"}})
+                return
+            updated_vehicle = None
+            with _state_lock:
+                for veh_list in user_vehicles.values():
+                    for v in veh_list:
+                        if v.get('vehicleId') == vid:
+                            v['name'] = new_name.strip()
+                            updated_vehicle = dict(v)
+            if updated_vehicle is None:
+                self._send_raw_json(404, {"error": {"code": "NOT_FOUND", "message": f"Vehicle {vid} not found"}})
+                return
+            self._send_raw_json(200, updated_vehicle)
+            return
+        if path.startswith('/notifications/') or path.startswith('/api/v1/notifications/'):
+            notif_id = path.split('/notifications/')[-1].strip('/')
+            if not isinstance(body, dict) or not isinstance(body.get('read'), bool):
+                self._send_raw_json(400, {"error": {"code": "VALIDATION_ERROR", "message": "Field 'read' must be a boolean"}})
+                return
+            with _state_lock:
+                found = next((n for n in mock_notifications if n['notificationId'] == notif_id), None)
+                if found is None:
+                    self._send_raw_json(404, {"error": {"code": "NOT_FOUND", "message": f"Notification {notif_id} not found"}})
+                    return
+                found['read'] = body['read']
+                snapshot = dict(found)
+            self._send_raw_json(200, snapshot)
+            return
+        self._send_json(404, error={"code": "NOT_FOUND", "message": "Endpoint not found"})
+
     def do_DELETE(self):
         path = self.path.split('?')[0]
+        if path.startswith('/notifications/') or path.startswith('/api/v1/notifications/'):
+            notif_id = urllib.parse.unquote(path.split('/notifications/')[-1].strip('/'))
+            with _state_lock:
+                before = len(mock_notifications)
+                mock_notifications[:] = [n for n in mock_notifications if n['notificationId'] != notif_id]
+                removed = before - len(mock_notifications)
+            if removed == 0:
+                self._send_raw_json(404, {"error": {"code": "NOT_FOUND", "message": f"Notification {notif_id} not found"}})
+                return
+            self._send_raw_json(200, {"deleted": True})
+            return
         vehicle_id = _extract_vehicle_id(path)
         if '/charging/schedule' in path:
             with _state_lock:

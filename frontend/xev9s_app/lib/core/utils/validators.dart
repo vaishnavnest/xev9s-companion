@@ -201,4 +201,38 @@ class Validators {
     }
     return null;
   }
+
+  /// Validates a custom date range `[from, to]` for analytics and reports (UC-07).
+  ///
+  /// Both [from] and [to] are required; `from` must be on or before `to`; `to`
+  /// cannot be in the future relative to [now]; and the span must not exceed
+  /// [AppConstants.analyticsMaxCustomRangeDays].
+  static String? dateRange(
+    DateTime? from,
+    DateTime? to, {
+    DateTime? now,
+  }) {
+    if (from == null || to == null) {
+      return 'Start and end dates are required.';
+    }
+    final localFrom = from.isUtc ? from.toLocal() : from;
+    final localTo = to.isUtc ? to.toLocal() : to;
+    final fromDay = DateTime(localFrom.year, localFrom.month, localFrom.day);
+    final toDay = DateTime(localTo.year, localTo.month, localTo.day);
+
+    final ref = now ?? DateTime.now();
+    final localNow = ref.isUtc ? ref.toLocal() : ref;
+    final today = DateTime(localNow.year, localNow.month, localNow.day);
+
+    if (fromDay.isAfter(toDay)) {
+      return 'Start date must be on or before end date.';
+    }
+    if (toDay.isAfter(today)) {
+      return 'End date cannot be in the future.';
+    }
+    if (toDay.difference(fromDay).inDays > AppConstants.analyticsMaxCustomRangeDays) {
+      return 'Date range cannot exceed ${AppConstants.analyticsMaxCustomRangeDays} days.';
+    }
+    return null;
+  }
 }

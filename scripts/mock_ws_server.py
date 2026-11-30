@@ -529,6 +529,14 @@ class ControlHandler(BaseHTTPRequestHandler):
         elif event == "vehicle.location":
             if "nullLocation" in payload:
                 last_loc["nullLocation"] = bool(payload["nullLocation"])
+            if "latitude" in payload and payload["latitude"] is not None:
+                last_loc["latitude"] = float(payload["latitude"])
+                last_loc["nullLocation"] = False
+            if "longitude" in payload and payload["longitude"] is not None:
+                last_loc["longitude"] = float(payload["longitude"])
+                last_loc["nullLocation"] = False
+            if "description" in payload and payload["description"] is not None:
+                last_loc["description"] = str(payload["description"])
             broadcast("vehicle.location", lambda vid: {
                 "vehicleId": vid,
                 "latitude": None if last_loc.get("nullLocation") else last_loc["latitude"],
@@ -538,6 +546,30 @@ class ControlHandler(BaseHTTPRequestHandler):
                 "reportedAt": datetime.now(timezone.utc).isoformat(),
                 "isCurrent": s["isOnline"] and not last_loc.get("nullLocation"),
             }, vehicle_id=target_vid)
+        elif event == "notification.created":
+            notif = payload.get("notification")
+            if isinstance(notif, dict):
+                broadcast("notification.created", lambda vid: {
+                    **notif,
+                    "vehicleId": notif.get("vehicleId", vid),
+                }, vehicle_id=notif.get("vehicleId") or target_vid)
+        elif event == "trip.completed":
+            trip_data = payload.get("trip") or {
+                "trip_id": payload.get("tripId", f"trp_inj_{int(time.time())}"),
+                "status": "completed",
+                "distance_km": float(payload.get("distanceKm", 14.5)),
+                "energy_consumed_kwh": float(payload.get("energyKwh", 2.4)),
+                "duration_seconds": int(payload.get("durationSeconds", 1320)),
+                "ended_at": datetime.now(timezone.utc).isoformat(),
+            }
+            broadcast("trip.completed", lambda vid: trip_data, vehicle_id=target_vid)
+        elif event == "command.updated":
+            cmd_data = payload.get("commandUpdate")
+            if isinstance(cmd_data, dict):
+                broadcast("command.updated", lambda vid: {
+                    **cmd_data,
+                    "vehicleId": cmd_data.get("vehicleId", vid),
+                }, vehicle_id=cmd_data.get("vehicleId") or target_vid)
         else:  # default: vehicle.status — full payload with all telemetry fields
             broadcast("vehicle.status", lambda vid: _build_status_payload(s, vehicle_id=vid), vehicle_id=target_vid)
             if s["vehicleState"] == "DRIVING":

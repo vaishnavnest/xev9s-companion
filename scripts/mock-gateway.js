@@ -154,12 +154,636 @@ function setCorsHeaders(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
 }
 
 function sendJson(res, statusCode, data) {
   setCorsHeaders(res);
   res.writeHead(statusCode, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
+}
+
+function sendError(res, statusCode, code, message, retryable = false) {
+  sendJson(res, statusCode, {
+    error: { code, message, retryable },
+  });
+}
+
+function formatDateIso(date) {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 1024 * 1024) {
+        reject(new Error('Body too large'));
+      }
+    });
+    req.on('end', () => {
+      if (!body) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(body));
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+const REPORT_STORE = [];
+let REPORT_SEQ = 1;
+
+function buildNotificationFixtures() {
+  const now = Date.now();
+  const templates = [
+    {
+      type: 'LOW_BATTERY',
+      category: 'BATTERY',
+      title: 'Low battery alert',
+      message: 'Battery level dropped to 18%. Charge soon to avoid range anxiety.',
+      link: { screen: 'CHARGING', referenceId: null },
+    },
+    {
+      type: 'CHARGING_STARTED',
+      category: 'CHARGING',
+      title: 'Charging started',
+      message: 'DC fast charging started at 48.5 kW.',
+      link: { screen: 'CHARGING', referenceId: 'ses_9s_0001' },
+    },
+    {
+      type: 'CHARGING_COMPLETED',
+      category: 'CHARGING',
+      title: 'Charging completed',
+      message: 'Vehicle reached your 80% target battery level.',
+      link: { screen: 'CHARGING', referenceId: 'ses_9s_0001' },
+    },
+    {
+      type: 'CHARGING_INTERRUPTED',
+      category: 'CHARGING',
+      title: 'Charging interrupted',
+      message: 'Charging session stopped unexpectedly at 62%.',
+      link: { screen: 'CHARGING', referenceId: 'ses_missing_999' },
+    },
+    {
+      type: 'VEHICLE_UNLOCKED',
+      category: 'VEHICLE',
+      title: 'Vehicle unlocked',
+      message: 'Doors were unlocked via companion app.',
+      link: { screen: 'CONTROLS', referenceId: null },
+    },
+    {
+      type: 'COMMAND_FAILED',
+      category: 'REMOTE_OPERATION',
+      title: 'Remote command failed',
+      message: 'Lock command failed because the vehicle is in motion.',
+      link: { screen: 'CONTROLS', referenceId: 'cmd_9001' },
+    },
+    {
+      type: 'COMMAND_TIMED_OUT',
+      category: 'REMOTE_OPERATION',
+      title: 'Remote command timed out',
+      message: 'Cabin preconditioning did not acknowledge within 60s.',
+      link: { screen: 'CONTROLS', referenceId: 'cmd_9002' },
+    },
+    {
+      type: 'VEHICLE_OFFLINE',
+      category: 'CONNECTIVITY',
+      title: 'Vehicle offline',
+      message: 'No telemetry heartbeat received in the last 15 minutes.',
+      link: { screen: 'LOCATION', referenceId: null },
+    },
+    {
+      type: 'CONNECTIVITY_RESTORED',
+      category: 'CONNECTIVITY',
+      title: 'Connectivity restored',
+      message: 'Vehicle reconnected to the cloud platform.',
+      link: { screen: 'HOME', referenceId: null },
+    },
+    {
+      type: 'TRIP_COMPLETED',
+      category: 'VEHICLE',
+      title: 'Trip completed',
+      message: 'Completed an 18.4 km trip with 3.1 kWh consumed.',
+      link: { screen: 'TRIPS', referenceId: 'trp_0101' },
+    },
+  ];
+
+  const items = [];
+  for (let i = 0; i < 45; i++) {
+    const tpl = templates[i % templates.length];
+    const vehicleId = i % 3 === 0 ? 'veh_9S0002' : 'veh_9S0001';
+    const occurredAt = new Date(now - i * 4 * 3600 * 1000 - (i % 5) * 180000).toISOString();
+    const isUnread = i < 14 ? (i % 3 !== 2) : (i % 5 === 0);
+
+    let link = tpl.link;
+    if (i === 1) {
+      link = { screen: 'TRIPS', referenceId: 'trp_missing_999' };
+    } else if (i === 2) {
+      link = { screen: 'DRIVING_ENERGY', referenceId: null };
+    } else if (i === 4) {
+      link = { screen: 'PROFILE', referenceId: null };
+    }
+
+    items.push({
+      notificationId: `notif_${String(i + 1).padStart(3, '0')}`,
+      vehicleId,
+      type: tpl.type,
+      category: tpl.category,
+      title: tpl.title,
+      message: `${tpl.message} (#${i + 1})`,
+      occurredAt,
+      read: !isUnread,
+      link,
+    });
+  }
+  return items;
+}
+
+const NOTIFICATION_STORE = buildNotificationFixtures();
+
+function handleNotificationsRequest(req, res, parsedUrl) {
+  const pathname = parsedUrl.pathname.replace(/^\/api\/v1/, '');
+
+  if (pathname === '/notifications/unread-count' && req.method === 'GET') {
+    const q = parsedUrl.query || {};
+    const vid = q.vehicleId ? String(q.vehicleId) : null;
+    const count = NOTIFICATION_STORE.filter((n) => !n.read && (!vid || n.vehicleId === vid)).length;
+    sendJson(res, 200, { unreadCount: count });
+    return true;
+  }
+
+  if (pathname === '/notifications/delete' && req.method === 'POST') {
+    readJsonBody(req)
+      .then((body) => {
+        const ids = Array.isArray(body && body.notificationIds) ? body.notificationIds : [];
+        const idSet = new Set(ids.map(String));
+        let deletedCount = 0;
+        for (let i = NOTIFICATION_STORE.length - 1; i >= 0; i--) {
+          if (idSet.has(NOTIFICATION_STORE[i].notificationId)) {
+            NOTIFICATION_STORE.splice(i, 1);
+            deletedCount++;
+          }
+        }
+        sendJson(res, 200, { deletedCount });
+      })
+      .catch((err) => {
+        sendJson(res, 400, {
+          error: { code: 'VALIDATION_ERROR', message: err.message },
+        });
+      });
+    return true;
+  }
+
+  if (pathname === '/notifications/read-all' && req.method === 'POST') {
+    readJsonBody(req)
+      .then((body) => {
+        const vid = body && body.vehicleId ? String(body.vehicleId) : null;
+        let updatedCount = 0;
+        for (const n of NOTIFICATION_STORE) {
+          if (!n.read && (!vid || n.vehicleId === vid)) {
+            n.read = true;
+            updatedCount++;
+          }
+        }
+        sendJson(res, 200, { updatedCount });
+      })
+      .catch((err) => {
+        sendJson(res, 400, {
+          error: { code: 'VALIDATION_ERROR', message: err.message },
+        });
+      });
+    return true;
+  }
+
+  const singleMatch = pathname.match(/^\/notifications\/([^/]+)$/);
+  if (singleMatch) {
+    const id = decodeURIComponent(singleMatch[1]);
+    const idx = NOTIFICATION_STORE.findIndex((n) => n.notificationId === id);
+
+    if (req.method === 'DELETE') {
+      if (idx === -1) {
+        sendJson(res, 404, {
+          error: { code: 'NOT_FOUND', message: `Notification ${id} not found` },
+        });
+        return true;
+      }
+      NOTIFICATION_STORE.splice(idx, 1);
+      sendJson(res, 200, { deleted: true });
+      return true;
+    }
+
+    if (req.method === 'GET') {
+      if (idx === -1) {
+        sendJson(res, 404, {
+          error: { code: 'NOT_FOUND', message: `Notification ${id} not found` },
+        });
+        return true;
+      }
+      sendJson(res, 200, NOTIFICATION_STORE[idx]);
+      return true;
+    }
+
+    if (req.method === 'PATCH') {
+      readJsonBody(req)
+        .then((body) => {
+          if (!body || typeof body.read !== 'boolean') {
+            sendJson(res, 400, {
+              error: { code: 'VALIDATION_ERROR', message: 'Field "read" must be a boolean' },
+            });
+            return;
+          }
+          if (idx === -1) {
+            sendJson(res, 404, {
+              error: { code: 'NOT_FOUND', message: `Notification ${id} not found` },
+            });
+            return;
+          }
+          NOTIFICATION_STORE[idx].read = body.read;
+          sendJson(res, 200, NOTIFICATION_STORE[idx]);
+        })
+        .catch((err) => {
+          sendJson(res, 400, {
+            error: { code: 'VALIDATION_ERROR', message: err.message },
+          });
+        });
+      return true;
+    }
+  }
+
+  if (pathname === '/notifications' && req.method === 'GET') {
+    const q = parsedUrl.query || {};
+    const page = Math.max(1, parseInt(q.page || '1', 10) || 1);
+    const pageSize = Math.max(1, Math.min(100, parseInt(q.pageSize || q.page_size || '20', 10) || 20));
+    const vid = q.vehicle_id || q.vehicleId ? String(q.vehicle_id || q.vehicleId) : null;
+    const category = q.category ? String(q.category).toUpperCase() : null;
+    const rawRead = q.is_read !== undefined ? q.is_read : q.read;
+    const readParam = rawRead !== undefined ? String(rawRead).toLowerCase() : null;
+    const fromMs = q.from ? Date.parse(String(q.from)) : null;
+    const toMs = q.to ? Date.parse(String(q.to)) : null;
+    const sort = q.sort ? String(q.sort) : '-occurredAt';
+
+    let filtered = NOTIFICATION_STORE.slice();
+    if (vid) {
+      filtered = filtered.filter((n) => n.vehicleId === vid);
+    }
+    if (category) {
+      filtered = filtered.filter((n) => n.category === category);
+    }
+    if (readParam === 'true' || readParam === 'false') {
+      const wantRead = readParam === 'true';
+      filtered = filtered.filter((n) => n.read === wantRead);
+    }
+    if (fromMs && !Number.isNaN(fromMs)) {
+      filtered = filtered.filter((n) => Date.parse(n.occurredAt) >= fromMs);
+    }
+    if (toMs && !Number.isNaN(toMs)) {
+      filtered = filtered.filter((n) => Date.parse(n.occurredAt) <= toMs);
+    }
+
+    filtered.sort((a, b) => {
+      const diff = Date.parse(b.occurredAt) - Date.parse(a.occurredAt);
+      return sort === 'occurredAt' ? -diff : diff;
+    });
+
+    const totalItems = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    const offset = (page - 1) * pageSize;
+    const pageItems = filtered.slice(offset, offset + pageSize);
+
+    sendJson(res, 200, {
+      notifications: pageItems,
+      pagination: {
+        page,
+        pageSize,
+        totalItems,
+        totalPages,
+      },
+    });
+    return true;
+  }
+
+  return false;
+}
+
+function buildAnalyticsSummary(periodType, fromParam, toParam) {
+  const now = new Date();
+  const todayStr = formatDateIso(now);
+
+  if (periodType === 'day') {
+    const baseDay = todayStr;
+    return {
+      period: { type: 'day', from: baseDay, to: baseDay },
+      summary: {
+        total_distance_km: 34.6,
+        trip_count: 3,
+        total_driving_time_seconds: 3120,
+        average_speed_kmh: 39.9,
+        total_energy_kwh: 6.1,
+        efficiency_kwh_per_100km: 17.6,
+      },
+      trend: {
+        granularity: 'hour',
+        points: [
+          { date: `${baseDay}T08:00:00Z`, energy_kwh: 2.1, distance_km: 12.0, trip_ids: ['trp_0101'] },
+          { date: `${baseDay}T10:00:00Z`, energy_kwh: null, distance_km: null, trip_ids: [] },
+          { date: `${baseDay}T13:00:00Z`, energy_kwh: 1.6, distance_km: 9.2, trip_ids: ['trp_0102'] },
+          { date: `${baseDay}T18:00:00Z`, energy_kwh: 2.4, distance_km: 13.4, trip_ids: ['trp_0103'] },
+        ],
+      },
+    };
+  }
+
+  if (periodType === 'month') {
+    const start = new Date(now.getTime() - 29 * 86400000);
+    const w1 = formatDateIso(start);
+    const w2 = formatDateIso(new Date(start.getTime() + 7 * 86400000));
+    const w3 = formatDateIso(new Date(start.getTime() + 14 * 86400000));
+    const w4 = formatDateIso(new Date(start.getTime() + 21 * 86400000));
+    return {
+      period: { type: 'month', from: w1, to: todayStr },
+      summary: {
+        total_distance_km: 412.8,
+        trip_count: 28,
+        total_driving_time_seconds: 34200,
+        average_speed_kmh: 43.4,
+        total_energy_kwh: 71.4,
+        efficiency_kwh_per_100km: 17.3,
+      },
+      trend: {
+        granularity: 'week',
+        points: [
+          { date: w1, energy_kwh: 18.2, distance_km: 105.4, trip_ids: ['trp_0101', 'trp_0102'] },
+          { date: w2, energy_kwh: 15.6, distance_km: 91.0, trip_ids: ['trp_0103'] },
+          { date: w3, energy_kwh: null, distance_km: null, trip_ids: [] },
+          { date: w4, energy_kwh: 37.6, distance_km: 216.4, trip_ids: ['trp_0104', 'trp_0105'] },
+        ],
+      },
+    };
+  }
+
+  if (periodType === 'custom') {
+    const fromStr = fromParam || formatDateIso(new Date(now.getTime() - 6 * 86400000));
+    const toStr = toParam || todayStr;
+    if (fromStr <= '2020-12-31') {
+      return {
+        period: { type: 'custom', from: fromStr, to: toStr },
+        summary: {
+          total_distance_km: null,
+          trip_count: 0,
+          total_driving_time_seconds: null,
+          average_speed_kmh: null,
+          total_energy_kwh: null,
+          efficiency_kwh_per_100km: null,
+        },
+        trend: { granularity: 'day', points: [] },
+      };
+    }
+    return {
+      period: { type: 'custom', from: fromStr, to: toStr },
+      summary: {
+        total_distance_km: 86.4,
+        trip_count: 5,
+        total_driving_time_seconds: 7500,
+        average_speed_kmh: 41.5,
+        total_energy_kwh: 14.8,
+        efficiency_kwh_per_100km: 17.1,
+      },
+      trend: {
+        granularity: 'day',
+        points: [
+          { date: fromStr, energy_kwh: 6.2, distance_km: 36.1, trip_ids: ['trp_0101', 'trp_0102'] },
+          { date: toStr, energy_kwh: 8.6, distance_km: 50.3, trip_ids: ['trp_0103'] },
+        ],
+      },
+    };
+  }
+
+  // Default: week (7 days, 1 null day, 1 day with 2 tripIds, 1 day with 1 tripId)
+  const start = new Date(now.getTime() - 6 * 86400000);
+  const days = Array.from({ length: 7 }, (_, i) =>
+    formatDateIso(new Date(start.getTime() + i * 86400000))
+  );
+  return {
+    period: { type: 'week', from: days[0], to: days[6] },
+    summary: {
+      total_distance_km: 124.5,
+      trip_count: 8,
+      total_driving_time_seconds: 10800,
+      average_speed_kmh: 41.5,
+      total_energy_kwh: 21.3,
+      efficiency_kwh_per_100km: 17.1,
+    },
+    trend: {
+      granularity: 'day',
+      points: [
+        { date: days[0], energy_kwh: 3.1, distance_km: 18.2, trip_ids: ['trp_0101', 'trp_0102'] },
+        { date: days[1], energy_kwh: 4.5, distance_km: 26.4, trip_ids: ['trp_0103'] },
+        { date: days[2], energy_kwh: null, distance_km: null, trip_ids: [] },
+        { date: days[3], energy_kwh: 2.8, distance_km: 16.0, trip_ids: [] },
+        { date: days[4], energy_kwh: 5.2, distance_km: 30.1, trip_ids: ['trp_0104', 'trp_0105'] },
+        { date: days[5], energy_kwh: 3.4, distance_km: 20.3, trip_ids: ['trp_0106'] },
+        { date: days[6], energy_kwh: 2.3, distance_km: 13.5, trip_ids: ['trp_0107'] },
+      ],
+    },
+  };
+}
+
+function buildTinyPdf(report) {
+  const title = `XEV 9S ${report.report_type.toUpperCase()} Report (${report.from} to ${report.to})`;
+  const body = `%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+4 0 obj << /Length ${44 + title.length} >> stream
+BT /F1 14 Tf 50 720 Td (${title}) Tj ET
+endstream endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000335 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+405
+%%EOF`;
+  return Buffer.from(body, 'utf8');
+}
+
+function buildCsv(report) {
+  const rows = [
+    'report_id,vehicle_id,report_type,from,to,distance_km,energy_kwh',
+    `${report.report_id},${report.vehicle_id},${report.report_type},${report.from},${report.to},124.5,21.3`,
+  ];
+  return Buffer.from(rows.join('\n'), 'utf8');
+}
+
+function handleAnalyticsAndReports(req, res, parsedUrl) {
+  const pathname = parsedUrl.pathname.replace(/^\/api\/v1/, '');
+  const q = parsedUrl.query || {};
+
+  const analyticsMatch = pathname.match(/^\/vehicles\/([^/]+)\/analytics\/summary$/);
+  if (analyticsMatch && req.method === 'GET') {
+    const period = String(q.period || 'WEEK').toUpperCase();
+    if (period === 'CUSTOM') {
+      if (!q.from || !q.to) {
+        sendError(res, 400, 'VALIDATION_ERROR', 'from and to are required for custom period.');
+        return true;
+      }
+      if (String(q.to) < String(q.from)) {
+        sendError(res, 400, 'VALIDATION_ERROR', 'Start date must be on or before end date.');
+        return true;
+      }
+    }
+    sendJson(res, 200, {
+      success: true,
+      data: buildAnalyticsSummary(period.toLowerCase(), q.from, q.to),
+      meta: { requestId: `req_${Date.now()}`, timestamp: new Date().toISOString() },
+      error: null,
+    });
+    return true;
+  }
+
+  if (pathname === '/reports' && req.method === 'POST') {
+    readJsonBody(req)
+      .then((body) => {
+        const vehicleId = body.vehicle_id || body.vehicleId;
+        const reportType = String(body.report_type || body.reportType || 'trip').toLowerCase();
+        const format = String(body.format || 'pdf').toLowerCase();
+        const from = String(body.from || '');
+        const to = String(body.to || '');
+
+        if (!vehicleId || !from || !to || to < from) {
+          sendError(res, 400, 'VALIDATION_ERROR', 'Invalid report request parameters.');
+          return;
+        }
+
+        const reportId = `rpt_${String(REPORT_SEQ++).padStart(4, '0')}`;
+        const nowIso = new Date().toISOString();
+        const report = {
+          report_id: reportId,
+          vehicle_id: vehicleId,
+          report_type: reportType,
+          format,
+          from,
+          to,
+          status: 'requested',
+          requested_at: nowIso,
+          completed_at: null,
+          failure_reason: null,
+          download_url: null,
+        };
+        REPORT_STORE.unshift(report);
+
+        const shouldFail =
+          reportType === 'energy' && format === 'csv' && from < '2020-01-01';
+
+        setTimeout(() => {
+          report.status = 'processing';
+        }, 3000);
+
+        setTimeout(() => {
+          if (shouldFail) {
+            report.status = 'failed';
+            report.completed_at = new Date().toISOString();
+            report.failure_reason = 'No data available for the requested range';
+          } else {
+            report.status = 'completed';
+            report.completed_at = new Date().toISOString();
+            report.download_url = `/reports/${reportId}/download`;
+          }
+        }, 8000);
+
+        sendJson(res, 202, report);
+      })
+      .catch(() => {
+        sendError(res, 400, 'VALIDATION_ERROR', 'Malformed JSON request body.');
+      });
+    return true;
+  }
+
+  if (pathname === '/reports' && req.method === 'GET') {
+    const page = Math.max(1, parseInt(q.page || '1', 10) || 1);
+    const pageSize = Math.max(1, Math.min(100, parseInt(q.page_size || q.pageSize || '20', 10) || 20));
+    const vehicleFilter = q.vehicle_id || q.vehicleId || null;
+    const statusFilter = q.status ? String(q.status).toLowerCase() : null;
+
+    let filtered = REPORT_STORE;
+    if (vehicleFilter) {
+      filtered = filtered.filter((r) => r.vehicle_id === vehicleFilter);
+    }
+    if (statusFilter) {
+      filtered = filtered.filter((r) => r.status === statusFilter);
+    }
+
+    const totalItems = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    const offset = (page - 1) * pageSize;
+    const items = filtered.slice(offset, offset + pageSize);
+
+    sendJson(res, 200, {
+      reports: items,
+      pagination: {
+        page,
+        page_size: pageSize,
+        total_items: totalItems,
+        total_pages: totalPages,
+      },
+    });
+    return true;
+  }
+
+  const downloadMatch = pathname.match(/^\/reports\/([^/]+)\/download$/);
+  if (downloadMatch && req.method === 'GET') {
+    const reportId = downloadMatch[1];
+    const report = REPORT_STORE.find((r) => r.report_id === reportId);
+    if (!report) {
+      sendError(res, 404, 'NOT_FOUND', `Report ${reportId} not found.`);
+      return true;
+    }
+    if (report.status !== 'completed') {
+      sendError(res, 409, 'REPORT_NOT_READY', 'Report is not ready yet.', true);
+      return true;
+    }
+    const isCsv = report.format === 'csv';
+    const content = isCsv ? buildCsv(report) : buildTinyPdf(report);
+    const filename = `xev9s_${report.report_type}_${report.from}_${report.to}.${report.format}`;
+    setCorsHeaders(res);
+    res.writeHead(200, {
+      'Content-Type': isCsv ? 'text/csv; charset=utf-8' : 'application/pdf',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': content.length,
+    });
+    res.end(content);
+    return true;
+  }
+
+  const getReportMatch = pathname.match(/^\/reports\/([^/]+)$/);
+  if (getReportMatch && req.method === 'GET') {
+    const reportId = getReportMatch[1];
+    const report = REPORT_STORE.find((r) => r.report_id === reportId);
+    if (!report) {
+      sendError(res, 404, 'NOT_FOUND', `Report ${reportId} not found.`);
+      return true;
+    }
+    sendJson(res, 200, report);
+    return true;
+  }
+
+  return false;
 }
 
 function toTripSummary(detail) {
@@ -236,6 +860,7 @@ function proxyToPrism(req, res) {
     headers['access-control-allow-origin'] = '*';
     headers['access-control-allow-methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
     headers['access-control-allow-headers'] = 'Content-Type, Authorization';
+    headers['access-control-expose-headers'] = 'Content-Disposition';
     res.writeHead(proxyRes.statusCode || 502, headers);
     proxyRes.pipe(res, { end: true });
   });
@@ -256,6 +881,12 @@ const server = http.createServer((req, res) => {
   }
 
   const parsedUrl = url.parse(req.url || '/', true);
+  if (handleNotificationsRequest(req, res, parsedUrl)) {
+    return;
+  }
+  if (handleAnalyticsAndReports(req, res, parsedUrl)) {
+    return;
+  }
   if (handleTripsRequest(req, res, parsedUrl)) {
     return;
   }

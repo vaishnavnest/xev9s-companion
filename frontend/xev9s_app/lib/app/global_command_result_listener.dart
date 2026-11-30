@@ -5,6 +5,7 @@ import '../features/controls/application/command_tracker_provider.dart';
 import '../features/controls/domain/command.dart';
 import '../features/controls/domain/command_status.dart';
 import '../features/vehicles/application/vehicles_controller.dart';
+import 'announced_command_ids_provider.dart';
 import 'router.dart';
 
 /// Global listener placed above the router shell that observes command outcomes
@@ -57,6 +58,7 @@ class _GlobalCommandResultListenerState
       // Only present snackbar notification when user is outside /controls
       if (isOnControls) continue;
 
+      ref.read(announcedCommandIdsProvider.notifier).add(command.commandId);
       _showResultSnackBar(command);
     }
   }

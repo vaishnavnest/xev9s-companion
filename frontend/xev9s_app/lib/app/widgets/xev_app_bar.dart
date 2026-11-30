@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_theme.dart';
+import '../../features/notifications/application/unread_count_provider.dart';
+import '../../features/notifications/domain/notification_helpers.dart';
 import '../../features/vehicles/application/vehicles_controller.dart';
 import '../../features/vehicles/presentation/vehicle_switcher_sheet.dart';
 import '../../shared/widgets/car_theme_toggle_button.dart';
@@ -37,6 +39,11 @@ class XevAppBar extends ConsumerWidget implements PreferredSizeWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final currentVehicle = ref.watch(currentVehicleProvider);
+    final unreadCount = ref.watch(unreadCountProvider);
+    final badgeLabel = unreadBadgeLabel(unreadCount);
+    final notificationsSemantics = unreadCount > 0
+        ? 'Notifications, $unreadCount unread'
+        : 'Notifications';
 
     final isNotificationsActive = currentIndex == 6;
 
@@ -124,19 +131,24 @@ class XevAppBar extends ConsumerWidget implements PreferredSizeWidget {
       ),
       actions: [
         if (isWide) const CarThemeToggleButton(),
-        IconButton(
-          tooltip: 'Notifications',
-          icon: Badge(
-            label: const Text('0'),
-            backgroundColor: isNotificationsActive ? AppTheme.accentColor : null,
-            child: Icon(
-              isNotificationsActive
-                  ? Icons.notifications_rounded
-                  : Icons.notifications_outlined,
-              color: isNotificationsActive ? AppTheme.accentColor : null,
+        Semantics(
+          label: notificationsSemantics,
+          button: true,
+          child: IconButton(
+            tooltip: 'Notifications',
+            icon: Badge(
+              isLabelVisible: badgeLabel.isNotEmpty,
+              label: Text(badgeLabel),
+              backgroundColor: isNotificationsActive ? AppTheme.accentColor : null,
+              child: Icon(
+                isNotificationsActive
+                    ? Icons.notifications_rounded
+                    : Icons.notifications_outlined,
+                color: isNotificationsActive ? AppTheme.accentColor : null,
+              ),
             ),
+            onPressed: onNotificationTap,
           ),
-          onPressed: onNotificationTap,
         ),
         Padding(
           padding: const EdgeInsets.only(right: 12.0, left: 4.0),

@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../core/realtime/realtime_providers.dart';
 import '../core/theme/theme_provider.dart';
+import '../features/notifications/application/unread_count_provider.dart';
+import '../features/notifications/domain/notification_helpers.dart';
 import 'widgets/xev_app_bar.dart';
 
 class AppShell extends ConsumerWidget {
@@ -116,6 +118,11 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(realtimeCoordinatorProvider);
+    final unreadCount = ref.watch(unreadCountProvider);
+    final badgeLabel = unreadBadgeLabel(unreadCount);
+    final notificationsSemantics = unreadCount > 0
+        ? 'Notifications, $unreadCount unread'
+        : 'Notifications';
     final currentIndex = navigationShell.currentIndex;
     final currentTitle = _getScreenTitle(currentIndex);
 
@@ -140,49 +147,57 @@ class AppShell extends ConsumerWidget {
                   selectedIndex: currentIndex,
                   onDestinationSelected: _onDestinationSelected,
                   labelType: NavigationRailLabelType.all,
-                  destinations: const [
-                    NavigationRailDestination(
+                  destinations: [
+                    const NavigationRailDestination(
                       icon: Icon(Icons.home_outlined),
                       selectedIcon: Icon(Icons.home),
                       label: Text('Home'),
                     ),
-                    NavigationRailDestination(
+                    const NavigationRailDestination(
                       icon: Icon(Icons.location_on_outlined),
                       selectedIcon: Icon(Icons.location_on),
                       label: Text('Location'),
                     ),
-                    NavigationRailDestination(
+                    const NavigationRailDestination(
                       icon: Icon(Icons.bolt_outlined),
                       selectedIcon: Icon(Icons.bolt),
                       label: Text('Charging'),
                     ),
-                    NavigationRailDestination(
+                    const NavigationRailDestination(
                       icon: Icon(Icons.tune_outlined),
                       selectedIcon: Icon(Icons.tune),
                       label: Text('Controls'),
                     ),
-                    NavigationRailDestination(
+                    const NavigationRailDestination(
                       icon: Icon(Icons.route_outlined),
                       selectedIcon: Icon(Icons.route),
                       label: Text('Trips'),
                     ),
-                    NavigationRailDestination(
+                    const NavigationRailDestination(
                       icon: Icon(Icons.insights_outlined),
                       selectedIcon: Icon(Icons.insights),
                       label: Text('Driving & Energy'),
                     ),
                     NavigationRailDestination(
-                      icon: Badge(
-                        label: Text('0'),
-                        child: Icon(Icons.notifications_outlined),
+                      icon: Semantics(
+                        label: notificationsSemantics,
+                        child: Badge(
+                          isLabelVisible: badgeLabel.isNotEmpty,
+                          label: Text(badgeLabel),
+                          child: const Icon(Icons.notifications_outlined),
+                        ),
                       ),
-                      selectedIcon: Badge(
-                        label: Text('0'),
-                        child: Icon(Icons.notifications),
+                      selectedIcon: Semantics(
+                        label: notificationsSemantics,
+                        child: Badge(
+                          isLabelVisible: badgeLabel.isNotEmpty,
+                          label: Text(badgeLabel),
+                          child: const Icon(Icons.notifications),
+                        ),
                       ),
-                      label: Text('Notifications'),
+                      label: const Text('Notifications'),
                     ),
-                    NavigationRailDestination(
+                    const NavigationRailDestination(
                       icon: Icon(Icons.person_outline),
                       selectedIcon: Icon(Icons.person),
                       label: Text('Profile'),
@@ -199,11 +214,19 @@ class AppShell extends ConsumerWidget {
         // Mobile / narrow layout (< 720 px):
         // 5 primary destinations (Home, Location, Charging, Controls, Trips) + "More" entry (index 5)
         final navBarIndex = currentIndex < 5 ? currentIndex : 5;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final navTopBorder = isDark
+            ? const Color(0xFF00C49F).withValues(alpha: 0.22)
+            : const Color(0xFF007A78).withValues(alpha: 0.14);
 
         return Scaffold(
           appBar: appBar,
           body: navigationShell,
-          bottomNavigationBar: NavigationBar(
+          bottomNavigationBar: Container(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: navTopBorder)),
+            ),
+            child: NavigationBar(
             selectedIndex: navBarIndex,
             onDestinationSelected: (index) {
               if (index < 5) {
@@ -212,38 +235,53 @@ class AppShell extends ConsumerWidget {
                 _showMoreMenu(context);
               }
             },
-            destinations: const [
-              NavigationDestination(
+            destinations: [
+              const NavigationDestination(
                 icon: Icon(Icons.home_outlined),
                 selectedIcon: Icon(Icons.home),
                 label: 'Home',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.location_on_outlined),
                 selectedIcon: Icon(Icons.location_on),
                 label: 'Location',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.bolt_outlined),
                 selectedIcon: Icon(Icons.bolt),
                 label: 'Charging',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.tune_outlined),
                 selectedIcon: Icon(Icons.tune),
                 label: 'Controls',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.route_outlined),
                 selectedIcon: Icon(Icons.route),
                 label: 'Trips',
               ),
               NavigationDestination(
-                icon: Icon(Icons.more_horiz_outlined),
-                selectedIcon: Icon(Icons.more_horiz),
+                icon: Semantics(
+                  label: unreadCount > 0 ? 'More, $notificationsSemantics' : 'More',
+                  child: Badge(
+                    isLabelVisible: badgeLabel.isNotEmpty,
+                    label: Text(badgeLabel),
+                    child: const Icon(Icons.more_horiz_outlined),
+                  ),
+                ),
+                selectedIcon: Semantics(
+                  label: unreadCount > 0 ? 'More, $notificationsSemantics' : 'More',
+                  child: Badge(
+                    isLabelVisible: badgeLabel.isNotEmpty,
+                    label: Text(badgeLabel),
+                    child: const Icon(Icons.more_horiz),
+                  ),
+                ),
                 label: 'More',
               ),
             ],
+            ),
           ),
         );
       },

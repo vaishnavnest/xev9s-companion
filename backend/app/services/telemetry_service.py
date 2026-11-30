@@ -1,5 +1,7 @@
 import logging
+from collections.abc import Callable
 from datetime import datetime
+from typing import Any
 
 from backend.app.core.exceptions import (
     VehicleAccessDeniedError,
@@ -22,10 +24,14 @@ class TelemetryService:
         telemetry_repository: TelemetryRepository,
         vehicle_repository: VehicleRepository,
         trip_service: object | None = None,
+        on_telemetry_ingested: (
+            Callable[[dict[str, Any] | None, TelemetryPayload], None] | None
+        ) = None,
     ):
         self.telemetry_repository = telemetry_repository
         self.vehicle_repository = vehicle_repository
         self.trip_service = trip_service
+        self.on_telemetry_ingested = on_telemetry_ingested
 
     def ingest_telemetry(self, telemetry: TelemetryPayload) -> dict:
         """Validate vehicle status and persist incoming telemetry."""
@@ -42,6 +48,12 @@ class TelemetryService:
 
         normalized_telemetry = telemetry.model_copy(update={"vehicle_id": vehicle_id})
 
+        previous = (
+            self.telemetry_repository.get_latest_telemetry(vehicle_id)
+            if self.on_telemetry_ingested is not None
+            else None
+        )
+
         saved = self.telemetry_repository.save_telemetry(normalized_telemetry)
 
         if self.trip_service is not None and hasattr(
@@ -52,6 +64,15 @@ class TelemetryService:
             except Exception:
                 logger.exception(
                     "Trip processing failed for vehicle %s",
+                    vehicle_id,
+                )
+
+        if self.on_telemetry_ingested is not None:
+            try:
+                self.on_telemetry_ingested(previous, normalized_telemetry)
+            except Exception:
+                logger.exception(
+                    "Telemetry notification evaluation failed for vehicle %s",
                     vehicle_id,
                 )
 
