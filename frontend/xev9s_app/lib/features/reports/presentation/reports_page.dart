@@ -120,9 +120,24 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
       }
     });
 
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Reports'),
+        backgroundColor: theme.scaffoldBackgroundColor,
+        foregroundColor: colors.onSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            color: colors.outlineVariant.withValues(alpha: 0.35),
+          ),
+        ),
         actions: [
           IconButton(
             key: const Key('reports_generate_action_btn'),
