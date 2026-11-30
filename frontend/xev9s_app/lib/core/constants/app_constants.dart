@@ -55,4 +55,22 @@ class AppConstants {
 
   /// Available date preset windows for trip filtering (UC-06).
   static const List<String> tripDatePresets = ['today', 'last_7_days', 'last_30_days'];
+
+  /// Maximum allowed custom date range span in days for analytics & reports (UC-07).
+  static const int analyticsMaxCustomRangeDays = 366;
+
+  /// Default page size for reports history pagination (UC-07).
+  static const int reportsPageSize = 20;
+
+  /// Initial polling interval in seconds for non-final reports (UC-07).
+  static const int reportPollIntervalSeconds = 3;
+
+  /// Back-off cap in seconds for report status polling (UC-07).
+  static const int reportPollMaxIntervalSeconds = 10;
+
+  /// Maximum total polling duration in seconds before timing out client-side (UC-07).
+  static const int reportPollMaxTotalSeconds = 300;
+
+  /// Maximum visible bars in the analytics trend chart (UC-07).
+  static const int chartMaxVisiblePoints = 60;
 }
