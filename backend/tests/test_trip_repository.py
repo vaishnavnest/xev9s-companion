@@ -8,6 +8,7 @@ from backend.app.schemas.telemetry import TelemetryPayload
 from backend.app.schemas.trip import TripStatus
 from pymongo.errors import DuplicateKeyError
 
+
 def make_telemetry(**kwargs):
     defaults = {
         "vehicle_id": "XEV-001",
