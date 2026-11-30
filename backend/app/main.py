@@ -19,6 +19,7 @@ from backend.app.core.security_headers import add_security_headers
 from backend.app.repositories.command_repository import CommandRepository
 from backend.app.repositories.telemetry_repository import TelemetryRepository
 from backend.app.repositories.vehicle_repository import VehicleRepository
+from backend.app.routes.analytics import router as analytics_router
 from backend.app.routes.auth import router as auth_router
 from backend.app.routes.charging import router as charging_router
 from backend.app.routes.commands import router as commands_router
@@ -174,6 +175,7 @@ app.include_router(telemetry_router)
 app.include_router(charging_router)
 app.include_router(location_router)
 app.include_router(trips_router)
+app.include_router(analytics_router)
 app.include_router(websocket_router)
 
 
