@@ -362,4 +362,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Live Alert'), findsOneWidget);
   });
+
+  testWidgets('deletes individual notification via menu and bulk deletes via selection mode', (tester) async {
+    when(() => repo.list(
+          vehicleId: any(named: 'vehicleId'),
+          read: any(named: 'read'),
+          category: any(named: 'category'),
+          page: 1,
+          pageSize: 20,
+        )).thenAnswer(
+      (_) async => PagedResult(
+        items: [
+          makeNotif('n1', read: false),
+          makeNotif('n2', read: true),
+          makeNotif('n3', read: false),
+        ],
+      ),
+    );
+    when(() => repo.delete('n1')).thenAnswer((_) async {});
+    when(() => repo.deleteMany(['n2', 'n3'])).thenAnswer((_) async => 2);
+
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+
+    // Individual delete via overflow menu
+    await tester.tap(find.byKey(const Key('notification_menu_n1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    verify(() => repo.delete('n1')).called(1);
+    expect(find.text('Title n1'), findsNothing);
+    expect(find.text('Notification deleted'), findsOneWidget);
+
+    // Enter selection mode, select n2 and n3, and delete
+    await tester.tap(find.byKey(const Key('select_notifications_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('select_all_notifications_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('delete_selected_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    verify(() => repo.deleteMany(['n2', 'n3'])).called(1);
+    expect(find.text('Title n2'), findsNothing);
+    expect(find.text('Title n3'), findsNothing);
+    expect(find.text('Deleted 2 notifications'), findsOneWidget);
+  });
 }

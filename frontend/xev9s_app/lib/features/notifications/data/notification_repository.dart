@@ -25,6 +25,10 @@ abstract class NotificationRepository {
   Future<AppNotification> get(String id);
 
   Future<AppNotification> setRead(String id, bool read);
+
+  Future<void> delete(String id);
+
+  Future<int> deleteMany(List<String> ids);
 }
 
 /// Production implementation of [NotificationRepository] backed by [ApiClient].
@@ -180,6 +184,31 @@ class ApiNotificationRepository implements NotificationRepository {
           throw const FormatException('Expected JSON map for AppNotification');
         }
         return AppNotification.fromJson(json);
+      },
+    );
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    final encodedId = Uri.encodeComponent(id);
+    await apiClient.delete<void>(
+      '/notifications/$encodedId',
+      parse: (_) {},
+    );
+  }
+
+  @override
+  Future<int> deleteMany(List<String> ids) async {
+    return apiClient.post<int>(
+      '/notifications/delete',
+      body: {'notificationIds': ids},
+      parse: (json) {
+        if (json is! Map<String, dynamic>) {
+          return ids.length;
+        }
+        final count = json['deletedCount'] ?? json['deleted_count'];
+        if (count is num) return count.toInt().clamp(0, 1 << 30);
+        return ids.length;
       },
     );
   }

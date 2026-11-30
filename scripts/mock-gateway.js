@@ -322,6 +322,28 @@ function handleNotificationsRequest(req, res, parsedUrl) {
     return true;
   }
 
+  if (pathname === '/notifications/delete' && req.method === 'POST') {
+    readJsonBody(req)
+      .then((body) => {
+        const ids = Array.isArray(body && body.notificationIds) ? body.notificationIds : [];
+        const idSet = new Set(ids.map(String));
+        let deletedCount = 0;
+        for (let i = NOTIFICATION_STORE.length - 1; i >= 0; i--) {
+          if (idSet.has(NOTIFICATION_STORE[i].notificationId)) {
+            NOTIFICATION_STORE.splice(i, 1);
+            deletedCount++;
+          }
+        }
+        sendJson(res, 200, { deletedCount });
+      })
+      .catch((err) => {
+        sendJson(res, 400, {
+          error: { code: 'VALIDATION_ERROR', message: err.message },
+        });
+      });
+    return true;
+  }
+
   if (pathname === '/notifications/read-all' && req.method === 'POST') {
     readJsonBody(req)
       .then((body) => {
@@ -347,6 +369,18 @@ function handleNotificationsRequest(req, res, parsedUrl) {
   if (singleMatch) {
     const id = decodeURIComponent(singleMatch[1]);
     const idx = NOTIFICATION_STORE.findIndex((n) => n.notificationId === id);
+
+    if (req.method === 'DELETE') {
+      if (idx === -1) {
+        sendJson(res, 404, {
+          error: { code: 'NOT_FOUND', message: `Notification ${id} not found` },
+        });
+        return true;
+      }
+      NOTIFICATION_STORE.splice(idx, 1);
+      sendJson(res, 200, { deleted: true });
+      return true;
+    }
 
     if (req.method === 'GET') {
       if (idx === -1) {

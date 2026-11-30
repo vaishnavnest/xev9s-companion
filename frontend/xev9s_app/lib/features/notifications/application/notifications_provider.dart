@@ -499,6 +499,85 @@ class NotificationsNotifier extends AsyncNotifier<NotificationsState> {
   void reset() {
     state = const AsyncData(NotificationsState(hasMore: false));
   }
+
+  /// Optimistically deletes a single notification by [id]; rolls back on failure.
+  Future<bool> deleteNotification(String id) async {
+    final repo = _repository;
+    if (repo == null) return false;
+
+    final current = state.asData?.value;
+    if (current == null) return false;
+
+    final idx = current.items.indexWhere((n) => n.notificationId == id);
+    if (idx == -1) return false;
+
+    final removed = current.items[idx];
+    final updatedItems = List<AppNotification>.from(current.items)..removeAt(idx);
+    state = AsyncData(
+      current.copyWith(items: List<AppNotification>.unmodifiable(updatedItems)),
+    );
+
+    if (!removed.read) {
+      ref.read(unreadCountProvider.notifier).applyOptimisticDelta(-1);
+    }
+
+    try {
+      await repo.delete(id);
+      return true;
+    } catch (_) {
+      final latest = state.asData?.value;
+      if (latest != null) {
+        final restored = List<AppNotification>.from(latest.items);
+        final insertAt = idx.clamp(0, restored.length);
+        restored.insert(insertAt, removed);
+        state = AsyncData(
+          latest.copyWith(items: List<AppNotification>.unmodifiable(restored)),
+        );
+      }
+      if (!removed.read) {
+        ref.read(unreadCountProvider.notifier).applyOptimisticDelta(1);
+      }
+      return false;
+    }
+  }
+
+  /// Optimistically deletes multiple notifications by [ids]; rolls back on failure.
+  Future<int?> deleteSelected(List<String> ids) async {
+    final repo = _repository;
+    if (repo == null || ids.isEmpty) return null;
+
+    final current = state.asData?.value;
+    if (current == null) return null;
+
+    final idSet = ids.toSet();
+    final previousItems = current.items;
+    final unreadRemoved = previousItems
+        .where((n) => idSet.contains(n.notificationId) && !n.read)
+        .length;
+
+    final remaining = previousItems
+        .where((n) => !idSet.contains(n.notificationId))
+        .toList(growable: false);
+
+    state = AsyncData(current.copyWith(items: remaining));
+    if (unreadRemoved > 0) {
+      ref.read(unreadCountProvider.notifier).applyOptimisticDelta(-unreadRemoved);
+    }
+
+    try {
+      final deletedCount = await repo.deleteMany(ids);
+      return deletedCount;
+    } catch (_) {
+      final latest = state.asData?.value;
+      if (latest != null) {
+        state = AsyncData(latest.copyWith(items: previousItems));
+      }
+      if (unreadRemoved > 0) {
+        ref.read(unreadCountProvider.notifier).applyOptimisticDelta(unreadRemoved);
+      }
+      return null;
+    }
+  }
 }
 
 /// Provider for [NotificationsNotifier].

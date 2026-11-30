@@ -1083,6 +1083,18 @@ class MockApiHandler(BaseHTTPRequestHandler):
             threading.Thread(target=_advance_report, daemon=True).start()
             self._send_raw_json(202, dict(report))
             return
+        elif path in ('/notifications/delete', '/api/v1/notifications/delete'):
+            ids = body.get('notificationIds') or body.get('notification_ids') or []
+            if not isinstance(ids, list):
+                self._send_raw_json(400, {"error": {"code": "VALIDATION_ERROR", "message": "notificationIds must be a list"}})
+                return
+            id_set = set(str(i) for i in ids)
+            with _state_lock:
+                before = len(mock_notifications)
+                mock_notifications[:] = [n for n in mock_notifications if n['notificationId'] not in id_set]
+                deleted_count = before - len(mock_notifications)
+            self._send_raw_json(200, {"deletedCount": deleted_count})
+            return
         elif path in ('/notifications/read-all', '/api/v1/notifications/read-all'):
             vid = body.get('vehicleId') if isinstance(body, dict) else None
             updated_count = 0
@@ -1406,6 +1418,17 @@ class MockApiHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         path = self.path.split('?')[0]
+        if path.startswith('/notifications/') or path.startswith('/api/v1/notifications/'):
+            notif_id = urllib.parse.unquote(path.split('/notifications/')[-1].strip('/'))
+            with _state_lock:
+                before = len(mock_notifications)
+                mock_notifications[:] = [n for n in mock_notifications if n['notificationId'] != notif_id]
+                removed = before - len(mock_notifications)
+            if removed == 0:
+                self._send_raw_json(404, {"error": {"code": "NOT_FOUND", "message": f"Notification {notif_id} not found"}})
+                return
+            self._send_raw_json(200, {"deleted": True})
+            return
         vehicle_id = _extract_vehicle_id(path)
         if '/charging/schedule' in path:
             with _state_lock:

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/widgets/async_value_view.dart';
+import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../vehicles/application/vehicles_controller.dart';
 import '../application/notification_navigation.dart';
@@ -26,6 +27,8 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   final ScrollController _scrollController = ScrollController();
   bool _showNewChip = false;
   int _lastLiveInsertCount = 0;
+  bool _isSelectionMode = false;
+  final Set<String> _selectedIds = <String>{};
 
   @override
   void initState() {
@@ -108,6 +111,102 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     }
   }
 
+  void _enterSelectionMode([String? initialId]) {
+    setState(() {
+      _isSelectionMode = true;
+      _selectedIds.clear();
+      if (initialId != null) {
+        _selectedIds.add(initialId);
+      }
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _isSelectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleSelected(String id) {
+    setState(() {
+      if (!_selectedIds.add(id)) {
+        _selectedIds.remove(id);
+      }
+    });
+  }
+
+  void _toggleSelectAll(List<AppNotification> items) {
+    setState(() {
+      if (_selectedIds.length == items.length && items.isNotEmpty) {
+        _selectedIds.clear();
+      } else {
+        _selectedIds
+          ..clear()
+          ..addAll(items.map((n) => n.notificationId));
+      }
+    });
+  }
+
+  Future<void> _handleDeleteSingle(AppNotification item) async {
+    final ok = await ref
+        .read(notificationsProvider.notifier)
+        .deleteNotification(item.notificationId);
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            ok ? 'Notification deleted' : "Couldn't delete. Try again.",
+          ),
+        ),
+      );
+  }
+
+  Future<void> _handleDeleteSelected() async {
+    if (_selectedIds.isEmpty) return;
+    final count = _selectedIds.length;
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: count == 1
+          ? 'Delete notification?'
+          : 'Delete $count notifications?',
+      content: 'This action cannot be undone.',
+      confirmLabel: 'Delete',
+      isDestructive: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    final deleted = await ref
+        .read(notificationsProvider.notifier)
+        .deleteSelected(_selectedIds.toList(growable: false));
+    if (!mounted) return;
+
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (deleted != null) {
+      _exitSelectionMode();
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              deleted == 1
+                  ? 'Deleted 1 notification'
+                  : 'Deleted $deleted notifications',
+            ),
+          ),
+        );
+    } else {
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text("Couldn't delete. Try again.")),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final notificationsAsync = ref.watch(notificationsProvider);
@@ -143,7 +242,16 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                     filters: state.filters,
                     showCurrentVehicleToggle: vehicles.length > 1,
                     canMarkAllRead: unreadCount > 0,
+                    hasItems: state.items.isNotEmpty,
+                    isSelectionMode: _isSelectionMode,
+                    selectedCount: _selectedIds.length,
+                    allSelected: state.items.isNotEmpty &&
+                        _selectedIds.length == state.items.length,
                     onMarkAllRead: _handleMarkAllRead,
+                    onEnterSelection: () => _enterSelectionMode(),
+                    onExitSelection: _exitSelectionMode,
+                    onToggleSelectAll: () => _toggleSelectAll(state.items),
+                    onDeleteSelected: _handleDeleteSelected,
                     onChanged: (next) =>
                         ref.read(notificationsProvider.notifier).setFilters(next),
                     onClear: () =>
@@ -359,8 +467,13 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                   child: _NotificationCard(
                     item: item,
                     vm: vm,
-                    onTap: () => openNotification(ref, context, item),
+                    selectionMode: _isSelectionMode,
+                    isSelected: _selectedIds.contains(item.notificationId),
+                    onTap: _isSelectionMode
+                        ? () => _toggleSelected(item.notificationId)
+                        : () => openNotification(ref, context, item),
                     onToggleRead: () => _handleToggleRead(item),
+                    onDelete: () => _handleDeleteSingle(item),
                   ),
                 ),
               ),
@@ -377,7 +490,15 @@ class _FilterHeader extends StatelessWidget {
     required this.filters,
     required this.showCurrentVehicleToggle,
     required this.canMarkAllRead,
+    required this.hasItems,
+    required this.isSelectionMode,
+    required this.selectedCount,
+    required this.allSelected,
     required this.onMarkAllRead,
+    required this.onEnterSelection,
+    required this.onExitSelection,
+    required this.onToggleSelectAll,
+    required this.onDeleteSelected,
     required this.onChanged,
     required this.onClear,
   });
@@ -385,7 +506,15 @@ class _FilterHeader extends StatelessWidget {
   final NotificationsFilters filters;
   final bool showCurrentVehicleToggle;
   final bool canMarkAllRead;
+  final bool hasItems;
+  final bool isSelectionMode;
+  final int selectedCount;
+  final bool allSelected;
   final VoidCallback onMarkAllRead;
+  final VoidCallback onEnterSelection;
+  final VoidCallback onExitSelection;
+  final VoidCallback onToggleSelectAll;
+  final VoidCallback onDeleteSelected;
   final ValueChanged<NotificationsFilters> onChanged;
   final VoidCallback onClear;
 
@@ -511,29 +640,71 @@ class _FilterHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Row(
-            children: [
-              if (filters.hasActiveFilters)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: TextButton(
-                    key: const Key('clear_filters_button'),
-                    onPressed: onClear,
-                    child: const Text('Clear filters'),
+          if (isSelectionMode)
+            Row(
+              children: [
+                Text(
+                  '$selectedCount selected',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              const Spacer(),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: TextButton.icon(
-                  key: const Key('mark_all_read_button'),
-                  onPressed: canMarkAllRead ? onMarkAllRead : null,
-                  icon: const Icon(Icons.check, size: 18),
-                  label: const Text('Mark all as read'),
+                TextButton(
+                  key: const Key('select_all_notifications_button'),
+                  onPressed: hasItems ? onToggleSelectAll : null,
+                  child: Text(allSelected ? 'Deselect all' : 'Select all'),
                 ),
-              ),
-            ],
-          ),
+                const Spacer(),
+                TextButton.icon(
+                  key: const Key('delete_selected_button'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: colorScheme.error,
+                  ),
+                  onPressed: selectedCount > 0 ? onDeleteSelected : null,
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: Text('Delete ($selectedCount)'),
+                ),
+                TextButton(
+                  key: const Key('cancel_selection_button'),
+                  onPressed: onExitSelection,
+                  child: const Text('Cancel'),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                if (filters.hasActiveFilters)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: TextButton(
+                      key: const Key('clear_filters_button'),
+                      onPressed: onClear,
+                      child: const Text('Clear filters'),
+                    ),
+                  ),
+                const Spacer(),
+                if (hasItems)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: TextButton.icon(
+                      key: const Key('select_notifications_button'),
+                      onPressed: onEnterSelection,
+                      icon: const Icon(Icons.checklist_rounded, size: 18),
+                      label: const Text('Select'),
+                    ),
+                  ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: TextButton.icon(
+                    key: const Key('mark_all_read_button'),
+                    onPressed: canMarkAllRead ? onMarkAllRead : null,
+                    icon: const Icon(Icons.check, size: 18),
+                    label: const Text('Mark all as read'),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );
@@ -595,14 +766,20 @@ class _NotificationCard extends StatelessWidget {
   const _NotificationCard({
     required this.item,
     required this.vm,
+    required this.selectionMode,
+    required this.isSelected,
     required this.onTap,
     required this.onToggleRead,
+    required this.onDelete,
   });
 
   final AppNotification item;
   final NotificationItemViewModel vm;
+  final bool selectionMode;
+  final bool isSelected;
   final VoidCallback onTap;
   final VoidCallback onToggleRead;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -640,6 +817,14 @@ class _NotificationCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (selectionMode) ...[
+                      Checkbox(
+                        key: Key('select_checkbox_${vm.notificationId}'),
+                        value: isSelected,
+                        onChanged: (_) => onTap(),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
                     Stack(
                       clipBehavior: Clip.none,
                       children: [
@@ -774,12 +959,35 @@ class _NotificationCard extends StatelessWidget {
                       tooltip: 'Notification actions',
                       constraints:
                           const BoxConstraints(minWidth: 48, minHeight: 48),
-                      onSelected: (_) => onToggleRead(),
+                      onSelected: (value) {
+                        if (value == 'toggle_read') {
+                          onToggleRead();
+                        } else if (value == 'delete') {
+                          onDelete();
+                        }
+                      },
                       itemBuilder: (_) => [
                         PopupMenuItem<String>(
                           value: 'toggle_read',
                           child: Text(
                             vm.isUnread ? 'Mark as read' : 'Mark as unread',
+                          ),
+                        ),
+                        PopupMenuItem<String>(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.delete_outline,
+                                size: 18,
+                                color: colorScheme.error,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Delete',
+                                style: TextStyle(color: colorScheme.error),
+                              ),
+                            ],
                           ),
                         ),
                       ],
