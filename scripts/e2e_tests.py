@@ -1,5 +1,5 @@
 """
-End-to-End Integration Test Suite for XEV 9S Companion Platform (PRD §4.5).
+End-to-End Integration Test Suite for XEV 9S Companion Platform.
 
 Tests live interactions across MongoDB, Mosquitto MQTT, FastAPI Backend,
 Vehicle Simulator, and Flutter Web (no mocks or static JSON responses).
@@ -124,7 +124,7 @@ def authenticate_and_associate() -> str:
 
 
 def test_1_telemetry_dashboard(token: str) -> dict[str, Any]:
-    """PRD §4.5.2: Verify live simulator telemetry reaches Backend API."""
+    """Verify live simulator telemetry reaches Backend API."""
     def _has_telemetry():
         code, body = _request(
             "GET",
@@ -142,7 +142,7 @@ def test_1_telemetry_dashboard(token: str) -> dict[str, Any]:
 
 
 def test_2_remote_command(token: str, telemetry: dict[str, Any]) -> None:
-    """PRD §4.5.3: Submit UNLOCK/LOCK command -> MQTT -> Simulator -> SUCCEEDED."""
+    """Submit UNLOCK/LOCK command -> MQTT -> Simulator -> SUCCEEDED."""
     operation = "unlock" if telemetry.get("is_locked") else "lock"
 
     code, cmd = _request(
@@ -176,7 +176,7 @@ def test_2_remote_command(token: str, telemetry: dict[str, Any]) -> None:
 
 
 def test_3_charging_preferences_and_history(token: str) -> None:
-    """PRD §4.5.4: Update charging target preferences & verify charging history API."""
+    """Update charging target preferences & verify charging history API."""
     put_code, put_body = _request(
         "PUT",
         f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/charging/preferences",
@@ -201,7 +201,7 @@ def test_3_charging_preferences_and_history(token: str) -> None:
 
 
 def test_4_trip_history_api(token: str) -> None:
-    """PRD §4.5.5: Verify trip history API returns recorded trips."""
+    """Verify trip history API returns recorded trips."""
     trip_code, trip_body = _request(
         "GET",
         f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/trips",
@@ -212,7 +212,7 @@ def test_4_trip_history_api(token: str) -> None:
 
 
 def test_location_api(token: str) -> None:
-    """PRD §3.2.6 / UC-03: Verify latest vehicle location endpoint."""
+    """Verify latest vehicle location endpoint."""
     loc_code, loc_body = _request(
         "GET",
         f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/location",
@@ -290,11 +290,17 @@ def test_websocket_live_telemetry(token: str) -> None:
         assert expected_accept in resp_buf.decode("ascii", errors="ignore")
 
         _ws_send_text(sock, json.dumps({"token": token}))
-        msg = json.loads(_ws_read_text(sock))
-        assert msg.get("vehicle_id") == VEHICLE_ID and "battery_percentage" in msg, msg
+        deadline = time.time() + 15
+        telemetry_msg = None
+        while time.time() < deadline:
+            msg = json.loads(_ws_read_text(sock))
+            if msg.get("vehicle_id") == VEHICLE_ID and "battery_percentage" in msg:
+                telemetry_msg = msg
+                break
+        assert telemetry_msg is not None, "Timed out waiting for WebSocket telemetry frame"
         print(
-            f"[PASS] WebSocket Live Stream: battery={msg['battery_percentage']}%, "
-            f"state={msg.get('operating_state')}"
+            f"[PASS] WebSocket Live Stream: battery={telemetry_msg['battery_percentage']}%, "
+            f"state={telemetry_msg.get('operating_state')}"
         )
 
 

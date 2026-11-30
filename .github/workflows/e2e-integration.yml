@@ -80,7 +80,7 @@ jobs:
           sleep 10
           kill $CHG_PID || true
 
-      - name: Run E2E Integration Tests (PRD §4.5)
+      - name: Run E2E Integration Tests
         run: |
           python3 scripts/e2e_tests.py
 
