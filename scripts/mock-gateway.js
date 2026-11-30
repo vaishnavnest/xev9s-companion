@@ -424,9 +424,10 @@ function handleNotificationsRequest(req, res, parsedUrl) {
     const q = parsedUrl.query || {};
     const page = Math.max(1, parseInt(q.page || '1', 10) || 1);
     const pageSize = Math.max(1, Math.min(100, parseInt(q.pageSize || q.page_size || '20', 10) || 20));
-    const vid = q.vehicleId ? String(q.vehicleId) : null;
+    const vid = q.vehicle_id || q.vehicleId ? String(q.vehicle_id || q.vehicleId) : null;
     const category = q.category ? String(q.category).toUpperCase() : null;
-    const readParam = q.read !== undefined ? String(q.read).toLowerCase() : null;
+    const rawRead = q.is_read !== undefined ? q.is_read : q.read;
+    const readParam = rawRead !== undefined ? String(rawRead).toLowerCase() : null;
     const fromMs = q.from ? Date.parse(String(q.from)) : null;
     const toMs = q.to ? Date.parse(String(q.to)) : null;
     const sort = q.sort ? String(q.sort) : '-occurredAt';

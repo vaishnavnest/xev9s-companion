@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'notification_enums.dart';
+import 'notification_helpers.dart';
 
 /// Deep-link metadata attached to a notification (UC-08).
 class NotificationLink extends Equatable {
@@ -82,23 +83,28 @@ class AppNotification extends Equatable {
       throw const FormatException('Missing required field: vehicleId');
     }
 
-    final rawType = json['type'] as String?;
+    final rawType =
+        (json['type'] ?? json['event_type'] ?? json['eventType']) as String?;
     if (rawType == null || rawType.trim().isEmpty) {
       throw const FormatException('Missing required field: type');
     }
+    final parsedType = NotificationType.fromApi(rawType);
 
-    final title = json['title'] as String?;
-    if (title == null || title.trim().isEmpty) {
-      throw const FormatException('Missing required field: title');
-    }
+    final rawTitle = json['title'] as String?;
+    final title = (rawTitle != null && rawTitle.trim().isNotEmpty)
+        ? rawTitle
+        : notificationTypeLabel(parsedType);
 
     final message = json['message'] as String?;
     if (message == null || message.trim().isEmpty) {
       throw const FormatException('Missing required field: message');
     }
 
-    final rawOccurredAt =
-        (json['occurredAt'] ?? json['occurred_at']) as String?;
+    final rawOccurredAt = (json['occurredAt'] ??
+            json['occurred_at'] ??
+            json['created_at'] ??
+            json['createdAt'])
+        as String?;
     if (rawOccurredAt == null || rawOccurredAt.trim().isEmpty) {
       throw const FormatException('Missing required field: occurredAt');
     }
@@ -107,23 +113,33 @@ class AppNotification extends Equatable {
       throw FormatException('Invalid occurredAt timestamp: $rawOccurredAt');
     }
 
-    final read = json['read'];
+    final read = json['read'] ?? json['is_read'] ?? json['isRead'];
     if (read is! bool) {
       throw const FormatException('Missing or invalid required field: read');
     }
 
     final rawCategory = json['category'] as String?;
+    final parsedCategory = rawCategory != null && rawCategory.trim().isNotEmpty
+        ? NotificationCategory.fromApi(rawCategory)
+        : categoryOf(parsedType);
+
     final rawLink = json['link'];
+    final rawMetadata = json['metadata'];
     NotificationLink? link;
     if (rawLink is Map<String, dynamic>) {
       link = NotificationLink.fromJson(rawLink);
+    } else if (!json.containsKey('link')) {
+      link = deriveLinkFromMetadata(
+        parsedType,
+        rawMetadata is Map<String, dynamic> ? rawMetadata : null,
+      );
     }
 
     return AppNotification(
       notificationId: notificationId,
       vehicleId: vehicleId,
-      type: NotificationType.fromApi(rawType),
-      category: NotificationCategory.fromApi(rawCategory),
+      type: parsedType,
+      category: parsedCategory,
       title: title,
       message: message,
       occurredAt: occurredAt,

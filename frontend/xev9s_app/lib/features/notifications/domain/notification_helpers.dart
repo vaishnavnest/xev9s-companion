@@ -66,6 +66,74 @@ String unreadBadgeLabel(int count) {
   return '$count';
 }
 
+/// Maps a [NotificationType] to its default [NotificationCategory] when
+/// the backend omits `category`.
+NotificationCategory categoryOf(NotificationType type) {
+  switch (type) {
+    case NotificationType.lowBattery:
+      return NotificationCategory.battery;
+    case NotificationType.chargingStarted:
+    case NotificationType.chargingCompleted:
+    case NotificationType.chargingInterrupted:
+      return NotificationCategory.charging;
+    case NotificationType.vehicleUnlocked:
+    case NotificationType.tripCompleted:
+      return NotificationCategory.vehicle;
+    case NotificationType.commandFailed:
+    case NotificationType.commandTimedOut:
+      return NotificationCategory.remoteOperation;
+    case NotificationType.vehicleOffline:
+    case NotificationType.connectivityRestored:
+      return NotificationCategory.connectivity;
+    case NotificationType.unknown:
+      return NotificationCategory.unknown;
+  }
+}
+
+/// Derives a [NotificationLink] from [type] and optional backend `metadata`
+/// when `link` is not explicitly provided.
+NotificationLink? deriveLinkFromMetadata(
+  NotificationType type,
+  Map<String, dynamic>? metadata,
+) {
+  switch (type) {
+    case NotificationType.lowBattery:
+    case NotificationType.chargingStarted:
+    case NotificationType.chargingCompleted:
+    case NotificationType.chargingInterrupted:
+      final sessionId =
+          (metadata?['session_id'] ?? metadata?['sessionId']) as String?;
+      return NotificationLink(
+        screen: AppScreen.charging,
+        referenceId:
+            (sessionId != null && sessionId.trim().isNotEmpty) ? sessionId : null,
+      );
+    case NotificationType.vehicleUnlocked:
+    case NotificationType.commandFailed:
+    case NotificationType.commandTimedOut:
+      final commandId =
+          (metadata?['command_id'] ?? metadata?['commandId']) as String?;
+      return NotificationLink(
+        screen: AppScreen.controls,
+        referenceId:
+            (commandId != null && commandId.trim().isNotEmpty) ? commandId : null,
+      );
+    case NotificationType.vehicleOffline:
+      return const NotificationLink(screen: AppScreen.location);
+    case NotificationType.connectivityRestored:
+      return const NotificationLink(screen: AppScreen.home);
+    case NotificationType.tripCompleted:
+      final tripId = (metadata?['trip_id'] ?? metadata?['tripId']) as String?;
+      return NotificationLink(
+        screen: AppScreen.trips,
+        referenceId:
+            (tripId != null && tripId.trim().isNotEmpty) ? tripId : null,
+      );
+    case NotificationType.unknown:
+      return null;
+  }
+}
+
 /// Pure text label for [NotificationType].
 String notificationTypeLabel(NotificationType type) {
   switch (type) {
