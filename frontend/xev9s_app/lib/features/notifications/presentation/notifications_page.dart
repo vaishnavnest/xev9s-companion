@@ -124,20 +124,6 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     });
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notifications'),
-        actions: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: TextButton.icon(
-              key: const Key('mark_all_read_button'),
-              onPressed: unreadCount == 0 ? null : _handleMarkAllRead,
-              icon: const Icon(Icons.done_all),
-              label: const Text('Mark all as read'),
-            ),
-          ),
-        ],
-      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 800),
@@ -151,6 +137,8 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                   _FilterBar(
                     filters: state.filters,
                     showCurrentVehicleToggle: vehicles.length > 1,
+                    canMarkAllRead: unreadCount > 0,
+                    onMarkAllRead: _handleMarkAllRead,
                     onChanged: (next) =>
                         ref.read(notificationsProvider.notifier).setFilters(next),
                     onClear: () =>
@@ -305,12 +293,16 @@ class _FilterBar extends StatelessWidget {
   const _FilterBar({
     required this.filters,
     required this.showCurrentVehicleToggle,
+    required this.canMarkAllRead,
+    required this.onMarkAllRead,
     required this.onChanged,
     required this.onClear,
   });
 
   final NotificationsFilters filters;
   final bool showCurrentVehicleToggle;
+  final bool canMarkAllRead;
+  final VoidCallback onMarkAllRead;
   final ValueChanged<NotificationsFilters> onChanged;
   final VoidCallback onClear;
 
@@ -376,6 +368,15 @@ class _FilterBar extends StatelessWidget {
                     child: const Text('Clear filters'),
                   ),
                 ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: TextButton.icon(
+                  key: const Key('mark_all_read_button'),
+                  onPressed: canMarkAllRead ? onMarkAllRead : null,
+                  icon: const Icon(Icons.done_all),
+                  label: const Text('Mark all as read'),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 4),
