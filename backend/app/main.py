@@ -1,6 +1,5 @@
 import asyncio
 import logging
-import os
 from contextlib import asynccontextmanager
 
 from backend.app.communication.mqtt_command_handler import MQTTCommandHandler
@@ -15,7 +14,7 @@ from backend.app.communication.websocket_notifications import (
 )
 from backend.app.core.database import close_database_connection, connect_to_database
 from backend.app.core.indexes import ensure_database_indexes
-from backend.app.core.security_headers import add_security_headers
+from backend.app.core.security_headers import configure_security_middleware
 from backend.app.repositories.command_repository import CommandRepository
 from backend.app.repositories.telemetry_repository import TelemetryRepository
 from backend.app.repositories.vehicle_repository import VehicleRepository
@@ -43,7 +42,6 @@ from backend.app.services.trip_runtime import (
     create_trip_runtime,
 )
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
 from pymongo.errors import PyMongoError
 
 logger = logging.getLogger(__name__)
@@ -158,15 +156,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-cors_raw = os.getenv("CORS_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[o.strip() for o in cors_raw.split(",") if o.strip()],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-app.middleware("http")(add_security_headers)
+configure_security_middleware(app)
 
 app.include_router(auth_router)
 app.include_router(vehicles_router)
