@@ -96,25 +96,40 @@ class VehicleCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (onEditName != null)
-                    IconButton(
-                      key: Key('edit_vehicle_name_${vehicle.vehicleId}'),
-                      icon: const Icon(Icons.edit_outlined, size: 20),
-                      tooltip: 'Edit nickname',
-                      onPressed: onEditName,
-                    ),
-                  if (isSelected)
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.check,
-                        size: 16,
-                        color: Colors.white,
-                      ),
+                  if (onEditName != null || isSelected)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (onEditName != null)
+                          IconButton(
+                            key: Key('edit_vehicle_name_${vehicle.vehicleId}'),
+                            icon: const Icon(Icons.edit_outlined, size: 20),
+                            tooltip: 'Edit nickname',
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            onPressed: onEditName,
+                          ),
+                        if (onEditName != null && isSelected)
+                          const SizedBox(width: 6),
+                        if (isSelected)
+                          Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.check,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                          ),
+                      ],
                     ),
                 ],
               ),
