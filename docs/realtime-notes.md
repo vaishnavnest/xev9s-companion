@@ -269,3 +269,17 @@ Please confirm the following contract and operational details for `GET /vehicles
 6. **Concurrent Report Request Limits:** What is the maximum number of concurrent non-final report requests allowed per user/vehicle before returning `429` or `409`?
 7. **Realtime Event for Report Completion:** Will a WebSocket event (e.g. `report.updated` / `report.completed`) be added later, or should the client continue polling `GET /reports/{id}`?
 8. **Timezone for Date Boundaries:** Confirm whether `from`/`to` (`yyyy-MM-dd`) boundaries for analytics aggregation and report generation are evaluated in UTC or vehicle/user local timezone.
+
+---
+
+## 10. Notifications (UC-08) Backend Confirmation Items
+
+Please confirm the following contract and operational details for `/notifications` and `notification.created`:
+
+1. **Server-Side Preference Filtering:** Are notifications filtered server-side according to the user's notification preferences before persisting/pushing, or should the client expect all categories?
+2. **`link.referenceId` Semantics by Type:** Confirm the exact identifier placed in `link.referenceId` for each `NotificationType` (e.g. charging `sessionId` for `CHARGING_*`, `commandId` for `COMMAND_*`, `tripId` for `TRIP_COMPLETED`, or `null` when not applicable).
+3. **`unread-count` Scope When `vehicleId` Is Omitted:** Confirm that `GET /notifications/unread-count` without `vehicleId` returns the total unread count across all vehicles associated with the authenticated user.
+4. **Retention & History Limits:** What is the server retention window / maximum history depth for stored notifications?
+5. **Cross-Device Read-State Sync:** Will read-state changes (`PATCH /notifications/{id}` or `POST /notifications/read-all`) on one device ever be pushed to other active sessions via WebSocket (currently not; client reconciles on resync/reconnect/foreground)?
+6. **Ordering & Uniqueness Guarantees:** Confirm that `notificationId` is globally unique and identical between `notification.created` WebSocket events and `GET /notifications` REST responses, and that `GET /notifications` defaults to `-occurredAt` (newest first).
+7. **OS Push Notifications Roadmap:** Are there plans to add FCM / APNs / Web Push delivery in a future phase (currently out of scope for UC-08)?

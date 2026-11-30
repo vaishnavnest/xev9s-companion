@@ -17,6 +17,7 @@ import '../features/controls/presentation/controls_history_page.dart';
 import '../features/controls/presentation/controls_page.dart';
 import '../features/dashboard/presentation/dashboard_page.dart';
 import '../features/location/presentation/location_page.dart';
+import '../features/notifications/presentation/notification_detail_page.dart';
 import '../features/notifications/presentation/notifications_page.dart';
 import '../features/profile/presentation/profile_page.dart';
 import '../features/trips/presentation/trip_detail_page.dart';
@@ -230,6 +231,18 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/notifications',
                 builder: (context, state) => const NotificationsPage(),
+                routes: [
+                  GoRoute(
+                    path: ':notificationId',
+                    builder: (context, state) {
+                      final notificationId =
+                          state.pathParameters['notificationId'] ?? '';
+                      return NotificationDetailPage(
+                        notificationId: notificationId,
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),

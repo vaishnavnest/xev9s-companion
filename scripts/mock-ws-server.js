@@ -492,6 +492,136 @@ function simulateLateExecuting() {
   sendCommandUpdate(commandId, vehicleId, type, 'EXECUTING');
 }
 
+const NOTIFICATION_TEMPLATES = [
+  {
+    type: 'LOW_BATTERY',
+    category: 'BATTERY',
+    title: 'Low battery alert',
+    message: 'Battery dropped to 18%. Consider charging soon.',
+    link: { screen: 'CHARGING', referenceId: null },
+  },
+  {
+    type: 'CHARGING_STARTED',
+    category: 'CHARGING',
+    title: 'Charging started',
+    message: 'Fast charging began at 48.5 kW.',
+    link: { screen: 'CHARGING', referenceId: 'ses_9s_0001' },
+  },
+  {
+    type: 'CHARGING_COMPLETED',
+    category: 'CHARGING',
+    title: 'Charging completed',
+    message: 'Battery reached your 80% target.',
+    link: { screen: 'CHARGING', referenceId: 'ses_9s_0001' },
+  },
+  {
+    type: 'CHARGING_INTERRUPTED',
+    category: 'CHARGING',
+    title: 'Charging interrupted',
+    message: 'Charging stopped unexpectedly at 61%.',
+    link: { screen: 'CHARGING', referenceId: 'ses_9s_0001' },
+  },
+  {
+    type: 'VEHICLE_UNLOCKED',
+    category: 'VEHICLE',
+    title: 'Vehicle unlocked',
+    message: 'Doors were unlocked remotely.',
+    link: { screen: 'CONTROLS', referenceId: null },
+  },
+  {
+    type: 'COMMAND_FAILED',
+    category: 'REMOTE_OPERATION',
+    title: 'Remote command failed',
+    message: 'Lock command failed because vehicle is driving.',
+    link: { screen: 'CONTROLS', referenceId: 'cmd_9001' },
+  },
+  {
+    type: 'COMMAND_TIMED_OUT',
+    category: 'REMOTE_OPERATION',
+    title: 'Remote command timed out',
+    message: 'Climate preconditioning did not respond in time.',
+    link: { screen: 'CONTROLS', referenceId: 'cmd_9002' },
+  },
+  {
+    type: 'VEHICLE_OFFLINE',
+    category: 'CONNECTIVITY',
+    title: 'Vehicle offline',
+    message: 'No telemetry received from the vehicle for 15 minutes.',
+    link: { screen: 'LOCATION', referenceId: null },
+  },
+  {
+    type: 'CONNECTIVITY_RESTORED',
+    category: 'CONNECTIVITY',
+    title: 'Connectivity restored',
+    message: 'Your vehicle is back online.',
+    link: { screen: 'HOME', referenceId: null },
+  },
+  {
+    type: 'TRIP_COMPLETED',
+    category: 'VEHICLE',
+    title: 'Trip completed',
+    message: 'Completed a 14.2 km trip (2.4 kWh used).',
+    link: { screen: 'TRIPS', referenceId: 'trp_0101' },
+  },
+];
+
+let notifSeq = 1;
+let notifTemplateIdx = 0;
+
+function sendNotificationCreated(template, overrides = {}) {
+  const nowIso = new Date().toISOString();
+  const vehicleId = overrides.vehicleId || 'veh_9S0001';
+  const notificationId = overrides.notificationId || `notif_live_${Date.now()}_${notifSeq++}`;
+  const data = {
+    notificationId,
+    vehicleId,
+    type: template.type,
+    category: template.category,
+    title: overrides.title || template.title,
+    message: overrides.message || template.message,
+    occurredAt: overrides.occurredAt || nowIso,
+    read: overrides.read === true,
+    link: overrides.link !== undefined ? overrides.link : template.link,
+  };
+  console.log(`[MockWS] Emitting notification.created (${data.type}) id=${notificationId}`);
+  broadcast({
+    event: 'notification.created',
+    vehicleId,
+    timestamp: nowIso,
+    data,
+  });
+}
+
+function simulateSingleNotification() {
+  const tpl = NOTIFICATION_TEMPLATES[notifTemplateIdx % NOTIFICATION_TEMPLATES.length];
+  notifTemplateIdx++;
+  sendNotificationCreated(tpl);
+}
+
+function simulateNotificationBurst() {
+  console.log('[MockWS] Emitting burst of 4 notifications in 1s...');
+  for (let i = 0; i < 4; i++) {
+    setTimeout(() => {
+      const tpl = NOTIFICATION_TEMPLATES[(notifTemplateIdx + i) % NOTIFICATION_TEMPLATES.length];
+      sendNotificationCreated(tpl);
+    }, i * 220);
+  }
+  notifTemplateIdx += 4;
+}
+
+function simulateDuplicateCommandFailedNotification() {
+  sendNotificationCreated(
+    {
+      type: 'COMMAND_FAILED',
+      category: 'REMOTE_OPERATION',
+      title: 'Lock command failed',
+      message: 'Vehicle could not be locked while driving.',
+      link: { screen: 'CONTROLS', referenceId: 'cmd_7731' },
+    },
+    { notificationId: `notif_cmd_7731_${notifSeq++}` },
+  );
+}
+
 // Interactive keyboard controls in terminal
 if (process.stdin.isTTY) {
   process.stdin.setRawMode(true);
@@ -527,8 +657,14 @@ if (process.stdin.isTTY) {
       }, 20000);
     } else if (key === 'o') {
       sendConnectivity('OFFLINE');
-    } else if (key === 'n') {
+    } else if (key === 'r') {
       sendConnectivity('ONLINE');
+    } else if (key === 'n') {
+      simulateSingleNotification();
+    } else if (key === 'b') {
+      simulateNotificationBurst();
+    } else if (key === 'm') {
+      simulateDuplicateCommandFailedNotification();
     } else if (key === 'c') {
       startChargingSimulation('veh_9S0001');
     } else if (key === 'i') {
@@ -541,7 +677,7 @@ if (process.stdin.isTTY) {
       sendVehicleLocation('veh_9S0001', { nullLocation: true });
     }
   });
-  console.log('Interactive controls: "s" (cmd success), "f" (cmd fail), "t" (cmd timeout), "x" (late executing), "c" (charging), "i" (interrupt), "u" (pause), "p" (unplug), "d" (driving), "o" (offline), "n" (online), "l" (null location), Ctrl+C (stop)');
+  console.log('Interactive controls: "s" (cmd success), "f" (cmd fail), "t" (cmd timeout), "x" (late executing), "c" (charging), "i" (interrupt), "u" (pause), "p" (unplug), "d" (driving), "o" (offline), "r" (online), "n" (notification), "b" (burst 4 notifications), "m" (cmd_7731 failed notification), "l" (null location), Ctrl+C (stop)');
 }
 
 server.listen(PORT, () => {

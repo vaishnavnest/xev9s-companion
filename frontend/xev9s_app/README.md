@@ -58,3 +58,22 @@ Because Prism (`4010`) only serves static YAML examples, a local Node dev gatewa
 - **Mock Gateway Fixtures (`scripts/mock-gateway.js` on port `4012`):**
   - `GET /vehicles/{id}/analytics/summary`: Supports `week` (7 days with 1 null day, 1 day with 2 `trip_ids`, 1 day with 1 `trip_id`), `day` (`hour` granularity), `month` (`week` granularity), `custom` (echoes `from`/`to`; returns empty period `trip_count: 0` when `from <= 2020-12-31`; returns `400 VALIDATION_ERROR` when `to < from`).
   - `POST /reports`, `GET /reports`, `GET /reports/{id}`, `GET /reports/{id}/download`: Stateful in-memory lifecycle (`requested` -> `processing` at 3s -> `completed` at 8s, or `failed` with `"No data available for the requested range"` for `energy` + `csv` starting before `2020-01-01`). Downloads return `409 REPORT_NOT_READY` until `completed`, then stream a tiny valid PDF or CSV with `Access-Control-Expose-Headers: Content-Disposition`.
+
+## Notifications (UC-08)
+
+- **Status:** Implemented (`NotificationsPage` at `/notifications`, `NotificationDetailPage` at `/notifications/:notificationId`, `unreadCountProvider`, `notificationsProvider`, `notificationDetailProvider`, `GlobalNotificationListener`, `ApiNotificationRepository`, and live shell badge).
+- **Scope Note:** OS-level push notifications (FCM / APNs / Web Push) are **not included** (out of scope for UC-08; in-memory notifications + WebSocket/polling only).
+- **Constants** (`lib/core/constants/app_constants.dart`):
+  - `notificationsPageSize = 20`
+  - `unreadBadgeMax = 99`
+  - `liveBannerCollapseWindowSeconds = 2`
+  - `unreadCountRefreshSeconds = 60` (polling mode or disconnected WebSocket only)
+  - `announcedCommandIdsMax = 50`
+- **Dev Tool Keys (`scripts/mock-ws-server.js`):**
+  - `n`: emits one `notification.created` event cycling through all 10 `NotificationType` values (`veh_9S0001`).
+  - `b`: emits a burst of 4 `notification.created` events within 1 second (tests burst collapsing).
+  - `m`: emits a `COMMAND_FAILED` notification with `referenceId: 'cmd_7731'` (tests duplicate suppression with Phase 6 `f` key).
+  - `r`: emits `connectivity.changed` `ONLINE` (reassigned from `n`).
+- **Mock Gateway Fixtures (`scripts/mock-gateway.js` on port `4012`):**
+  - Stateful in-memory store of 45 notifications over several days across `veh_9S0001` and `veh_9S0002`, mixed read/unread, all 10 types with deep links (including valid trip/session IDs and one non-existent `trp_missing_999`).
+  - Supports `GET /notifications` (`vehicleId`, `read`, `category`, `from`, `to`, `page`, `pageSize`, `sort`), `GET /notifications/unread-count`, `POST /notifications/read-all`, `GET /notifications/{id}`, and `PATCH /notifications/{id}`.

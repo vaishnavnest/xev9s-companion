@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_provider.dart';
 import 'global_command_result_listener.dart';
+import 'global_notification_listener.dart';
 import 'router.dart';
 
 class App extends ConsumerWidget {
@@ -21,7 +22,9 @@ class App extends ConsumerWidget {
       routerConfig: router,
       builder: (context, child) {
         return GlobalCommandResultListener(
-          child: child ?? const SizedBox.shrink(),
+          child: GlobalNotificationListener(
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
     );

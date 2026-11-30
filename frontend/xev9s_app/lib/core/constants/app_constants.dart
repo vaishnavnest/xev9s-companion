@@ -73,4 +73,19 @@ class AppConstants {
 
   /// Maximum visible bars in the analytics trend chart (UC-07).
   static const int chartMaxVisiblePoints = 60;
+
+  /// Default page size for notifications history pagination (UC-08).
+  static const int notificationsPageSize = 20;
+
+  /// Maximum numeric unread badge count before showing "99+" (UC-08).
+  static const int unreadBadgeMax = 99;
+
+  /// Window in seconds to collapse bursts of live notification banners (UC-08).
+  static const int liveBannerCollapseWindowSeconds = 2;
+
+  /// Refresh interval in seconds for unread count in polling or disconnected WS mode (UC-08).
+  static const int unreadCountRefreshSeconds = 60;
+
+  /// Maximum number of command IDs retained for duplicate banner suppression (UC-08).
+  static const int announcedCommandIdsMax = 50;
 }

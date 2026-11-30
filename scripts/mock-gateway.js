@@ -203,6 +203,277 @@ function readJsonBody(req) {
 const REPORT_STORE = [];
 let REPORT_SEQ = 1;
 
+function buildNotificationFixtures() {
+  const now = Date.now();
+  const templates = [
+    {
+      type: 'LOW_BATTERY',
+      category: 'BATTERY',
+      title: 'Low battery alert',
+      message: 'Battery level dropped to 18%. Charge soon to avoid range anxiety.',
+      link: { screen: 'CHARGING', referenceId: null },
+    },
+    {
+      type: 'CHARGING_STARTED',
+      category: 'CHARGING',
+      title: 'Charging started',
+      message: 'DC fast charging started at 48.5 kW.',
+      link: { screen: 'CHARGING', referenceId: 'ses_9s_0001' },
+    },
+    {
+      type: 'CHARGING_COMPLETED',
+      category: 'CHARGING',
+      title: 'Charging completed',
+      message: 'Vehicle reached your 80% target battery level.',
+      link: { screen: 'CHARGING', referenceId: 'ses_9s_0001' },
+    },
+    {
+      type: 'CHARGING_INTERRUPTED',
+      category: 'CHARGING',
+      title: 'Charging interrupted',
+      message: 'Charging session stopped unexpectedly at 62%.',
+      link: { screen: 'CHARGING', referenceId: 'ses_missing_999' },
+    },
+    {
+      type: 'VEHICLE_UNLOCKED',
+      category: 'VEHICLE',
+      title: 'Vehicle unlocked',
+      message: 'Doors were unlocked via companion app.',
+      link: { screen: 'CONTROLS', referenceId: null },
+    },
+    {
+      type: 'COMMAND_FAILED',
+      category: 'REMOTE_OPERATION',
+      title: 'Remote command failed',
+      message: 'Lock command failed because the vehicle is in motion.',
+      link: { screen: 'CONTROLS', referenceId: 'cmd_9001' },
+    },
+    {
+      type: 'COMMAND_TIMED_OUT',
+      category: 'REMOTE_OPERATION',
+      title: 'Remote command timed out',
+      message: 'Cabin preconditioning did not acknowledge within 60s.',
+      link: { screen: 'CONTROLS', referenceId: 'cmd_9002' },
+    },
+    {
+      type: 'VEHICLE_OFFLINE',
+      category: 'CONNECTIVITY',
+      title: 'Vehicle offline',
+      message: 'No telemetry heartbeat received in the last 15 minutes.',
+      link: { screen: 'LOCATION', referenceId: null },
+    },
+    {
+      type: 'CONNECTIVITY_RESTORED',
+      category: 'CONNECTIVITY',
+      title: 'Connectivity restored',
+      message: 'Vehicle reconnected to the cloud platform.',
+      link: { screen: 'HOME', referenceId: null },
+    },
+    {
+      type: 'TRIP_COMPLETED',
+      category: 'VEHICLE',
+      title: 'Trip completed',
+      message: 'Completed an 18.4 km trip with 3.1 kWh consumed.',
+      link: { screen: 'TRIPS', referenceId: 'trp_0101' },
+    },
+  ];
+
+  const items = [];
+  for (let i = 0; i < 45; i++) {
+    const tpl = templates[i % templates.length];
+    const vehicleId = i % 3 === 0 ? 'veh_9S0002' : 'veh_9S0001';
+    const occurredAt = new Date(now - i * 4 * 3600 * 1000 - (i % 5) * 180000).toISOString();
+    const isUnread = i < 14 ? (i % 3 !== 2) : (i % 5 === 0);
+
+    let link = tpl.link;
+    if (i === 1) {
+      link = { screen: 'TRIPS', referenceId: 'trp_missing_999' };
+    } else if (i === 2) {
+      link = { screen: 'DRIVING_ENERGY', referenceId: null };
+    } else if (i === 4) {
+      link = { screen: 'PROFILE', referenceId: null };
+    }
+
+    items.push({
+      notificationId: `notif_${String(i + 1).padStart(3, '0')}`,
+      vehicleId,
+      type: tpl.type,
+      category: tpl.category,
+      title: tpl.title,
+      message: `${tpl.message} (#${i + 1})`,
+      occurredAt,
+      read: !isUnread,
+      link,
+    });
+  }
+  return items;
+}
+
+const NOTIFICATION_STORE = buildNotificationFixtures();
+
+function handleNotificationsRequest(req, res, parsedUrl) {
+  const pathname = parsedUrl.pathname.replace(/^\/api\/v1/, '');
+
+  if (pathname === '/notifications/unread-count' && req.method === 'GET') {
+    const q = parsedUrl.query || {};
+    const vid = q.vehicleId ? String(q.vehicleId) : null;
+    const count = NOTIFICATION_STORE.filter((n) => !n.read && (!vid || n.vehicleId === vid)).length;
+    sendJson(res, 200, { unreadCount: count });
+    return true;
+  }
+
+  if (pathname === '/notifications/delete' && req.method === 'POST') {
+    readJsonBody(req)
+      .then((body) => {
+        const ids = Array.isArray(body && body.notificationIds) ? body.notificationIds : [];
+        const idSet = new Set(ids.map(String));
+        let deletedCount = 0;
+        for (let i = NOTIFICATION_STORE.length - 1; i >= 0; i--) {
+          if (idSet.has(NOTIFICATION_STORE[i].notificationId)) {
+            NOTIFICATION_STORE.splice(i, 1);
+            deletedCount++;
+          }
+        }
+        sendJson(res, 200, { deletedCount });
+      })
+      .catch((err) => {
+        sendJson(res, 400, {
+          error: { code: 'VALIDATION_ERROR', message: err.message },
+        });
+      });
+    return true;
+  }
+
+  if (pathname === '/notifications/read-all' && req.method === 'POST') {
+    readJsonBody(req)
+      .then((body) => {
+        const vid = body && body.vehicleId ? String(body.vehicleId) : null;
+        let updatedCount = 0;
+        for (const n of NOTIFICATION_STORE) {
+          if (!n.read && (!vid || n.vehicleId === vid)) {
+            n.read = true;
+            updatedCount++;
+          }
+        }
+        sendJson(res, 200, { updatedCount });
+      })
+      .catch((err) => {
+        sendJson(res, 400, {
+          error: { code: 'VALIDATION_ERROR', message: err.message },
+        });
+      });
+    return true;
+  }
+
+  const singleMatch = pathname.match(/^\/notifications\/([^/]+)$/);
+  if (singleMatch) {
+    const id = decodeURIComponent(singleMatch[1]);
+    const idx = NOTIFICATION_STORE.findIndex((n) => n.notificationId === id);
+
+    if (req.method === 'DELETE') {
+      if (idx === -1) {
+        sendJson(res, 404, {
+          error: { code: 'NOT_FOUND', message: `Notification ${id} not found` },
+        });
+        return true;
+      }
+      NOTIFICATION_STORE.splice(idx, 1);
+      sendJson(res, 200, { deleted: true });
+      return true;
+    }
+
+    if (req.method === 'GET') {
+      if (idx === -1) {
+        sendJson(res, 404, {
+          error: { code: 'NOT_FOUND', message: `Notification ${id} not found` },
+        });
+        return true;
+      }
+      sendJson(res, 200, NOTIFICATION_STORE[idx]);
+      return true;
+    }
+
+    if (req.method === 'PATCH') {
+      readJsonBody(req)
+        .then((body) => {
+          if (!body || typeof body.read !== 'boolean') {
+            sendJson(res, 400, {
+              error: { code: 'VALIDATION_ERROR', message: 'Field "read" must be a boolean' },
+            });
+            return;
+          }
+          if (idx === -1) {
+            sendJson(res, 404, {
+              error: { code: 'NOT_FOUND', message: `Notification ${id} not found` },
+            });
+            return;
+          }
+          NOTIFICATION_STORE[idx].read = body.read;
+          sendJson(res, 200, NOTIFICATION_STORE[idx]);
+        })
+        .catch((err) => {
+          sendJson(res, 400, {
+            error: { code: 'VALIDATION_ERROR', message: err.message },
+          });
+        });
+      return true;
+    }
+  }
+
+  if (pathname === '/notifications' && req.method === 'GET') {
+    const q = parsedUrl.query || {};
+    const page = Math.max(1, parseInt(q.page || '1', 10) || 1);
+    const pageSize = Math.max(1, Math.min(100, parseInt(q.pageSize || q.page_size || '20', 10) || 20));
+    const vid = q.vehicleId ? String(q.vehicleId) : null;
+    const category = q.category ? String(q.category).toUpperCase() : null;
+    const readParam = q.read !== undefined ? String(q.read).toLowerCase() : null;
+    const fromMs = q.from ? Date.parse(String(q.from)) : null;
+    const toMs = q.to ? Date.parse(String(q.to)) : null;
+    const sort = q.sort ? String(q.sort) : '-occurredAt';
+
+    let filtered = NOTIFICATION_STORE.slice();
+    if (vid) {
+      filtered = filtered.filter((n) => n.vehicleId === vid);
+    }
+    if (category) {
+      filtered = filtered.filter((n) => n.category === category);
+    }
+    if (readParam === 'true' || readParam === 'false') {
+      const wantRead = readParam === 'true';
+      filtered = filtered.filter((n) => n.read === wantRead);
+    }
+    if (fromMs && !Number.isNaN(fromMs)) {
+      filtered = filtered.filter((n) => Date.parse(n.occurredAt) >= fromMs);
+    }
+    if (toMs && !Number.isNaN(toMs)) {
+      filtered = filtered.filter((n) => Date.parse(n.occurredAt) <= toMs);
+    }
+
+    filtered.sort((a, b) => {
+      const diff = Date.parse(b.occurredAt) - Date.parse(a.occurredAt);
+      return sort === 'occurredAt' ? -diff : diff;
+    });
+
+    const totalItems = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    const offset = (page - 1) * pageSize;
+    const pageItems = filtered.slice(offset, offset + pageSize);
+
+    sendJson(res, 200, {
+      notifications: pageItems,
+      pagination: {
+        page,
+        pageSize,
+        totalItems,
+        totalPages,
+      },
+    });
+    return true;
+  }
+
+  return false;
+}
+
 function buildAnalyticsSummary(periodType, fromParam, toParam) {
   const now = new Date();
   const todayStr = formatDateIso(now);
@@ -609,6 +880,9 @@ const server = http.createServer((req, res) => {
   }
 
   const parsedUrl = url.parse(req.url || '/', true);
+  if (handleNotificationsRequest(req, res, parsedUrl)) {
+    return;
+  }
   if (handleAnalyticsAndReports(req, res, parsedUrl)) {
     return;
   }
