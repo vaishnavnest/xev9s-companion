@@ -35,9 +35,9 @@ info:
     This specification documents **only** the features currently implemented in the FastAPI backend (`backend/app`).
     The following subsystems are defined in initial product requirements or frontend mockups, but are **NOT implemented in the backend**:
     * **User Profile & Preferences (UC-09):** `PATCH /users/me`, notification preferences, and unit preferences are not implemented.
-    * **Driving & Energy Analytics (UC-07):** `GET /vehicles/{id}/analytics` is not implemented.
+    * **Driving & Energy Analytics (UC-07):** `GET /vehicles/{vehicle_id}/analytics/summary` contract is defined below (served via mock gateway until backend implementation lands).
     * **In-App Notifications (UC-08):** `GET/PATCH /notifications` is not implemented.
-    * **PDF/CSV Reports:** Report generation workers and download endpoints are not implemented.
+    * **PDF/CSV Reports:** `POST /reports`, `GET /reports`, `GET /reports/{report_id}`, and `GET /reports/{report_id}/download` contracts are defined below (served via mock gateway until backend implementation lands).
     * **Prometheus Metrics:** `/metrics` is not implemented.
 
 servers:
@@ -63,6 +63,10 @@ tags:
     description: Managing charging preferences and querying charging session history (UC-04).
   - name: Trips
     description: Querying paginated trip history and detailed trip routes for associated vehicles (UC-06).
+  - name: Analytics
+    description: Driving and energy analytics summaries and trend series for associated vehicles (UC-07).
+  - name: Reports
+    description: Requesting, polling, listing, and downloading PDF/CSV driving and energy reports.
   - name: Realtime (WebSocket)
     description: Realtime streaming of vehicle telemetry via WebSocket.
   - name: Internal (MQTT)
@@ -1007,6 +1011,282 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPException'
 
+  /vehicles/{vehicle_id}/analytics/summary:
+    get:
+      tags: [Analytics]
+      summary: Get driving and energy analytics summary (UC-07)
+      description: |
+        Returns aggregated driving and energy metrics plus a time-series trend for the requested period.
+        * For preset periods (`day`, `week`, `month`), send only `period`.
+        * For `custom`, both `from` and `to` (`yyyy-MM-dd` local calendar dates) are required.
+        * Unavailable metrics are `null` (never `0`). When `trip_count == 0`, metric values are `null` and `trend.points` is empty.
+      operationId: getVehicleAnalyticsSummary
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: vehicle_id
+          in: path
+          required: true
+          description: Identifier of the associated vehicle.
+          schema:
+            type: string
+        - name: period
+          in: query
+          required: true
+          description: Analytics aggregation window (`day`, `week`, `month`, or `custom`).
+          schema:
+            $ref: '#/components/schemas/PeriodType'
+        - name: from
+          in: query
+          required: false
+          description: Inclusive start date (`yyyy-MM-dd`). Required when `period=custom`.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Inclusive end date (`yyyy-MM-dd`). Required when `period=custom`.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Analytics summary and trend series.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsSummary'
+        '400':
+          description: Invalid period or custom date range (`VALIDATION_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '403':
+          description: Access denied (vehicle is not associated with this user).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '404':
+          description: Vehicle not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+
+  /reports:
+    post:
+      tags: [Reports]
+      summary: Request a new driving or energy report
+      description: Enqueues asynchronous generation of a PDF or CSV report for the specified vehicle and date range.
+      operationId: createReport
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReportRequest'
+      responses:
+        '202':
+          description: Report request accepted (`status=requested`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '400':
+          description: Invalid request parameters (`VALIDATION_ERROR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '403':
+          description: Access denied (vehicle is not associated with this user).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '404':
+          description: Vehicle not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+
+    get:
+      tags: [Reports]
+      summary: List requested reports
+      description: Returns a paginated list of reports filtered optionally by vehicle or status.
+      operationId: listReports
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: vehicle_id
+          in: query
+          required: false
+          description: Filter by vehicle identifier.
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          description: Filter by report status.
+          schema:
+            $ref: '#/components/schemas/ReportStatus'
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            default: -requested_at
+      responses:
+        '200':
+          description: Paginated list of reports.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportListResponse'
+        '400':
+          description: Invalid filter or pagination parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+
+  /reports/{report_id}:
+    get:
+      tags: [Reports]
+      summary: Get report status and metadata
+      description: Returns current status, timestamps, failure reason, and download URL (when completed).
+      operationId: getReport
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: report_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Report metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '404':
+          description: Report not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+
+  /reports/{report_id}/download:
+    get:
+      tags: [Reports]
+      summary: Download generated report file
+      description: |
+        Streams the generated PDF (`application/pdf`) or CSV (`text/csv`) file with `Content-Disposition`.
+        Returns `409 REPORT_NOT_READY` if `status` is not `completed`.
+      operationId: downloadReport
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: report_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Binary report file.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              description: Attachment filename (must be exposed via CORS `Access-Control-Expose-Headers` on web).
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '404':
+          description: Report not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '409':
+          description: Report is not ready yet (`REPORT_NOT_READY`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+
   /ws/vehicles/{vehicle_id}:
     get:
       tags: [Realtime (WebSocket)]
@@ -1928,3 +2208,207 @@ components:
             $ref: '#/components/schemas/ChargingSessionResponse'
         count:
           type: integer
+
+    PeriodType:
+      type: string
+      enum:
+        - day
+        - week
+        - month
+        - custom
+
+    Granularity:
+      type: string
+      enum:
+        - hour
+        - day
+        - week
+
+    Period:
+      type: object
+      required:
+        - type
+        - from
+        - to
+      properties:
+        type:
+          $ref: '#/components/schemas/PeriodType'
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+
+    AnalyticsSummaryMetrics:
+      type: object
+      required:
+        - trip_count
+      properties:
+        total_distance_km:
+          type: number
+          format: float
+          nullable: true
+        trip_count:
+          type: integer
+          minimum: 0
+        total_driving_time_seconds:
+          type: integer
+          nullable: true
+        average_speed_kmh:
+          type: number
+          format: float
+          nullable: true
+        total_energy_kwh:
+          type: number
+          format: float
+          nullable: true
+        efficiency_kwh_per_100km:
+          type: number
+          format: float
+          nullable: true
+
+    TrendPoint:
+      type: object
+      required:
+        - date
+      properties:
+        date:
+          type: string
+          description: ISO-8601 date (`yyyy-MM-dd`) or date-time (`hour` granularity).
+        energy_kwh:
+          type: number
+          format: float
+          nullable: true
+        distance_km:
+          type: number
+          format: float
+          nullable: true
+        trip_ids:
+          type: array
+          items:
+            type: string
+          default: []
+
+    AnalyticsTrend:
+      type: object
+      required:
+        - granularity
+        - points
+      properties:
+        granularity:
+          $ref: '#/components/schemas/Granularity'
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendPoint'
+
+    AnalyticsSummary:
+      type: object
+      required:
+        - period
+        - summary
+      properties:
+        period:
+          $ref: '#/components/schemas/Period'
+        summary:
+          $ref: '#/components/schemas/AnalyticsSummaryMetrics'
+        trend:
+          $ref: '#/components/schemas/AnalyticsTrend'
+
+    ReportType:
+      type: string
+      enum:
+        - trip
+        - energy
+
+    ReportFormat:
+      type: string
+      enum:
+        - pdf
+        - csv
+
+    ReportStatus:
+      type: string
+      enum:
+        - requested
+        - processing
+        - completed
+        - failed
+
+    CreateReportRequest:
+      type: object
+      required:
+        - vehicle_id
+        - report_type
+        - format
+        - from
+        - to
+      properties:
+        vehicle_id:
+          type: string
+        report_type:
+          $ref: '#/components/schemas/ReportType'
+        format:
+          $ref: '#/components/schemas/ReportFormat'
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+
+    Report:
+      type: object
+      required:
+        - report_id
+        - vehicle_id
+        - report_type
+        - format
+        - from
+        - to
+        - status
+        - requested_at
+      properties:
+        report_id:
+          type: string
+        vehicle_id:
+          type: string
+        report_type:
+          $ref: '#/components/schemas/ReportType'
+        format:
+          $ref: '#/components/schemas/ReportFormat'
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        requested_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        failure_reason:
+          type: string
+          nullable: true
+        download_url:
+          type: string
+          nullable: true
+
+    ReportListResponse:
+      type: object
+      required:
+        - reports
+        - pagination
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: '#/components/schemas/Report'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
