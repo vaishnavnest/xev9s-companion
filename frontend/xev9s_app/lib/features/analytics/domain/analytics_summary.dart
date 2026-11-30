@@ -7,8 +7,8 @@ enum AnalyticsPeriodType {
   month,
   custom;
 
-  /// Wire value sent to the backend API (lowercase per OpenAPI contract).
-  String toApi() => name;
+  /// Wire value sent to the backend API (uppercase `DAY|WEEK|MONTH|CUSTOM`).
+  String toApi() => name.toUpperCase();
 
   /// Case-insensitive parser. Throws [FormatException] when unrecognized.
   static AnalyticsPeriodType fromApi(Object? value) {

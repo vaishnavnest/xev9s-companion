@@ -113,11 +113,11 @@ void main() {
     test('presets send only period', () {
       expect(
         const AnalyticsQuery.preset(AnalyticsPeriodType.week).toQueryParameters(),
-        {'period': 'week'},
+        {'period': 'WEEK'},
       );
       expect(
         const AnalyticsQuery.preset(AnalyticsPeriodType.day).toQueryParameters(),
-        {'period': 'day'},
+        {'period': 'DAY'},
       );
     });
 
@@ -127,7 +127,7 @@ void main() {
         to: DateTime(2026, 11, 7, 22, 10),
       );
       expect(query.toQueryParameters(), {
-        'period': 'custom',
+        'period': 'CUSTOM',
         'from': '2026-11-01',
         'to': '2026-11-07',
       });

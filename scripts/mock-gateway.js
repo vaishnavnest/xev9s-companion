@@ -365,8 +365,8 @@ function handleAnalyticsAndReports(req, res, parsedUrl) {
 
   const analyticsMatch = pathname.match(/^\/vehicles\/([^/]+)\/analytics\/summary$/);
   if (analyticsMatch && req.method === 'GET') {
-    const period = String(q.period || 'week').toLowerCase();
-    if (period === 'custom') {
+    const period = String(q.period || 'WEEK').toUpperCase();
+    if (period === 'CUSTOM') {
       if (!q.from || !q.to) {
         sendError(res, 400, 'VALIDATION_ERROR', 'from and to are required for custom period.');
         return true;
@@ -376,7 +376,12 @@ function handleAnalyticsAndReports(req, res, parsedUrl) {
         return true;
       }
     }
-    sendJson(res, 200, buildAnalyticsSummary(period, q.from, q.to));
+    sendJson(res, 200, {
+      success: true,
+      data: buildAnalyticsSummary(period.toLowerCase(), q.from, q.to),
+      meta: { requestId: `req_${Date.now()}`, timestamp: new Date().toISOString() },
+      error: null,
+    });
     return true;
   }
 
