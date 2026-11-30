@@ -199,11 +199,19 @@ class AppShell extends ConsumerWidget {
         // Mobile / narrow layout (< 720 px):
         // 5 primary destinations (Home, Location, Charging, Controls, Trips) + "More" entry (index 5)
         final navBarIndex = currentIndex < 5 ? currentIndex : 5;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final navTopBorder = isDark
+            ? const Color(0xFF00C49F).withValues(alpha: 0.22)
+            : const Color(0xFF007A78).withValues(alpha: 0.14);
 
         return Scaffold(
           appBar: appBar,
           body: navigationShell,
-          bottomNavigationBar: NavigationBar(
+          bottomNavigationBar: Container(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: navTopBorder)),
+            ),
+            child: NavigationBar(
             selectedIndex: navBarIndex,
             onDestinationSelected: (index) {
               if (index < 5) {
@@ -244,6 +252,7 @@ class AppShell extends ConsumerWidget {
                 label: 'More',
               ),
             ],
+            ),
           ),
         );
       },
