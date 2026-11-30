@@ -721,7 +721,7 @@ class MockApiHandler(BaseHTTPRequestHandler):
             })
             return
         elif path in ('/notifications/unread-count', '/api/v1/notifications/unread-count'):
-            qs = parse_qs(urlparse(self.path).query)
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             vid = qs.get('vehicleId', [None])[0]
             with _state_lock:
                 count = sum(1 for n in mock_notifications if not n['read'] and (not vid or n['vehicleId'] == vid))
@@ -737,7 +737,7 @@ class MockApiHandler(BaseHTTPRequestHandler):
             self._send_raw_json(200, found)
             return
         elif path in ('/notifications', '/api/v1/notifications'):
-            qs = parse_qs(urlparse(self.path).query)
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             page = max(1, int(qs.get('page', ['1'])[0]))
             page_size = max(1, min(100, int(qs.get('pageSize', qs.get('page_size', ['20']))[0])))
             vid = qs.get('vehicleId', [None])[0]
