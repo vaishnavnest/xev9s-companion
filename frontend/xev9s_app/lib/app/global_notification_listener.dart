@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/constants/app_constants.dart';
 import '../core/realtime/realtime_providers.dart';
 import '../features/auth/application/auth_controller.dart';
+import '../features/notifications/application/notification_detail_provider.dart';
 import '../features/notifications/application/unread_count_provider.dart';
 import '../features/notifications/domain/app_notification.dart';
 import '../features/notifications/domain/notification_enums.dart';
@@ -170,6 +171,7 @@ class _GlobalNotificationListenerState
     );
     if (payload == null) return;
 
+    ref.read(liveNotificationCacheProvider.notifier).put(notification);
     _showBanner(payload);
   }
 

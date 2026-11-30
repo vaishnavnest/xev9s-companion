@@ -8,6 +8,23 @@ import '../domain/app_notification.dart';
 import 'notifications_provider.dart';
 import 'unread_count_provider.dart';
 
+/// In-memory cache of recent live notifications (so tapping "View" on a live
+/// banner can still open its detail even if `GET /notifications/{id}` is not
+/// implemented on the backend).
+class LiveNotificationCacheNotifier extends Notifier<Map<String, AppNotification>> {
+  @override
+  Map<String, AppNotification> build() => const {};
+
+  void put(AppNotification notification) {
+    state = {...state, notification.notificationId: notification};
+  }
+}
+
+final liveNotificationCacheProvider =
+    NotifierProvider<LiveNotificationCacheNotifier, Map<String, AppNotification>>(
+  LiveNotificationCacheNotifier.new,
+);
+
 /// State representing a loaded notification detail or an explicit 404 not-found state.
 class NotificationDetailState extends Equatable {
   const NotificationDetailState._({
@@ -56,10 +73,36 @@ class NotificationDetailNotifier extends AsyncNotifier<NotificationDetailState> 
       return NotificationDetailState.found(loaded);
     } on AppError catch (e) {
       if (e.httpStatus == 404 || e.code == ApiErrorCode.notFound) {
+        final fallback = _findFallbackNotification();
+        if (fallback != null) {
+          if (!fallback.read) {
+            final optimistic = fallback.copyWith(read: true);
+            ref.read(unreadCountProvider.notifier).applyOptimisticDelta(-1);
+            _syncListIfLoaded(optimistic);
+            unawaited(_commitAutoMarkRead(fallback));
+            return NotificationDetailState.found(optimistic);
+          }
+          return NotificationDetailState.found(fallback);
+        }
         return const NotificationDetailState.notFound();
       }
       rethrow;
     }
+  }
+
+  AppNotification? _findFallbackNotification() {
+    final cached = ref.read(liveNotificationCacheProvider)[arg];
+    if (cached != null) return cached;
+    // ignore: deprecated_member_use
+    if (ref.exists(notificationsProvider)) {
+      final items = ref.read(notificationsProvider).asData?.value.items;
+      if (items != null) {
+        for (final item in items) {
+          if (item.notificationId == arg) return item;
+        }
+      }
+    }
+    return null;
   }
 
   Future<void> _commitAutoMarkRead(AppNotification original) async {
