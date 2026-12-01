@@ -126,7 +126,12 @@ class AppShell extends ConsumerWidget {
         ? 'Notifications, $unreadCount unread'
         : 'Notifications';
     final currentIndex = navigationShell.currentIndex;
-    final currentTitle = _getScreenTitle(currentIndex);
+    final routePath = GoRouterState.of(context).uri.path;
+    final currentTitle = switch (routePath) {
+      '/profile/preferences' => 'Preferences',
+      '/profile/edit' => 'Edit Profile',
+      _ => _getScreenTitle(currentIndex),
+    };
 
     return LayoutBuilder(
       builder: (context, constraints) {

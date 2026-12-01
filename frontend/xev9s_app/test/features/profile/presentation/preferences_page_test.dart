@@ -108,12 +108,17 @@ void main() {
       await tester.pumpAndSettle();
 
       // Turn all off -> threshold slider disabled and note visible
+      await tester.ensureVisible(find.byKey(const Key('prefs_turn_all_off_btn')));
       await tester.tap(find.byKey(const Key('prefs_turn_all_off_btn')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('prefs_low_battery_disabled_note')),
+      );
       expect(
         find.byKey(const Key('prefs_low_battery_disabled_note')),
         findsOneWidget,
       );
+      await tester.ensureVisible(find.text('0 of 3 on'));
       expect(find.text('0 of 3 on'), findsOneWidget);
 
       final slider = tester.widget<Slider>(
@@ -122,6 +127,7 @@ void main() {
       expect(slider.onChanged, isNull);
 
       // Turn all on
+      await tester.ensureVisible(find.byKey(const Key('prefs_turn_all_on_btn')));
       await tester.tap(find.byKey(const Key('prefs_turn_all_on_btn')));
       await tester.pumpAndSettle();
       expect(find.text('3 of 3 on'), findsOneWidget);
