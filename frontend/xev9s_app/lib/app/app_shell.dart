@@ -5,6 +5,7 @@ import '../core/realtime/realtime_providers.dart';
 import '../core/theme/theme_provider.dart';
 import '../features/notifications/application/unread_count_provider.dart';
 import '../features/notifications/domain/notification_helpers.dart';
+import '../features/profile/application/preferences_provider.dart';
 import 'widgets/xev_app_bar.dart';
 
 class AppShell extends ConsumerWidget {
@@ -118,6 +119,7 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(realtimeCoordinatorProvider);
+    ref.watch(preferencesProvider);
     final unreadCount = ref.watch(unreadCountProvider);
     final badgeLabel = unreadBadgeLabel(unreadCount);
     final notificationsSemantics = unreadCount > 0

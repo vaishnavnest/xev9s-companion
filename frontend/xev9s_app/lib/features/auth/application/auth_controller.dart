@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/auth_interceptor.dart';
 import '../../../core/network/error_codes.dart';
@@ -136,13 +137,14 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
-  /// Logs out user, clears tokens, clears vehicle selection, and invalidates vehicle data.
+  /// Logs out user, clears tokens, clears vehicle selection, and clears cached unit preferences.
   Future<void> logout() async {
     try {
       await _authRepository.logout();
     } finally {
       state = const AuthUnauthenticated(UnauthenticatedReason.none);
       await ref.read(selectedVehicleProvider.notifier).clear();
+      await _clearPreferenceCache();
     }
   }
 
@@ -152,6 +154,29 @@ class AuthController extends Notifier<AuthState> {
     state = const AuthUnauthenticated(UnauthenticatedReason.sessionExpired);
     await _tokenStorage.clearTokens();
     await ref.read(selectedVehicleProvider.notifier).clear();
+    await _clearPreferenceCache();
+  }
+
+  Future<void> _clearPreferenceCache() async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (prefs == null) return;
+    await prefs.remove(AppConstants.prefKeyDistanceUnit);
+    await prefs.remove(AppConstants.prefKeyTemperatureUnit);
+    await prefs.remove(AppConstants.prefKeyLowBatteryThreshold);
+  }
+
+  /// Updates the authenticated user's display name in memory.
+  void updateUserName(String name) {
+    final current = state;
+    if (current is AuthAuthenticated) {
+      state = AuthAuthenticated(
+        UserSummary(
+          userId: current.user.userId,
+          name: name,
+          email: current.user.email,
+        ),
+      );
+    }
   }
 
   /// Clears one-time session-expired reason once presented to user.
