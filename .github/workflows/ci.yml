@@ -39,7 +39,7 @@ jobs:
               - '.github/workflows/ci.yml'
 
       - name: Setup Flutter
-        if: steps.filter.outputs.frontend == 'true'
+        if: steps.filter.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: '3.50.0'
@@ -47,19 +47,19 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        if: steps.filter.outputs.frontend == 'true'
+        if: steps.filter.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: flutter pub get
 
       - name: Analyze Flutter code
-        if: steps.filter.outputs.frontend == 'true'
+        if: steps.filter.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: flutter analyze
 
       - name: Run Flutter tests with coverage
-        if: steps.filter.outputs.frontend == 'true'
+        if: steps.filter.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: flutter test --coverage
 
-      - name: Enforce 70% Line Coverage & Generate HTML Report
-        if: steps.filter.outputs.frontend == 'true'
+      - name: Enforce 70% Line Coverage & Report Branch Coverage
+        if: steps.filter.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: |
           if [ ! -s coverage/lcov.info ]; then
             echo "Coverage report is missing or empty."
@@ -69,9 +69,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y lcov=2.0-4ubuntu2
 
-          COVERAGE=$(lcov --summary coverage/lcov.info 2>&1 |
-            sed -nE 's/.*lines[^:]*: ([0-9.]+)%.*/\1/p' |
-            head -n 1)
+          LCOV_SUMMARY=$(lcov --rc branch_coverage=1 --summary coverage/lcov.info 2>&1)
+          COVERAGE=$(echo "$LCOV_SUMMARY" | sed -nE 's/.*lines[^:]*: ([0-9.]+)%.*/\1/p' | head -n 1)
+          BRANCH_COV=$(echo "$LCOV_SUMMARY" | sed -nE 's/.*branches[^:]*: ([0-9.]+)%.*/\1/p' | head -n 1)
+          BRANCH_COV=${BRANCH_COV:-N/A}
 
           if [ -z "$COVERAGE" ]; then
             echo "Failed to parse coverage percentage."
@@ -80,9 +81,10 @@ jobs:
 
           echo "### Flutter Coverage Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Line Coverage:** ${COVERAGE}%" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Required Threshold:** 70.0%" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Branch Coverage:** ${BRANCH_COV}%" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Required Line Threshold:** 70.0%" >> "$GITHUB_STEP_SUMMARY"
 
-          genhtml coverage/lcov.info -o coverage/html
+          genhtml --branch-coverage coverage/lcov.info -o coverage/html || genhtml coverage/lcov.info -o coverage/html
 
           awk -v cov="$COVERAGE" 'BEGIN {
             if (cov < 70.0) {
@@ -91,11 +93,11 @@ jobs:
             }
           }'
 
-          echo "Flutter coverage check passed (${COVERAGE}% >= 70.0%)"
+          echo "Flutter coverage check passed (line=${COVERAGE}% >= 70.0%, branch=${BRANCH_COV}%)"
 
       - name: Upload Flutter HTML Coverage Report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.filter.outputs.frontend == 'true' && hashFiles('frontend/xev9s_app/coverage/html/index.html') != ''
+        if: always() && (steps.filter.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main') && hashFiles('frontend/xev9s_app/coverage/html/index.html') != ''
         with:
           name: flutter-html-coverage-report
           path: frontend/xev9s_app/coverage/html
@@ -122,7 +124,7 @@ jobs:
 
       - name: Check backend availability
         id: backend-check
-        if: steps.filter.outputs.backend == 'true'
+        if: steps.filter.outputs.backend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: |
           if [ -f backend/app/main.py ]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
@@ -208,24 +210,34 @@ jobs:
         run: |
           pytest backend/tests \
             --cov=backend.app \
+            --cov-branch \
             --cov-report=term-missing \
             --cov-report=html:htmlcov \
             --cov-report=json:coverage.json \
             -v
 
-          COVERAGE=$(python -c "import json; data=json.load(open('coverage.json')); print(f\"{data['totals']['percent_covered']:.1f}\")")
-
-          echo "### FastAPI Backend Coverage Summary" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Line Coverage:** ${COVERAGE}%" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Required Threshold:** 70.0%" >> "$GITHUB_STEP_SUMMARY"
-
-          python -c "
-          cov = float('$COVERAGE')
-          if cov < 70.0:
-              print(f'Backend coverage {cov}% is below the 70.0% threshold!')
-              exit(1)
-          print(f'Backend coverage check passed ({cov}% >= 70.0%)')
-          "
+          python - <<'EOF'
+          import json, os
+          totals = json.load(open("coverage.json"))["totals"]
+          num_stmt = totals.get("num_statements", 0)
+          cov_lines = totals.get("covered_lines", 0)
+          line_cov = (cov_lines / num_stmt * 100.0) if num_stmt else 0.0
+          num_br = totals.get("num_branches", 0)
+          cov_br = totals.get("covered_branches", 0)
+          branch_cov = f"{(cov_br / num_br * 100.0):.1f}%" if num_br else "N/A"
+          summary = (
+              "### FastAPI Backend Coverage Summary\n"
+              f"- **Line Coverage:** {line_cov:.1f}%\n"
+              f"- **Branch Coverage:** {branch_cov}\n"
+              "- **Required Line Threshold:** 70.0%\n"
+          )
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write(summary)
+          if line_cov < 70.0:
+              print(f"Backend line coverage {line_cov:.1f}% is below the 70.0% threshold!")
+              raise SystemExit(1)
+          print(f"Backend coverage check passed (line={line_cov:.1f}% >= 70.0%, branch={branch_cov})")
+          EOF
 
       - name: Upload Backend HTML Coverage Report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -254,7 +266,7 @@ jobs:
               - '.github/workflows/ci.yml'
 
       - name: Setup Python
-        if: steps.filter.outputs.simulator == 'true'
+        if: steps.filter.outputs.simulator == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
@@ -262,13 +274,13 @@ jobs:
           cache-dependency-path: simulator/requirements.txt
 
       - name: Install Simulator Dependencies
-        if: steps.filter.outputs.simulator == 'true'
+        if: steps.filter.outputs.simulator == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: |
           python -m pip install -r simulator/requirements.txt
           python -m pip install python-dotenv pydantic pytest==9.2.0 pytest-cov==7.1.0 ruff==0.17.6
 
       - name: Enforce 200-Line Limit
-        if: steps.filter.outputs.simulator == 'true'
+        if: steps.filter.outputs.simulator == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: |
           FAILED=0
 
@@ -288,12 +300,12 @@ jobs:
           echo "All simulator Python files are within 200 lines."
 
       - name: Lint Python Code
-        if: steps.filter.outputs.simulator == 'true'
+        if: steps.filter.outputs.simulator == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         working-directory: simulator
         run: ruff check .
 
       - name: Run Simulator Tests with 70% Coverage Gate
-        if: steps.filter.outputs.simulator == 'true'
+        if: steps.filter.outputs.simulator == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         working-directory: simulator
         env:
           PYTHONPATH: ${{ github.workspace }}
@@ -306,28 +318,38 @@ jobs:
             --cov=main \
             --cov=mqtt_main \
             --cov=mqtt_cli \
+            --cov-branch \
             --cov-report=term-missing \
             --cov-report=html:htmlcov \
             --cov-report=json:coverage.json \
             -v
 
-          COVERAGE=$(python -c "import json; data=json.load(open('coverage.json')); print(f\"{data['totals']['percent_covered']:.1f}\")")
-
-          echo "### Vehicle Simulator Coverage Summary" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Line Coverage:** ${COVERAGE}%" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Required Threshold:** 70.0%" >> "$GITHUB_STEP_SUMMARY"
-
-          python -c "
-          cov = float('$COVERAGE')
-          if cov < 70.0:
-              print(f'Simulator coverage {cov}% is below the 70.0% threshold!')
-              exit(1)
-          print(f'Simulator coverage check passed ({cov}% >= 70.0%)')
-          "
+          python - <<'EOF'
+          import json, os
+          totals = json.load(open("coverage.json"))["totals"]
+          num_stmt = totals.get("num_statements", 0)
+          cov_lines = totals.get("covered_lines", 0)
+          line_cov = (cov_lines / num_stmt * 100.0) if num_stmt else 0.0
+          num_br = totals.get("num_branches", 0)
+          cov_br = totals.get("covered_branches", 0)
+          branch_cov = f"{(cov_br / num_br * 100.0):.1f}%" if num_br else "N/A"
+          summary = (
+              "### Vehicle Simulator Coverage Summary\n"
+              f"- **Line Coverage:** {line_cov:.1f}%\n"
+              f"- **Branch Coverage:** {branch_cov}\n"
+              "- **Required Line Threshold:** 70.0%\n"
+          )
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write(summary)
+          if line_cov < 70.0:
+              print(f"Simulator line coverage {line_cov:.1f}% is below the 70.0% threshold!")
+              raise SystemExit(1)
+          print(f"Simulator coverage check passed (line={line_cov:.1f}% >= 70.0%, branch={branch_cov})")
+          EOF
 
       - name: Upload Simulator HTML Coverage Report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.filter.outputs.simulator == 'true' && hashFiles('simulator/htmlcov/index.html') != ''
+        if: always() && (steps.filter.outputs.simulator == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main') && hashFiles('simulator/htmlcov/index.html') != ''
         with:
           name: simulator-html-coverage-report
           path: simulator/htmlcov
@@ -352,7 +374,7 @@ jobs:
               - '.github/workflows/ci.yml'
 
       - name: Setup Python
-        if: steps.filter.outputs.report_worker == 'true'
+        if: steps.filter.outputs.report_worker == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
@@ -360,13 +382,13 @@ jobs:
           cache-dependency-path: report-worker/requirements.txt
 
       - name: Install Report Worker Dependencies
-        if: steps.filter.outputs.report_worker == 'true'
+        if: steps.filter.outputs.report_worker == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: |
           python -m pip install -r report-worker/requirements.txt
           python -m pip install pytest==9.2.0 pytest-cov==7.1.0 ruff==0.17.6
 
       - name: Enforce 200-Line Limit
-        if: steps.filter.outputs.report_worker == 'true'
+        if: steps.filter.outputs.report_worker == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: |
           FAILED=0
 
@@ -386,40 +408,50 @@ jobs:
           echo "All report-worker Python files are within 200 lines."
 
       - name: Lint Python Code
-        if: steps.filter.outputs.report_worker == 'true'
+        if: steps.filter.outputs.report_worker == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         working-directory: report-worker
         run: ruff check .
 
       - name: Run Report Worker Tests with 70% Coverage Gate
-        if: steps.filter.outputs.report_worker == 'true'
+        if: steps.filter.outputs.report_worker == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         working-directory: report-worker
         run: |
           pytest tests \
             --cov=generator \
             --cov=processor \
             --cov=main \
+            --cov-branch \
             --cov-report=term-missing \
             --cov-report=html:htmlcov \
             --cov-report=json:coverage.json \
             -v
 
-          COVERAGE=$(python -c "import json; data=json.load(open('coverage.json')); print(f\"{data['totals']['percent_covered']:.1f}\")")
-
-          echo "### Report Worker Coverage Summary" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Line Coverage:** ${COVERAGE}%" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Required Threshold:** 70.0%" >> "$GITHUB_STEP_SUMMARY"
-
-          python -c "
-          cov = float('$COVERAGE')
-          if cov < 70.0:
-              print(f'Report worker coverage {cov}% is below the 70.0% threshold!')
-              exit(1)
-          print(f'Report worker coverage check passed ({cov}% >= 70.0%)')
-          "
+          python - <<'EOF'
+          import json, os
+          totals = json.load(open("coverage.json"))["totals"]
+          num_stmt = totals.get("num_statements", 0)
+          cov_lines = totals.get("covered_lines", 0)
+          line_cov = (cov_lines / num_stmt * 100.0) if num_stmt else 0.0
+          num_br = totals.get("num_branches", 0)
+          cov_br = totals.get("covered_branches", 0)
+          branch_cov = f"{(cov_br / num_br * 100.0):.1f}%" if num_br else "N/A"
+          summary = (
+              "### Report Worker Coverage Summary\n"
+              f"- **Line Coverage:** {line_cov:.1f}%\n"
+              f"- **Branch Coverage:** {branch_cov}\n"
+              "- **Required Line Threshold:** 70.0%\n"
+          )
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write(summary)
+          if line_cov < 70.0:
+              print(f"Report worker line coverage {line_cov:.1f}% is below the 70.0% threshold!")
+              raise SystemExit(1)
+          print(f"Report worker coverage check passed (line={line_cov:.1f}% >= 70.0%, branch={branch_cov})")
+          EOF
 
       - name: Upload Report Worker HTML Coverage Report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.filter.outputs.report_worker == 'true' && hashFiles('report-worker/htmlcov/index.html') != ''
+        if: always() && (steps.filter.outputs.report_worker == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main') && hashFiles('report-worker/htmlcov/index.html') != ''
         with:
           name: report-worker-html-coverage-report
           path: report-worker/htmlcov
@@ -471,6 +503,52 @@ jobs:
             .
 
 
+  # 5. Infrastructure & IaC Validation
+  infra-verify:
+    name: Infrastructure Validation (Compose, Terraform, K8s)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Check if infrastructure changed
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            infra:
+              - 'infrastructure/**'
+              - 'docker-compose.yml'
+              - '.github/workflows/ci.yml'
+
+      - name: Validate Docker Compose Configuration
+        if: steps.filter.outputs.infra == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
+        run: docker compose config --quiet
+
+      - name: Setup Terraform
+        if: steps.filter.outputs.infra == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881975d3e0a65a661a92a # v3.1.2
+
+      - name: Validate Terraform Formatting & Configuration
+        if: steps.filter.outputs.infra == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
+        working-directory: infrastructure/terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Validate Kubernetes Kustomize Manifests (when present)
+        if: steps.filter.outputs.infra == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
+        run: |
+          if [ -f infrastructure/k8s/base/kustomization.yaml ]; then
+            kubectl kustomize infrastructure/k8s/base > /dev/null
+            echo "Kustomize base manifests valid."
+          else
+            echo "No Kustomize manifests yet; skipping kubectl kustomize."
+          fi
+
+
   # 6. Mandatory CI Gate
   ci-gate:
     name: Mandatory CI Gate
@@ -481,6 +559,7 @@ jobs:
       - backend-verify
       - simulator-verify
       - report-worker-verify
+      - infra-verify
       - security-scan
 
     if: always()
@@ -488,41 +567,46 @@ jobs:
     steps:
       - name: Evaluate Mandatory Checks
         env:
+          BASE_REF: ${{ github.base_ref }}
           FLUTTER_RESULT: ${{ needs.flutter-verify.result }}
           BACKEND_RESULT: ${{ needs.backend-verify.result }}
           SIMULATOR_RESULT: ${{ needs.simulator-verify.result }}
           REPORT_WORKER_RESULT: ${{ needs.report-worker-verify.result }}
+          INFRA_RESULT: ${{ needs.infra-verify.result }}
           SECURITY_RESULT: ${{ needs.security-scan.result }}
         run: |
+          echo "Target base branch: $BASE_REF"
           echo "Flutter result: $FLUTTER_RESULT"
           echo "Backend result: $BACKEND_RESULT"
           echo "Simulator result: $SIMULATOR_RESULT"
           echo "Report worker result: $REPORT_WORKER_RESULT"
+          echo "Infra result: $INFRA_RESULT"
           echo "Security result: $SECURITY_RESULT"
 
-          if [[ "$FLUTTER_RESULT" != "success" && "$FLUTTER_RESULT" != "skipped" ]]; then
-            echo "Flutter checks failed!"
-            exit 1
+          FULL_RUN=false
+          if [[ "$BASE_REF" == release/* || "$BASE_REF" == "main" ]]; then
+            FULL_RUN=true
           fi
 
-          if [[ "$BACKEND_RESULT" != "success" && "$BACKEND_RESULT" != "skipped" ]]; then
-            echo "Backend checks failed!"
-            exit 1
-          fi
+          check_job() {
+            local name="$1"
+            local result="$2"
+            local required="$3"
+            if [[ "$required" == "true" && "$result" != "success" ]]; then
+              echo "$name must succeed (got: $result)"
+              exit 1
+            fi
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "$name failed (got: $result)"
+              exit 1
+            fi
+          }
 
-          if [[ "$SIMULATOR_RESULT" != "success" && "$SIMULATOR_RESULT" != "skipped" ]]; then
-            echo "Simulator checks failed!"
-            exit 1
-          fi
-
-          if [[ "$REPORT_WORKER_RESULT" != "success" && "$REPORT_WORKER_RESULT" != "skipped" ]]; then
-            echo "Report worker checks failed!"
-            exit 1
-          fi
-
-          if [[ "$SECURITY_RESULT" != "success" ]]; then
-            echo "Security scans failed!"
-            exit 1
-          fi
+          check_job "Flutter checks" "$FLUTTER_RESULT" "$FULL_RUN"
+          check_job "Backend checks" "$BACKEND_RESULT" "$FULL_RUN"
+          check_job "Simulator checks" "$SIMULATOR_RESULT" "$FULL_RUN"
+          check_job "Report worker checks" "$REPORT_WORKER_RESULT" "$FULL_RUN"
+          check_job "Infra checks" "$INFRA_RESULT" "$FULL_RUN"
+          check_job "Security scans" "$SECURITY_RESULT" "true"
 
           echo "All mandatory CI and security gates passed!"

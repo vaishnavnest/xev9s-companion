@@ -82,7 +82,9 @@ def test_health_endpoints() -> None:
     if FRONTEND_URL:
         fe_code, _ = _request("GET", f"{FRONTEND_URL}/healthz")
         assert fe_code == 200, f"Frontend /healthz returned {fe_code}"
-    print("[PASS] Health checks (Backend, MongoDB, Frontend Web)")
+        proxy_code, proxy_body = _request("GET", f"{FRONTEND_URL}/api/health")
+        assert proxy_code == 200 and proxy_body, f"Frontend /api/health proxy returned {proxy_code}: {proxy_body}"
+    print("[PASS] Health checks (Backend, MongoDB, Frontend Web & /api proxy)")
 
 
 def authenticate_and_associate() -> str:
@@ -201,14 +203,26 @@ def test_3_charging_preferences_and_history(token: str) -> None:
 
 
 def test_4_trip_history_api(token: str) -> None:
-    """Verify trip history API returns recorded trips."""
+    """Verify trip history and analytics summary APIs return valid data."""
     trip_code, trip_body = _request(
         "GET",
         f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/trips",
         token=token,
     )
     assert trip_code == 200 and "trips" in trip_body, trip_body
-    print(f"[PASS] E2E Test 4 (Trips API): {len(trip_body['trips'])} trip(s) returned")
+
+    analytics_code, analytics_body = _request(
+        "GET",
+        f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/analytics/summary?period=DAY",
+        token=token,
+    )
+    assert analytics_code == 200 and "summary" in analytics_body, analytics_body
+    summary = analytics_body["summary"]
+    assert "tripCount" in summary, analytics_body
+    print(
+        f"[PASS] E2E Test 4 (Trips & Analytics API): "
+        f"{len(trip_body['trips'])} trip(s), summary tripCount={summary['tripCount']}"
+    )
 
 
 def test_location_api(token: str) -> None:
