@@ -163,10 +163,12 @@ function sendJson(res, statusCode, data) {
   res.end(JSON.stringify(data));
 }
 
-function sendError(res, statusCode, code, message, retryable = false) {
-  sendJson(res, statusCode, {
-    error: { code, message, retryable },
-  });
+function sendError(res, statusCode, code, message, retryable = false, details = null) {
+  const error = { code, message, retryable };
+  if (details) {
+    error.details = details;
+  }
+  sendJson(res, statusCode, { error });
 }
 
 function formatDateIso(date) {
@@ -845,6 +847,161 @@ function handleTripsRequest(req, res, parsedUrl) {
   return false;
 }
 
+const ALL_NOTIFICATION_TYPES = [
+  'LOW_BATTERY',
+  'CHARGING_STARTED',
+  'CHARGING_COMPLETED',
+  'CHARGING_INTERRUPTED',
+  'VEHICLE_UNLOCKED',
+  'COMMAND_FAILED',
+  'COMMAND_TIMED_OUT',
+  'VEHICLE_OFFLINE',
+  'CONNECTIVITY_RESTORED',
+  'TRIP_COMPLETED',
+];
+
+const PROFILE_STORE = {
+  userId: 'usr_demo_001',
+  name: 'Aarav Mehta',
+  email: 'aarav.mehta@xev9s.dev',
+  createdAt: '2026-01-15T08:30:00.000Z',
+  vehicles: [
+    {
+      vehicleId: 'veh_xev9s_01',
+      name: 'My XEV 9S',
+      model: 'XEV 9S Pack Three',
+      identifier: 'VIN-XEV9S-001',
+      associationStatus: 'ASSOCIATED',
+      connectivity: 'ONLINE',
+    },
+    {
+      vehicleId: 'veh_xev9s_02',
+      name: 'City Commuter',
+      model: 'XEV 9S Pack Two',
+      identifier: 'VIN-XEV9S-002',
+      associationStatus: 'ASSOCIATED',
+      connectivity: 'OFFLINE',
+    },
+  ],
+};
+
+let PREFERENCES_STORE = {
+  notifications: {
+    enabledTypes: [...ALL_NOTIFICATION_TYPES],
+    lowBatteryThresholdPercent: 20,
+  },
+  units: {
+    distance: 'KM',
+    temperature: 'CELSIUS',
+  },
+};
+
+function handleProfileAndPreferences(req, res, parsedUrl) {
+  const pathname = parsedUrl.pathname.replace(/^\/api\/v1/, '');
+
+  if (pathname === '/users/me' && req.method === 'GET') {
+    sendJson(res, 200, PROFILE_STORE);
+    return true;
+  }
+
+  if (pathname === '/users/me' && req.method === 'PATCH') {
+    readJsonBody(req)
+      .then((body) => {
+        const rawName = typeof body.name === 'string' ? body.name.trim() : '';
+        if (!rawName) {
+          sendError(res, 400, 'VALIDATION_ERROR', 'Validation failed.', false, [
+            { field: 'name', issue: 'Name is required.' },
+          ]);
+          return;
+        }
+        if (rawName.length > 100) {
+          sendError(res, 400, 'VALIDATION_ERROR', 'Validation failed.', false, [
+            { field: 'name', issue: 'Name must not exceed 100 characters.' },
+          ]);
+          return;
+        }
+        PROFILE_STORE.name = rawName;
+        sendJson(res, 200, PROFILE_STORE);
+      })
+      .catch(() => {
+        sendError(res, 400, 'VALIDATION_ERROR', 'Invalid JSON body.');
+      });
+    return true;
+  }
+
+  if (pathname === '/users/me/preferences' && req.method === 'GET') {
+    const forceFail =
+      process.env.FAIL_PREFS_GET === '1' ||
+      req.headers['x-fail-prefs-get'] === '1';
+    if (forceFail) {
+      sendError(res, 500, 'INTERNAL_ERROR', 'Failed to load preferences.', true);
+      return true;
+    }
+    sendJson(res, 200, PREFERENCES_STORE);
+    return true;
+  }
+
+  if (pathname === '/users/me/preferences' && req.method === 'PUT') {
+    readJsonBody(req)
+      .then((body) => {
+        const notifications = body && body.notifications;
+        const units = body && body.units;
+        const details = [];
+
+        if (!notifications || typeof notifications !== 'object') {
+          details.push({ field: 'notifications', issue: 'REQUIRED' });
+        } else {
+          const threshold = notifications.lowBatteryThresholdPercent;
+          if (typeof threshold !== 'number' || !Number.isInteger(threshold) || threshold < 5 || threshold > 50) {
+            details.push({
+              field: 'notifications.lowBatteryThresholdPercent',
+              issue: 'Must be an integer between 5 and 50.',
+            });
+          }
+          if (!Array.isArray(notifications.enabledTypes)) {
+            details.push({ field: 'notifications.enabledTypes', issue: 'Must be an array.' });
+          }
+        }
+
+        if (!units || typeof units !== 'object') {
+          details.push({ field: 'units', issue: 'REQUIRED' });
+        } else {
+          if (!['KM', 'MILES'].includes(units.distance)) {
+            details.push({ field: 'units.distance', issue: 'Must be KM or MILES.' });
+          }
+          if (!['CELSIUS', 'FAHRENHEIT'].includes(units.temperature)) {
+            details.push({ field: 'units.temperature', issue: 'Must be CELSIUS or FAHRENHEIT.' });
+          }
+        }
+
+        if (details.length > 0) {
+          sendError(res, 400, 'VALIDATION_ERROR', 'Validation failed.', false, details);
+          return;
+        }
+
+        PREFERENCES_STORE = {
+          notifications: {
+            enabledTypes: notifications.enabledTypes.filter((t) =>
+              ALL_NOTIFICATION_TYPES.includes(t)
+            ),
+            lowBatteryThresholdPercent: notifications.lowBatteryThresholdPercent,
+          },
+          units: {
+            distance: units.distance,
+            temperature: units.temperature,
+          },
+        };
+        sendJson(res, 200, PREFERENCES_STORE);
+      })
+      .catch(() => {
+        sendError(res, 400, 'VALIDATION_ERROR', 'Invalid JSON body.');
+      });
+    return true;
+  }
+
+  return false;
+}
+
 function proxyToPrism(req, res) {
   const options = {
     hostname: PRISM_HOST,
@@ -880,6 +1037,9 @@ const server = http.createServer((req, res) => {
   }
 
   const parsedUrl = url.parse(req.url || '/', true);
+  if (handleProfileAndPreferences(req, res, parsedUrl)) {
+    return;
+  }
   if (handleNotificationsRequest(req, res, parsedUrl)) {
     return;
   }
