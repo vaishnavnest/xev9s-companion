@@ -161,6 +161,7 @@ void main() {
       await tester.tap(lowBatterySwitch);
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.byKey(const Key('prefs_back_btn')));
       await tester.tap(find.byKey(const Key('prefs_back_btn')));
       await tester.pumpAndSettle();
       expect(find.text('Discard changes?'), findsOneWidget);

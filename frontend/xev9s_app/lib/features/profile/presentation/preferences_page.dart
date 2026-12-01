@@ -128,25 +128,6 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Preferences'),
-          leading: IconButton(
-            key: const Key('prefs_back_btn'),
-            icon: const Icon(Icons.arrow_back),
-            tooltip: 'Back',
-            onPressed: () async {
-              if (_isDirty && !_allowLeave) {
-                final discard = await _confirmDiscard();
-                if (!discard || !context.mounted) return;
-              }
-              if (context.canPop()) {
-                context.pop();
-              } else {
-                context.go('/profile');
-              }
-            },
-          ),
-        ),
         body: AsyncValueView<Preferences>(
           value: prefsAsync,
           onRetry: () => ref.read(preferencesProvider.notifier).retryLoad(),
@@ -164,6 +145,25 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          key: const Key('prefs_back_btn'),
+                          icon: const Icon(Icons.arrow_back),
+                          tooltip: 'Back',
+                          onPressed: () async {
+                            if (_isDirty && !_allowLeave) {
+                              final discard = await _confirmDiscard();
+                              if (!discard || !context.mounted) return;
+                            }
+                            if (context.canPop()) {
+                              context.pop();
+                            } else {
+                              context.go('/profile');
+                            }
+                          },
+                        ),
+                      ),
                       if (saveState.displayError != null) ...[
                         Container(
                           key: const Key('prefs_save_error_banner'),
