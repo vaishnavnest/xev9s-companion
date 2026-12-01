@@ -258,7 +258,12 @@ class VehicleStatus extends Equatable {
   bool get showStale => isStale || isOffline;
 
   /// Evaluates effective battery severity level (server provided or derived from percentage).
-  BatteryLevel get effectiveBatteryLevel {
+  BatteryLevel get effectiveBatteryLevel =>
+      effectiveBatteryLevelForThreshold(AppConstants.lowBatteryThresholdDefault);
+
+  /// Evaluates effective battery severity level using [thresholdPercent] when
+  /// the server does not provide [BatteryStatus.level]. Server-provided level still wins.
+  BatteryLevel effectiveBatteryLevelForThreshold(int thresholdPercent) {
     final serverLevel = battery?.level;
     if (serverLevel != null && serverLevel != BatteryLevel.unknown) {
       return serverLevel;
@@ -267,7 +272,7 @@ class VehicleStatus extends Equatable {
     if (pct == null) {
       return BatteryLevel.unavailable;
     }
-    if (pct <= AppConstants.lowBatteryWarningPercent) {
+    if (pct <= thresholdPercent) {
       return BatteryLevel.warning;
     }
     return BatteryLevel.normal;
