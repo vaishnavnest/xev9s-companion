@@ -19,6 +19,8 @@ import '../features/dashboard/presentation/dashboard_page.dart';
 import '../features/location/presentation/location_page.dart';
 import '../features/notifications/presentation/notification_detail_page.dart';
 import '../features/notifications/presentation/notifications_page.dart';
+import '../features/profile/presentation/edit_profile_page.dart';
+import '../features/profile/presentation/preferences_page.dart';
 import '../features/profile/presentation/profile_page.dart';
 import '../features/trips/presentation/trip_detail_page.dart';
 import '../features/trips/presentation/trips_page.dart';
@@ -90,6 +92,7 @@ GoRouter createAppRouter({
           final isAllowedWithoutVehicle = loc == '/vehicles' ||
               loc == '/vehicles/add' ||
               loc == '/profile' ||
+              loc.startsWith('/profile/') ||
               loc == '/terms' ||
               loc == '/privacy' ||
               loc == '/help';
@@ -251,6 +254,16 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/profile',
                 builder: (context, state) => const ProfilePage(),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    builder: (context, state) => const EditProfilePage(),
+                  ),
+                  GoRoute(
+                    path: 'preferences',
+                    builder: (context, state) => const PreferencesPage(),
+                  ),
+                ],
               ),
             ],
           ),
