@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart' hide LockState;
+import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/unit_formatter.dart';
 import '../../../shared/widgets/status_chip.dart';
 import '../../vehicles/domain/vehicle_status.dart';
 
@@ -9,10 +11,14 @@ class DashboardViewModel {
   DashboardViewModel({
     required this.status,
     this.clock,
+    this.formatter = const UnitFormatter(),
+    this.lowBatteryThresholdPercent = AppConstants.lowBatteryThresholdDefault,
   });
 
   final VehicleStatus status;
   final DateTime? clock;
+  final UnitFormatter formatter;
+  final int lowBatteryThresholdPercent;
 
   bool get isOffline => status.isOffline;
   bool get showStale => status.showStale;
@@ -71,12 +77,13 @@ class DashboardViewModel {
   bool get isBatteryUnavailable => status.battery?.percent == null;
 
   String get batteryRangeDisplay =>
-      Formatters.formatKm(status.range?.estimatedKm);
+      formatter.formatRange(status.range?.estimatedKm);
 
   double get batteryProgressFraction =>
       status.battery?.percent != null ? (status.battery!.percent! / 100.0) : 0.0;
 
-  BatteryLevel get effectiveBatteryLevel => status.effectiveBatteryLevel;
+  BatteryLevel get effectiveBatteryLevel =>
+      status.effectiveBatteryLevelForThreshold(lowBatteryThresholdPercent);
 
   String get batteryLevelLabel {
     switch (effectiveBatteryLevel) {
@@ -99,9 +106,9 @@ class DashboardViewModel {
   }
 
   // Vehicle info card
-  String get odometerDisplay => Formatters.formatKm(status.odometerKm);
+  String get odometerDisplay => formatter.formatDistance(status.odometerKm);
 
-  String get speedDisplay => Formatters.formatKmh(status.speedKmh);
+  String get speedDisplay => formatter.formatSpeed(status.speedKmh);
 
   String get lockStateDisplay {
     switch (status.lockState) {

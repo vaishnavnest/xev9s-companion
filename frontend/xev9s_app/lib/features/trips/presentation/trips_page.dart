@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../core/utils/unit_formatter.dart';
 import '../../../shared/widgets/async_value_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/status_chip.dart';
@@ -342,7 +343,7 @@ class _TripsFilterBar extends StatelessWidget {
   }
 }
 
-class _TripRowCard extends StatelessWidget {
+class _TripRowCard extends ConsumerWidget {
   const _TripRowCard({
     required this.trip,
     required this.onTap,
@@ -352,12 +353,16 @@ class _TripRowCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final formatter = ref.watch(unitFormatterProvider);
     final isOngoing = trip.isOngoing;
     final routeText = TripsViewModel.routeLabel(trip);
     final timeRangeText = TripsViewModel.timeRangeLabel(trip);
-    final distanceText = TripsViewModel.distanceLabel(trip.distanceKm);
+    final distanceText = TripsViewModel.distanceLabel(
+      trip.distanceKm,
+      formatter: formatter,
+    );
     final durationText = TripsViewModel.rowDurationLabel(trip);
     final energyText = TripsViewModel.energyLabel(trip.energyConsumedKwh);
 
