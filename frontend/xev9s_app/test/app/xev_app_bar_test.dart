@@ -144,8 +144,8 @@ void main() {
       expect(find.text('XEV 9S'), findsOneWidget);
       // Screen title
       expect(find.text('Charging'), findsOneWidget);
-      // Sun/moon theme toggle is present in wide Web view
-      expect(find.byType(CarThemeToggleButton), findsOneWidget);
+      // Theme toggle is no longer in the wide Web AppBar (moved to Preferences)
+      expect(find.byType(CarThemeToggleButton), findsNothing);
       // Vehicle name
       expect(find.text("Asha's XEV 9S"), findsOneWidget);
     });
