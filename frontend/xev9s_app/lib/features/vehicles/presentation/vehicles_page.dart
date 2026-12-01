@@ -11,6 +11,7 @@ import '../data/vehicle_repository.dart';
 import '../domain/vehicle_summary.dart';
 import '../selected_vehicle_provider.dart';
 import 'vehicle_card.dart';
+import 'vehicle_switch_handshake.dart';
 
 class VehiclesPage extends ConsumerWidget {
   const VehiclesPage({super.key});
@@ -247,9 +248,11 @@ class VehiclesPage extends ConsumerWidget {
                             return;
                           }
 
-                          await ref
-                              .read(selectedVehicleProvider.notifier)
-                              .select(vehicle.vehicleId);
+                          await switchVehicleWithHandshake(
+                            context,
+                            ref,
+                            vehicle,
+                          );
                           if (context.mounted) {
                             context.go('/home');
                           }

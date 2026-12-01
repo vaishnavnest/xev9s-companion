@@ -9,6 +9,7 @@ import '../../auth/application/auth_controller.dart';
 import '../../notifications/domain/notification_enums.dart';
 import '../../vehicles/application/vehicles_controller.dart';
 import '../../vehicles/domain/vehicle_summary.dart';
+import '../../vehicles/presentation/vehicle_switch_handshake.dart';
 import '../../vehicles/selected_vehicle_provider.dart';
 import '../application/preferences_provider.dart';
 import '../application/profile_provider.dart';
@@ -89,9 +90,8 @@ class ProfilePage extends ConsumerWidget {
                       _VehiclesCard(
                         vehicles: vehicles,
                         selectedVehicleId: selectedVehicleId,
-                        onSelectVehicle: (id) => ref
-                            .read(selectedVehicleProvider.notifier)
-                            .select(id),
+                        onSelectVehicle: (vehicle) =>
+                            switchVehicleWithHandshake(context, ref, vehicle),
                         onAddVehicle: () => context.push('/vehicles/add'),
                         onManageVehicles: () => context.go('/vehicles'),
                       ),
@@ -406,7 +406,7 @@ class _VehiclesCard extends StatelessWidget {
 
   final List<VehicleSummary> vehicles;
   final String? selectedVehicleId;
-  final ValueChanged<String> onSelectVehicle;
+  final ValueChanged<VehicleSummary> onSelectVehicle;
   final VoidCallback onAddVehicle;
   final VoidCallback onManageVehicles;
 
@@ -460,7 +460,7 @@ class _VehiclesCard extends StatelessWidget {
                 _VehicleRow(
                   vehicle: vehicle,
                   isSelected: vehicle.vehicleId == selectedVehicleId,
-                  onTap: () => onSelectVehicle(vehicle.vehicleId),
+                  onTap: () => onSelectVehicle(vehicle),
                 ),
               const SizedBox(height: 8),
               Wrap(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xev9s_app/core/network/api_exception.dart';
 import 'package:xev9s_app/core/network/error_codes.dart';
 import 'package:xev9s_app/features/auth/application/auth_controller.dart';
@@ -190,6 +191,7 @@ void main() {
     });
 
     testWidgets('hides member since when createdAt is null and selects vehicle on tap', (tester) async {
+      SharedPreferences.setMockInitialValues({});
       final repo = _FakeProfileRepository()
         ..profile = const UserProfile(
           userId: 'usr_001',

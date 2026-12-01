@@ -3,6 +3,7 @@ import '../../../shared/widgets/status_chip.dart';
 import '../domain/association_status.dart';
 import '../domain/vehicle_connectivity.dart';
 import '../domain/vehicle_summary.dart';
+import 'vehicle_switch_handshake.dart';
 
 /// Reusable card displaying vehicle details, association status, and connectivity.
 class VehicleCard extends StatelessWidget {
@@ -242,24 +243,28 @@ class VehicleCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Container(
-                    width: 52,
-                    height: 52,
+                    width: 56,
+                    height: 56,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: isSelected
                           ? colors.primaryContainer.withValues(alpha: 0.4)
                           : colors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: isSelected
                             ? colors.primary.withValues(alpha: 0.3)
                             : colors.outlineVariant.withValues(alpha: 0.5),
                       ),
                     ),
-                    child: Icon(
-                      Icons.directions_car_outlined,
-                      size: 26,
+                    child: EvSilhouetteIcon(
                       color:
                           isSelected ? colors.primary : colors.onSurfaceVariant,
+                      accentColor: isSelected
+                          ? const Color(0xFF06B6D4)
+                          : colors.onSurfaceVariant.withValues(alpha: 0.6),
+                      width: 40,
+                      height: 22,
                     ),
                   ),
                 ],
