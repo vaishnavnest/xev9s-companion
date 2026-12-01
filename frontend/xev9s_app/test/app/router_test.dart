@@ -305,6 +305,8 @@ class FakeAuthController extends Notifier<AuthState> implements AuthController {
 
   @override
   void consumeSessionExpiredReason() {}
+  @override
+  void updateUserName(String name) {}
 }
 
 class FakeVehiclesController extends AsyncNotifier<List<VehicleSummary>>
