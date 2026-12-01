@@ -86,6 +86,9 @@ class NotificationDetailPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
           tooltip: 'Back',
           icon: const Icon(Icons.arrow_back),
@@ -97,7 +100,6 @@ class NotificationDetailPage extends ConsumerWidget {
             }
           },
         ),
-        title: const Text('Notification'),
       ),
       body: Center(
         child: ConstrainedBox(

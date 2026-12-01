@@ -12,12 +12,14 @@ class VehicleCard extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     this.onEditName,
+    this.onRemove,
   });
 
   final VehicleSummary vehicle;
   final bool isSelected;
   final VoidCallback onTap;
   final VoidCallback? onEditName;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +98,7 @@ class VehicleCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (onEditName != null || isSelected)
+                  if (onEditName != null || onRemove != null || isSelected)
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -114,7 +116,27 @@ class VehicleCard extends StatelessWidget {
                             ),
                             onPressed: onEditName,
                           ),
-                        if (onEditName != null && isSelected)
+                        if (onRemove != null) ...[
+                          if (onEditName != null) const SizedBox(width: 4),
+                          IconButton(
+                            key: Key('remove_vehicle_${vehicle.vehicleId}'),
+                            icon: Icon(
+                              Icons.delete_outline,
+                              size: 20,
+                              color: theme.colorScheme.error,
+                            ),
+                            tooltip: 'Remove vehicle',
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            onPressed: onRemove,
+                          ),
+                        ],
+                        if ((onEditName != null || onRemove != null) &&
+                            isSelected)
                           const SizedBox(width: 6),
                         if (isSelected)
                           Container(
