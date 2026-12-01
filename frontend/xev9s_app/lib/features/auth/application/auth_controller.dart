@@ -7,6 +7,8 @@ import '../../../core/network/auth_interceptor.dart';
 import '../../../core/network/error_codes.dart';
 import '../../../core/providers.dart';
 import '../../../core/storage/token_storage.dart';
+import '../../vehicles/data/vehicle_repository.dart';
+import '../../vehicles/domain/association_status.dart';
 import '../../vehicles/selected_vehicle_provider.dart';
 import '../data/auth_repository.dart';
 import '../domain/user_summary.dart';
@@ -120,6 +122,26 @@ class AuthController extends Notifier<AuthState> {
   Future<void> login(String identifier, String password) async {
     try {
       final session = await _authRepository.login(identifier, password);
+      try {
+        final selectedId = ref.read(selectedVehicleProvider);
+        if (selectedId == null || selectedId.isEmpty) {
+          final vehicles =
+              await ref.read(vehicleRepositoryProvider).listVehicles();
+          final associated = vehicles
+              .where(
+                (v) => v.associationStatus == AssociationStatus.associated,
+              )
+              .toList();
+          if (associated.length == 1 && ref.mounted) {
+            await ref
+                .read(selectedVehicleProvider.notifier)
+                .select(associated.first.vehicleId);
+          }
+        }
+      } catch (_) {
+        // Non-fatal: /vehicles handles loading/selection if pre-fetch fails.
+      }
+      if (!ref.mounted) return;
       state = AuthAuthenticated(session.user);
     } on AppError {
       rethrow;

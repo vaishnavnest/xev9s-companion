@@ -70,7 +70,6 @@ void main() {
         'notificationId',
         'vehicleId',
         'type',
-        'title',
         'message',
         'occurredAt',
         'read',
@@ -82,6 +81,36 @@ void main() {
           reason: 'Missing $key should throw FormatException',
         );
       }
+    });
+
+    test('parses backend snake_case NotificationResponse shape with metadata', () {
+      final json = {
+        'notification_id': 'notif_be_1',
+        'vehicle_id': 'veh_9S0001',
+        'event_type': 'battery_low',
+        'message': 'Battery dropped to 15%.',
+        'metadata': {'session_id': 'ses_123'},
+        'is_read': false,
+        'created_at': '2026-11-30T10:00:00Z',
+      };
+
+      final n = AppNotification.fromJson(json);
+      expect(n.notificationId, 'notif_be_1');
+      expect(n.vehicleId, 'veh_9S0001');
+      expect(n.type, NotificationType.lowBattery);
+      expect(n.category, NotificationCategory.battery);
+      expect(n.title, 'Low battery');
+      expect(n.read, isFalse);
+      expect(n.link?.screen, AppScreen.charging);
+      expect(n.link?.referenceId, 'ses_123');
+
+      final offline = AppNotification.fromJson({
+        ...json,
+        'event_type': 'connectivity_lost',
+      });
+      expect(offline.type, NotificationType.vehicleOffline);
+      expect(offline.category, NotificationCategory.connectivity);
+      expect(offline.link?.screen, AppScreen.location);
     });
   });
 

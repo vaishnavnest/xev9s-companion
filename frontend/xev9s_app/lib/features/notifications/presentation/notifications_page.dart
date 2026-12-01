@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/widgets/async_value_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
@@ -471,7 +472,10 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                     isSelected: _selectedIds.contains(item.notificationId),
                     onTap: _isSelectionMode
                         ? () => _toggleSelected(item.notificationId)
-                        : () => openNotification(ref, context, item),
+                        : () => context.push(
+                              '/notifications/${Uri.encodeComponent(item.notificationId)}',
+                            ),
+                    onOpenDeepLink: () => openNotification(ref, context, item),
                     onToggleRead: () => _handleToggleRead(item),
                     onDelete: () => _handleDeleteSingle(item),
                   ),
@@ -769,6 +773,7 @@ class _NotificationCard extends StatelessWidget {
     required this.selectionMode,
     required this.isSelected,
     required this.onTap,
+    required this.onOpenDeepLink,
     required this.onToggleRead,
     required this.onDelete,
   });
@@ -778,6 +783,7 @@ class _NotificationCard extends StatelessWidget {
   final bool selectionMode;
   final bool isSelected;
   final VoidCallback onTap;
+  final VoidCallback onOpenDeepLink;
   final VoidCallback onToggleRead;
   final VoidCallback onDelete;
 
@@ -933,7 +939,7 @@ class _NotificationCard extends StatelessWidget {
                           ),
                           minimumSize: const Size(0, 40),
                         ),
-                        onPressed: onTap,
+                        onPressed: selectionMode ? onTap : onOpenDeepLink,
                         icon: const Icon(Icons.open_in_new, size: 16),
                         label: Text(actionLabel),
                       )
@@ -943,7 +949,7 @@ class _NotificationCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           minimumSize: const Size(0, 40),
                         ),
-                        onPressed: onTap,
+                        onPressed: selectionMode ? onTap : onOpenDeepLink,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [

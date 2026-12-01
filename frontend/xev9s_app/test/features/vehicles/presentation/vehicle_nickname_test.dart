@@ -36,6 +36,11 @@ class _FakeVehiclesController extends VehiclesController {
 class _FakeSelectedVehicle extends SelectedVehicleNotifier {
   @override
   String? build() => 'veh_1';
+
+  @override
+  Future<void> clear() async {
+    state = null;
+  }
 }
 
 void main() {
@@ -79,5 +84,34 @@ void main() {
         .called(1);
     expect(vehiclesCtrl.refreshCalls, 1);
     expect(find.text('Vehicle nickname updated'), findsOneWidget);
+  });
+
+  testWidgets('removes vehicle via confirmation dialog and refreshes vehicles', (tester) async {
+    final nicknameRepo = _MockVehicleNicknameRepository();
+    final vehiclesCtrl = _FakeVehiclesController();
+
+    when(() => nicknameRepo.removeVehicle('veh_1')).thenAnswer((_) async {});
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          vehiclesControllerProvider.overrideWith(() => vehiclesCtrl),
+          vehicleNicknameRepositoryProvider.overrideWithValue(nicknameRepo),
+          selectedVehicleProvider.overrideWith(_FakeSelectedVehicle.new),
+        ],
+        child: const MaterialApp(home: VehiclesPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('remove_vehicle_veh_1')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.pumpAndSettle();
+
+    verify(() => nicknameRepo.removeVehicle('veh_1')).called(1);
+    expect(vehiclesCtrl.refreshCalls, 1);
+    expect(find.text('Old Name removed'), findsOneWidget);
   });
 }

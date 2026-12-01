@@ -928,7 +928,7 @@ class MockApiHandler(BaseHTTPRequestHandler):
             return
         elif path in ('/notifications/unread-count', '/api/v1/notifications/unread-count'):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-            vid = qs.get('vehicleId', [None])[0]
+            vid = qs.get('vehicle_id', qs.get('vehicleId', [None]))[0]
             with _state_lock:
                 count = sum(1 for n in mock_notifications if not n['read'] and (not vid or n['vehicleId'] == vid))
             self._send_raw_json(200, {"unreadCount": count})
@@ -945,10 +945,10 @@ class MockApiHandler(BaseHTTPRequestHandler):
         elif path in ('/notifications', '/api/v1/notifications'):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             page = max(1, int(qs.get('page', ['1'])[0]))
-            page_size = max(1, min(100, int(qs.get('pageSize', qs.get('page_size', ['20']))[0])))
-            vid = qs.get('vehicleId', [None])[0]
+            page_size = max(1, min(100, int(qs.get('page_size', qs.get('pageSize', ['20']))[0])))
+            vid = qs.get('vehicle_id', qs.get('vehicleId', [None]))[0]
             category = qs.get('category', [None])[0]
-            read_param = qs.get('read', [None])[0]
+            read_param = qs.get('is_read', qs.get('read', [None]))[0]
             with _state_lock:
                 filtered = [dict(n) for n in mock_notifications]
             if vid:
@@ -1418,6 +1418,19 @@ class MockApiHandler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         path = self.path.split('?')[0]
+        if path.startswith('/vehicles/') or path.startswith('/api/v1/vehicles/'):
+            vid = urllib.parse.unquote(path.split('/vehicles/')[-1].strip('/'))
+            removed = 0
+            with _state_lock:
+                for token_key, veh_list in user_vehicles.items():
+                    before = len(veh_list)
+                    user_vehicles[token_key] = [v for v in veh_list if v.get('vehicleId') != vid]
+                    removed += before - len(user_vehicles[token_key])
+            if removed == 0:
+                self._send_raw_json(404, {"error": {"code": "NOT_FOUND", "message": f"Vehicle {vid} not found"}})
+                return
+            self._send_raw_json(200, {"deleted": True})
+            return
         if path.startswith('/notifications/') or path.startswith('/api/v1/notifications/'):
             notif_id = urllib.parse.unquote(path.split('/notifications/')[-1].strip('/'))
             with _state_lock:

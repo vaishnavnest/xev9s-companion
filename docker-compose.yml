@@ -96,9 +96,9 @@ services:
     image: xev9s-vehicle-simulator:latest
     container_name: xev9s-simulator
     restart: unless-stopped
-    command: ["python", "mqtt_main.py"]
+    command: ["python", "mqtt_main.py", "--vehicle-id", "${VEHICLE_ID:-XEV9S000007}"]
     environment:
-      VEHICLE_ID: XEV-DEMO-001
+      VEHICLE_ID: ${VEHICLE_ID:-XEV9S000007}
       MQTT_BROKER_HOST: mosquitto
       MQTT_BROKER_PORT: 1884
       TELEMETRY_INTERVAL: 5

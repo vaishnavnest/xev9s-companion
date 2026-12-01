@@ -69,6 +69,48 @@ class VehiclesPage extends ConsumerWidget {
     }
   }
 
+  Future<void> _handleRemoveVehicle(
+    BuildContext context,
+    WidgetRef ref,
+    VehicleSummary vehicle,
+  ) async {
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: 'Remove vehicle?',
+      content: 'Remove ${vehicle.displayName} from your account?',
+      confirmLabel: 'Remove',
+      isDestructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+
+    try {
+      await ref
+          .read(vehicleNicknameRepositoryProvider)
+          .removeVehicle(vehicle.vehicleId);
+      if (ref.read(selectedVehicleProvider) == vehicle.vehicleId) {
+        await ref.read(selectedVehicleProvider.notifier).clear();
+      }
+      await ref.read(vehiclesControllerProvider.notifier).refresh();
+      if (context.mounted) {
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text('${vehicle.displayName} removed')),
+          );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text("Couldn't remove vehicle. Try again."),
+            ),
+          );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen<String?>(selectedVehicleProvider, (previous, next) {
@@ -156,6 +198,8 @@ class VehiclesPage extends ConsumerWidget {
                       isSelected: isSelected,
                       onEditName: () =>
                           _handleEditNickname(context, ref, vehicle),
+                      onRemove: () =>
+                          _handleRemoveVehicle(context, ref, vehicle),
                       onTap: () async {
                         if (vehicle.isPending) {
                           ScaffoldMessenger.of(context).showSnackBar(
