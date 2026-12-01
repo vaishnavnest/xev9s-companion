@@ -283,3 +283,17 @@ Please confirm the following contract and operational details for `/notification
 5. **Cross-Device Read-State Sync:** Will read-state changes (`PATCH /notifications/{id}` or `POST /notifications/read-all`) on one device ever be pushed to other active sessions via WebSocket (currently not; client reconciles on resync/reconnect/foreground)?
 6. **Ordering & Uniqueness Guarantees:** Confirm that `notificationId` is globally unique and identical between `notification.created` WebSocket events and `GET /notifications` REST responses, and that `GET /notifications` defaults to `-occurredAt` (newest first).
 7. **OS Push Notifications Roadmap:** Are there plans to add FCM / APNs / Web Push delivery in a future phase (currently out of scope for UC-08)?
+
+---
+
+## 11. Profile & Preferences (UC-09) Backend Confirmation Items
+
+Please confirm the following contract and operational details for `/users/me` and `/users/me/preferences`:
+
+1. **Default Preferences for New Users:** Confirm the default preference values returned for a newly registered user (client assumes all 10 `NotificationType`s enabled, `lowBatteryThresholdPercent: 20`, `distance: KM`, `temperature: CELSIUS`).
+2. **Server-Side Notification Filtering & Threshold Usage:** Confirm whether the server filters persisted/pushed notifications by `enabledTypes` and uses the user's `lowBatteryThresholdPercent` when generating `LOW_BATTERY` alerts.
+3. **Allowed Threshold Range:** Confirm the allowed `lowBatteryThresholdPercent` range (`5..50` assumed).
+4. **Server-Generated Reports & Units:** Confirm whether user unit preferences affect server-generated PDF/CSV reports (assumed: no; reports remain in kilometres).
+5. **Future `PATCH /users/me` Fields:** Confirm whether `PATCH /users/me` may later accept additional editable profile fields beyond `name`.
+6. **Account Lifecycle Features:** Confirm whether email change, password change, account deletion, vehicle nickname editing, and vehicle removal will be added in a future phase (all removed / not implemented in UC-09).
+7. **Appearance / Theme Preference Scope:** Currently `ThemeMode` (`system` default, `light`, `dark`) is persisted locally on the client (`SharedPreferences` key `xev9s_theme_mode`) via the Preferences screen. Confirm whether theme preference should remain client-local or be added to `GET/PUT /users/me/preferences` later.

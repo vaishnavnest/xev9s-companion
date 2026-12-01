@@ -31,6 +31,8 @@ class _FakeAuthController extends Notifier<AuthState> implements AuthController 
   Future<void> handleSessionExpired() async {}
   @override
   void consumeSessionExpiredReason() {}
+  @override
+  void updateUserName(String name) {}
 }
 
 class _FixedVehicleNotifier extends SelectedVehicleNotifier {

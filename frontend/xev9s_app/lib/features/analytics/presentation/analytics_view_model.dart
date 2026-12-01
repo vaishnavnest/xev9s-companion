@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/unit_formatter.dart';
 import '../domain/analytics_summary.dart';
 
 /// Metric displayed on the analytics trend chart.
@@ -9,14 +10,15 @@ enum AnalyticsMetricToggle {
   energy,
   distance;
 
-  String get label => switch (this) {
+  String labelFor(UnitFormatter formatter) => switch (this) {
         AnalyticsMetricToggle.energy => 'Energy (kWh)',
-        AnalyticsMetricToggle.distance => 'Distance (km)',
+        AnalyticsMetricToggle.distance =>
+          'Distance (${formatter.distanceUnitLabel})',
       };
 
-  String get unit => switch (this) {
+  String unitFor(UnitFormatter formatter) => switch (this) {
         AnalyticsMetricToggle.energy => 'kWh',
-        AnalyticsMetricToggle.distance => 'km',
+        AnalyticsMetricToggle.distance => formatter.distanceUnitLabel,
       };
 }
 
@@ -122,23 +124,27 @@ class AnalyticsViewModel {
     return '${fmt.format(fromLocal)} - ${fmt.format(toLocal)}';
   }
 
-  /// Formats efficiency in `kWh/100 km`, returning `"Unavailable"` when null.
-  static String formatEfficiency(double? value) {
+  /// Formats efficiency in the active distance unit, returning `"Unavailable"` when null.
+  static String formatEfficiency(
+    double? value, {
+    UnitFormatter formatter = const UnitFormatter(),
+  }) {
     if (value == null) return unavailableLabel;
-    return '${value.toStringAsFixed(1)} kWh/100 km';
+    return formatter.formatEfficiency(value);
   }
 
   /// Builds the 6 summary cards with explicit units and `"Unavailable"` for nulls.
   static List<AnalyticsCardItem> buildSummaryCards(
-    AnalyticsSummaryMetrics metrics,
-  ) {
+    AnalyticsSummaryMetrics metrics, {
+    UnitFormatter formatter = const UnitFormatter(),
+  }) {
     return [
       AnalyticsCardItem(
         id: 'total_distance',
         title: 'Total distance',
         valueText: metrics.totalDistanceKm == null
             ? unavailableLabel
-            : Formatters.formatKm(metrics.totalDistanceKm),
+            : formatter.formatDistance(metrics.totalDistanceKm),
       ),
       AnalyticsCardItem(
         id: 'trip_count',
@@ -157,7 +163,7 @@ class AnalyticsViewModel {
         title: 'Average speed',
         valueText: metrics.averageSpeedKmh == null
             ? unavailableLabel
-            : Formatters.formatKmh(metrics.averageSpeedKmh),
+            : formatter.formatSpeed(metrics.averageSpeedKmh),
       ),
       AnalyticsCardItem(
         id: 'energy_used',
@@ -169,7 +175,10 @@ class AnalyticsViewModel {
       AnalyticsCardItem(
         id: 'efficiency',
         title: 'Efficiency',
-        valueText: formatEfficiency(metrics.efficiencyKwhPer100Km),
+        valueText: formatEfficiency(
+          metrics.efficiencyKwhPer100Km,
+          formatter: formatter,
+        ),
       ),
     ];
   }
@@ -200,6 +209,7 @@ class AnalyticsViewModel {
     AnalyticsTrend trend,
     AnalyticsMetricToggle metric, {
     int maxPoints = AppConstants.chartMaxVisiblePoints,
+    UnitFormatter formatter = const UnitFormatter(),
   }) {
     final visible = capVisiblePoints(trend.points, maxPoints: maxPoints);
     return visible.map((point) {
@@ -209,16 +219,17 @@ class AnalyticsViewModel {
           ? DateFormat('d MMM, HH:mm').format(local)
           : DateFormat('d MMM yyyy').format(local);
       final energyLabel = Formatters.formatKwh(point.energyKwh);
-      final distanceLabel = Formatters.formatKm(point.distanceKm);
+      final distanceLabel = formatter.formatDistance(point.distanceKm);
       final metricValue = switch (metric) {
         AnalyticsMetricToggle.energy => point.energyKwh,
-        AnalyticsMetricToggle.distance => point.distanceKm,
+        AnalyticsMetricToggle.distance =>
+          formatter.convertDistance(point.distanceKm),
       };
       final valuePart = metricValue == null
           ? 'No data'
           : (metric == AnalyticsMetricToggle.energy
               ? Formatters.formatKwh(metricValue)
-              : Formatters.formatKm(metricValue));
+              : distanceLabel);
 
       return AnalyticsTrendPointVm(
         point: point,
@@ -236,8 +247,9 @@ class AnalyticsViewModel {
   /// `"Energy by day, highest 5.2 kWh on 12 Nov"`.
   static String buildChartSemanticsSummary(
     AnalyticsTrend trend,
-    AnalyticsMetricToggle metric,
-  ) {
+    AnalyticsMetricToggle metric, {
+    UnitFormatter formatter = const UnitFormatter(),
+  }) {
     final metricName =
         metric == AnalyticsMetricToggle.energy ? 'Energy' : 'Distance';
     final granName = switch (trend.granularity) {
@@ -247,7 +259,7 @@ class AnalyticsViewModel {
       Granularity.unknown => 'period',
     };
 
-    final vms = buildTrendPoints(trend, metric);
+    final vms = buildTrendPoints(trend, metric, formatter: formatter);
     AnalyticsTrendPointVm? highest;
     for (final vm in vms) {
       final val = vm.metricValue;
@@ -260,16 +272,17 @@ class AnalyticsViewModel {
       return '$metricName by $granName, no data available';
     }
     final formattedHighest = metric == AnalyticsMetricToggle.energy
-        ? Formatters.formatKwh(highest.metricValue)
-        : Formatters.formatKm(highest.metricValue);
+        ? highest.energyLabel
+        : highest.distanceLabel;
     return '$metricName by $granName, highest $formattedHighest on ${highest.axisLabel}';
   }
 
   /// Builds the selected point panel view-model.
   static SelectedTrendPointVm buildSelectedPoint(
     TrendPoint point,
-    Granularity granularity,
-  ) {
+    Granularity granularity, {
+    UnitFormatter formatter = const UnitFormatter(),
+  }) {
     final local = point.date.isUtc ? point.date.toLocal() : point.date;
     final dateLabel = granularity == Granularity.hour
         ? DateFormat('d MMM yyyy, HH:mm').format(local)
@@ -281,7 +294,7 @@ class AnalyticsViewModel {
           : Formatters.formatKwh(point.energyKwh),
       distanceLabel: point.distanceKm == null
           ? unavailableLabel
-          : Formatters.formatKm(point.distanceKm),
+          : formatter.formatDistance(point.distanceKm),
       tripIds: point.tripIds,
       pointDate: local,
     );

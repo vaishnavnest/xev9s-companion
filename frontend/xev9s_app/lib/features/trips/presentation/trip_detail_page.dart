@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/unit_formatter.dart';
 import '../../../shared/widgets/async_value_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/status_chip.dart';
@@ -142,6 +143,7 @@ class _TripDetailPageState extends ConsumerState<TripDetailPage> {
 
   Widget _buildOngoingBanner(BuildContext context, TripDetail detail) {
     final theme = Theme.of(context);
+    final formatter = ref.watch(unitFormatterProvider);
     final elapsedText =
         TripsViewModel.liveElapsedLabel(detail.elapsedAt(_now));
     return Container(
@@ -186,7 +188,7 @@ class _TripDetailPageState extends ConsumerState<TripDetailPage> {
               ),
               if (detail.distanceKm != null)
                 Text(
-                  'Distance so far: ${TripsViewModel.distanceLabel(detail.distanceKm)}',
+                  'Distance so far: ${TripsViewModel.distanceLabel(detail.distanceKm, formatter: formatter)}',
                   style: theme.textTheme.bodyMedium,
                 ),
             ],
@@ -439,11 +441,17 @@ class _TripDetailPageState extends ConsumerState<TripDetailPage> {
               label: 'Distance',
               value: detail.isOngoing
                   ? Formatters.nullPlaceholder
-                  : TripsViewModel.distanceLabel(detail.distanceKm),
+                  : TripsViewModel.distanceLabel(
+                      detail.distanceKm,
+                      formatter: ref.watch(unitFormatterProvider),
+                    ),
             ),
             _SummaryRow(
               label: 'Average speed',
-              value: TripsViewModel.averageSpeedLabel(detail.averageSpeedKmh),
+              value: TripsViewModel.averageSpeedLabel(
+                detail.averageSpeedKmh,
+                formatter: ref.watch(unitFormatterProvider),
+              ),
             ),
             _SummaryRow(
               label: 'Battery',

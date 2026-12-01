@@ -255,7 +255,15 @@ class _ReportRequestSheetState extends ConsumerState<ReportRequestSheet> {
               ),
             ),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
+          Text(
+            'Reports use kilometres.',
+            key: const Key('report_units_note'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 16),
           FilledButton(
             key: const Key('report_submit_btn'),
             onPressed:

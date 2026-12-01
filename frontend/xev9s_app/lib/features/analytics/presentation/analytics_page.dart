@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/network/api_exception.dart';
+import '../../../../core/utils/unit_formatter.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/async_value_view.dart';
 import '../../../../shared/widgets/empty_state.dart';
@@ -79,6 +80,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
   @override
   Widget build(BuildContext context) {
     final analyticsAsync = ref.watch(analyticsProvider);
+    final formatter = ref.watch(unitFormatterProvider);
 
     return Scaffold(
       body: AsyncValueView<AnalyticsState>(
@@ -142,6 +144,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                                   child: _SummaryGrid(
                                     cards: AnalyticsViewModel.buildSummaryCards(
                                       summary.metrics,
+                                      formatter: formatter,
                                     ),
                                     crossAxisCount: 2,
                                   ),
@@ -167,6 +170,7 @@ class _AnalyticsPageState extends ConsumerState<AnalyticsPage> {
                             _SummaryGrid(
                               cards: AnalyticsViewModel.buildSummaryCards(
                                 summary.metrics,
+                                formatter: formatter,
                               ),
                               crossAxisCount: 2,
                             ),

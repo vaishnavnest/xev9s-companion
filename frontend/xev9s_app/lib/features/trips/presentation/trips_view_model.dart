@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/unit_formatter.dart';
 import '../domain/trip.dart';
 import '../domain/trip_detail.dart';
 import '../domain/trip_location.dart';
@@ -68,10 +69,13 @@ class TripsViewModel {
     return '${seconds}s';
   }
 
-  /// Formats distance using [Formatters.formatKm], returning "-" for null
-  /// and "0.0 km" (never "-") when server explicitly sends 0.0.
-  static String distanceLabel(double? distanceKm) {
-    return Formatters.formatKm(distanceKm);
+  /// Formats distance using [formatter], returning "-" for null
+  /// and "0.0 km" / "0.0 mi" (never "-") when server explicitly sends 0.0.
+  static String distanceLabel(
+    double? distanceKm, {
+    UnitFormatter formatter = const UnitFormatter(),
+  }) {
+    return formatter.formatDistance(distanceKm);
   }
 
   /// Formats energy consumed, returning "-" for null.
@@ -80,8 +84,11 @@ class TripsViewModel {
   }
 
   /// Formats average speed, returning "-" for null.
-  static String averageSpeedLabel(double? speedKmh) {
-    return Formatters.formatKmh(speedKmh);
+  static String averageSpeedLabel(
+    double? speedKmh, {
+    UnitFormatter formatter = const UnitFormatter(),
+  }) {
+    return formatter.formatSpeed(speedKmh);
   }
 
   /// Formats battery start -> end string, e.g. "72% -> 68%" or "- -> -".

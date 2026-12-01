@@ -5,7 +5,6 @@ import '../../features/notifications/application/unread_count_provider.dart';
 import '../../features/notifications/domain/notification_helpers.dart';
 import '../../features/vehicles/application/vehicles_controller.dart';
 import '../../features/vehicles/presentation/vehicle_switcher_sheet.dart';
-import '../../shared/widgets/car_theme_toggle_button.dart';
 import '../../shared/widgets/xev_logo.dart';
 
 /// Premium, responsive application bar for the XEV 9S Companion app.
@@ -130,7 +129,6 @@ class XevAppBar extends ConsumerWidget implements PreferredSizeWidget {
         ),
       ),
       actions: [
-        if (isWide) const CarThemeToggleButton(),
         Semantics(
           label: notificationsSemantics,
           button: true,

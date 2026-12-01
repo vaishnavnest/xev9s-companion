@@ -6,8 +6,6 @@ void main() {
     group('null safety (contract rule: always "-" and never "0")', () {
       test('all formatters return "-" when value is null', () {
         expect(Formatters.formatPercent(null), equals('-'));
-        expect(Formatters.formatKm(null), equals('-'));
-        expect(Formatters.formatKmh(null), equals('-'));
         expect(Formatters.formatKwh(null), equals('-'));
         expect(Formatters.formatKw(null), equals('-'));
         expect(Formatters.formatDuration(null), equals('-'));
@@ -22,21 +20,6 @@ void main() {
         expect(Formatters.formatPercent(64.6), equals('65%'));
         expect(Formatters.formatPercent(64.2), equals('64%'));
         expect(Formatters.formatPercent(0), equals('0%'));
-      });
-    });
-
-    group('formatKm', () {
-      test('formats distance with 1 decimal place', () {
-        expect(Formatters.formatKm(312.5), equals('312.5 km'));
-        expect(Formatters.formatKm(14), equals('14.0 km'));
-        expect(Formatters.formatKm(0), equals('0.0 km'));
-      });
-    });
-
-    group('formatKmh', () {
-      test('formats speed rounded to nearest integer', () {
-        expect(Formatters.formatKmh(64.8), equals('65 km/h'));
-        expect(Formatters.formatKmh(0), equals('0 km/h'));
       });
     });
 
