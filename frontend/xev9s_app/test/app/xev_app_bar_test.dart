@@ -247,11 +247,9 @@ void main() {
       await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
 
-      // "More" bottom sheet contains Driving & Energy, Profile, and Theme Toggle
+      // "More" bottom sheet contains Driving & Energy and Profile (theme toggle moved to Preferences)
       expect(find.text('Driving & Energy'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
-      expect(find.byType(Switch), findsOneWidget);
-      expect(find.byIcon(Icons.nightlight_round), findsOneWidget);
 
       // Notification is NOT in the More bottom sheet anymore (it's in the AppBar)
       final notificationsInSheet = find.descendant(

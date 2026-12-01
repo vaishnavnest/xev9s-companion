@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xev9s_app/core/network/api_exception.dart';
 import 'package:xev9s_app/core/network/error_codes.dart';
 import 'package:xev9s_app/core/providers.dart';
+import 'package:xev9s_app/core/theme/theme_provider.dart';
 import 'package:xev9s_app/features/auth/application/auth_controller.dart';
 import 'package:xev9s_app/features/auth/domain/user_summary.dart';
 import 'package:xev9s_app/features/notifications/domain/notification_enums.dart';
@@ -180,6 +181,30 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Profile Home'), findsOneWidget);
+    });
+
+    testWidgets('appearance theme defaults to system and persists changes locally', (tester) async {
+      final repo = _FakePreferencesRepository();
+      await tester.pumpWidget(await buildApp(repo));
+      await tester.pumpAndSettle();
+
+      final ctx = tester.element(find.byType(PreferencesPage));
+      final container = ProviderScope.containerOf(ctx);
+      expect(container.read(themeModeProvider), ThemeMode.system);
+
+      final selector = find.byKey(const Key('prefs_theme_mode_selector'));
+      await tester.ensureVisible(selector);
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      expect(container.read(themeModeProvider), ThemeMode.dark);
+
+      final sp = container.read(sharedPreferencesProvider)!;
+      expect(sp.getString('xev9s_theme_mode'), 'dark');
+
+      await tester.tap(find.text('System'));
+      await tester.pumpAndSettle();
+      expect(container.read(themeModeProvider), ThemeMode.system);
+      expect(sp.getString('xev9s_theme_mode'), 'system');
     });
   });
 }

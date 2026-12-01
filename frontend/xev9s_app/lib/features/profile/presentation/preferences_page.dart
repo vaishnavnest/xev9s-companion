@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/theme/theme_provider.dart';
 import '../../../shared/widgets/async_value_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../notifications/domain/notification_enums.dart';
@@ -123,6 +124,7 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
   Widget build(BuildContext context) {
     final prefsAsync = ref.watch(preferencesProvider);
     final saveState = ref.watch(preferencesSaveStateProvider);
+    final themeMode = ref.watch(themeModeProvider);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
@@ -463,7 +465,87 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      // 3. Notifications card
+                      // 3. Appearance (Theme) card
+                      Card(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.palette_outlined,
+                                    size: 20,
+                                    color: colors.primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Appearance',
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    switch (themeMode) {
+                                      ThemeMode.system => 'System default',
+                                      ThemeMode.light => 'Light',
+                                      ThemeMode.dark => 'Dark',
+                                    },
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              SegmentedButton<ThemeMode>(
+                                key: const Key('prefs_theme_mode_selector'),
+                                segments: const [
+                                  ButtonSegment(
+                                    value: ThemeMode.system,
+                                    icon: Icon(
+                                      Icons.brightness_auto_outlined,
+                                      size: 18,
+                                    ),
+                                    label: Text('System'),
+                                  ),
+                                  ButtonSegment(
+                                    value: ThemeMode.light,
+                                    icon: Icon(
+                                      Icons.wb_sunny_outlined,
+                                      size: 18,
+                                    ),
+                                    label: Text('Light'),
+                                  ),
+                                  ButtonSegment(
+                                    value: ThemeMode.dark,
+                                    icon: Icon(
+                                      Icons.nightlight_round,
+                                      size: 18,
+                                    ),
+                                    label: Text('Dark'),
+                                  ),
+                                ],
+                                selected: {themeMode},
+                                onSelectionChanged: (sel) {
+                                  ref
+                                      .read(themeModeProvider.notifier)
+                                      .setThemeMode(sel.first);
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      // 4. Notifications card
                       Card(
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
