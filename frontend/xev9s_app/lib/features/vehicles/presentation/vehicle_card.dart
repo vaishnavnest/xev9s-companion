@@ -12,15 +12,11 @@ class VehicleCard extends StatelessWidget {
     required this.vehicle,
     required this.isSelected,
     required this.onTap,
-    this.onEditName,
-    this.onRemove,
   });
 
   final VehicleSummary vehicle;
   final bool isSelected;
   final VoidCallback onTap;
-  final VoidCallback? onEditName;
-  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -115,43 +111,6 @@ class VehicleCard extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  if (onEditName != null)
-                    IconButton(
-                      key: Key('edit_vehicle_name_${vehicle.vehicleId}'),
-                      icon: Icon(
-                        Icons.edit_outlined,
-                        size: 20,
-                        color: colors.onSurfaceVariant,
-                      ),
-                      tooltip: 'Edit nickname',
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      onPressed: onEditName,
-                    ),
-                  if (onRemove != null) ...[
-                    const SizedBox(width: 4),
-                    IconButton(
-                      key: Key('remove_vehicle_${vehicle.vehicleId}'),
-                      icon: Icon(
-                        Icons.delete_outline,
-                        size: 20,
-                        color: colors.error,
-                      ),
-                      tooltip: 'Remove vehicle',
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      onPressed: onRemove,
-                    ),
-                  ],
-                  const SizedBox(width: 6),
                   if (isSelected)
                     Container(
                       width: 28,
