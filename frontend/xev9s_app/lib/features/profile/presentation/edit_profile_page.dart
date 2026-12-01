@@ -56,6 +56,18 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     return discard;
   }
 
+  Future<void> _handleBack() async {
+    if (_isDirty && !_allowLeave) {
+      final discard = await _confirmDiscard();
+      if (!discard || !mounted) return;
+    }
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/profile');
+    }
+  }
+
   Future<void> _handleSave() async {
     final saveState = ref.read(profileSaveStateProvider);
     if (saveState.isSaving) return;
@@ -99,25 +111,6 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Edit profile'),
-          leading: IconButton(
-            key: const Key('edit_profile_back_btn'),
-            icon: const Icon(Icons.arrow_back),
-            tooltip: 'Back',
-            onPressed: () async {
-              if (_isDirty && !_allowLeave) {
-                final discard = await _confirmDiscard();
-                if (!discard || !context.mounted) return;
-              }
-              if (context.canPop()) {
-                context.pop();
-              } else {
-                context.go('/profile');
-              }
-            },
-          ),
-        ),
         body: AsyncValueView<UserProfile>(
           value: profileAsync,
           onRetry: () => ref.read(profileProvider.notifier).refresh(),
@@ -143,78 +136,164 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (bannerError != null) ...[
-                          Container(
-                            key: const Key('edit_profile_error_banner'),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: colors.errorContainer,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              bannerError,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: colors.onErrorContainer,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-                        TextFormField(
-                          key: const Key('edit_profile_name_field'),
-                          controller: _nameController,
-                          enabled: !saveState.isSaving,
-                          maxLength: AppConstants.maxNameLength,
-                          textInputAction: TextInputAction.done,
-                          decoration: InputDecoration(
-                            labelText: 'Name',
-                            border: const OutlineInputBorder(),
-                            errorText: fieldError,
-                          ),
-                          validator: Validators.profileName,
-                          onChanged: (_) {
-                            if (saveState.error != null) {
-                              ref
-                                  .read(profileProvider.notifier)
-                                  .clearSaveError();
-                            }
-                            setState(() {});
-                          },
-                          onFieldSubmitted: (_) {
-                            if (canSubmit) _handleSave();
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          key: const Key('edit_profile_email_field'),
-                          initialValue: profile.email,
-                          readOnly: true,
-                          enabled: false,
-                          decoration: const InputDecoration(
-                            labelText: 'Email',
-                            helperText: "Email can't be changed",
-                            prefixIcon: Icon(Icons.lock_outline),
-                            border: OutlineInputBorder(),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            key: const Key('edit_profile_back_btn'),
+                            onPressed: _handleBack,
+                            icon: const Icon(Icons.arrow_back, size: 18),
+                            label: const Text('Back to Profile'),
                           ),
                         ),
-                        const SizedBox(height: 24),
-                        Semantics(
-                          button: true,
-                          label: 'Save profile',
-                          child: SizedBox(
-                            height: 48,
-                            child: FilledButton(
-                              key: const Key('edit_profile_save_btn'),
-                              onPressed: canSubmit ? _handleSave : null,
-                              child: saveState.isSaving
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                        const SizedBox(height: 8),
+                        Card(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 48,
+                                      height: 48,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: colors.primaryContainer
+                                            .withValues(alpha: 0.45),
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: colors.primary,
+                                          width: 1.5,
+                                        ),
                                       ),
-                                    )
-                                  : const Text('Save'),
+                                      child: Text(
+                                        ProfileViewModel.initials(
+                                          _nameController.text.isNotEmpty
+                                              ? _nameController.text
+                                              : profile.name,
+                                        ),
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: colors.primary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Account details',
+                                            style: theme.textTheme.titleMedium
+                                                ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            'Update your display name',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                              color: colors.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 20),
+                                if (bannerError != null) ...[
+                                  Container(
+                                    key: const Key('edit_profile_error_banner'),
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: colors.errorContainer,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      bannerError,
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                        color: colors.onErrorContainer,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                ],
+                                TextFormField(
+                                  key: const Key('edit_profile_name_field'),
+                                  controller: _nameController,
+                                  enabled: !saveState.isSaving,
+                                  maxLength: AppConstants.maxNameLength,
+                                  textInputAction: TextInputAction.done,
+                                  decoration: InputDecoration(
+                                    labelText: 'Name',
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    errorText: fieldError,
+                                  ),
+                                  validator: Validators.profileName,
+                                  onChanged: (_) {
+                                    if (saveState.error != null) {
+                                      ref
+                                          .read(profileProvider.notifier)
+                                          .clearSaveError();
+                                    }
+                                    setState(() {});
+                                  },
+                                  onFieldSubmitted: (_) {
+                                    if (canSubmit) _handleSave();
+                                  },
+                                ),
+                                const SizedBox(height: 16),
+                                TextFormField(
+                                  key: const Key('edit_profile_email_field'),
+                                  initialValue: profile.email,
+                                  readOnly: true,
+                                  enabled: false,
+                                  decoration: InputDecoration(
+                                    labelText: 'Email',
+                                    helperText: "Email can't be changed",
+                                    prefixIcon: const Icon(Icons.lock_outline),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 24),
+                                Semantics(
+                                  button: true,
+                                  label: 'Save profile',
+                                  child: SizedBox(
+                                    height: 48,
+                                    child: FilledButton(
+                                      key: const Key('edit_profile_save_btn'),
+                                      style: FilledButton.styleFrom(
+                                        shape: const StadiumBorder(),
+                                      ),
+                                      onPressed: canSubmit ? _handleSave : null,
+                                      child: saveState.isSaving
+                                          ? const SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Text('Save'),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
