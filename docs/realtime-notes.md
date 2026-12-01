@@ -295,4 +295,5 @@ Please confirm the following contract and operational details for `/users/me` an
 3. **Allowed Threshold Range:** Confirm the allowed `lowBatteryThresholdPercent` range (`5..50` assumed).
 4. **Server-Generated Reports & Units:** Confirm whether user unit preferences affect server-generated PDF/CSV reports (assumed: no; reports remain in kilometres).
 5. **Future `PATCH /users/me` Fields:** Confirm whether `PATCH /users/me` may later accept additional editable profile fields beyond `name`.
-6. **Account Lifecycle Features:** Confirm whether email change, password change, account deletion, and vehicle removal will be added in a future phase (not implemented in UC-09).
+6. **Account Lifecycle Features:** Confirm whether email change, password change, account deletion, vehicle nickname editing, and vehicle removal will be added in a future phase (all removed / not implemented in UC-09).
+7. **Appearance / Theme Preference Scope:** Currently `ThemeMode` (`system` default, `light`, `dark`) is persisted locally on the client (`SharedPreferences` key `xev9s_theme_mode`) via the Preferences screen. Confirm whether theme preference should remain client-local or be added to `GET/PUT /users/me/preferences` later.
