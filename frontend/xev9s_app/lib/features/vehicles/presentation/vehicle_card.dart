@@ -24,6 +24,7 @@ class VehicleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
     final associationChip = switch (vehicle.associationStatus) {
       AssociationStatus.associated => const StatusChip(
@@ -53,27 +54,135 @@ class VehicleCard extends StatelessWidget {
           type: ChipStatusType.info,
           icon: Icons.cloud_off_outlined,
         ),
-      _ => null, // Unknown connectivity is hidden
+      _ => null,
     };
 
     return Card(
-      elevation: isSelected ? 3 : 1,
+      elevation: isSelected ? 2 : 0.5,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(20),
         side: isSelected
-            ? BorderSide(color: theme.colorScheme.primary, width: 2)
-            : BorderSide(color: theme.colorScheme.outlineVariant.withAlpha(80)),
+            ? BorderSide(color: colors.primary, width: 2)
+            : BorderSide(color: colors.outlineVariant.withValues(alpha: 0.6)),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(20),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Top row: status badge + edit/remove/selection indicator
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? colors.primaryContainer.withValues(alpha: 0.5)
+                          : colors.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? colors.primary
+                                : colors.onSurfaceVariant,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          isSelected ? 'Active Vehicle' : 'Standby',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: isSelected
+                                ? colors.primary
+                                : colors.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  if (onEditName != null)
+                    IconButton(
+                      key: Key('edit_vehicle_name_${vehicle.vehicleId}'),
+                      icon: Icon(
+                        Icons.edit_outlined,
+                        size: 20,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      tooltip: 'Edit nickname',
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      onPressed: onEditName,
+                    ),
+                  if (onRemove != null) ...[
+                    const SizedBox(width: 4),
+                    IconButton(
+                      key: Key('remove_vehicle_${vehicle.vehicleId}'),
+                      icon: Icon(
+                        Icons.delete_outline,
+                        size: 20,
+                        color: colors.error,
+                      ),
+                      tooltip: 'Remove vehicle',
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      onPressed: onRemove,
+                    ),
+                  ],
+                  const SizedBox(width: 6),
+                  if (isSelected)
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: colors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.check,
+                        size: 16,
+                        color: colors.onPrimary,
+                      ),
+                    )
+                  else
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: colors.outlineVariant,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              // Middle row: vehicle name/model + VIN pill on left, squircle car icon on right
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
                     child: Column(
@@ -87,89 +196,120 @@ class VehicleCard extends StatelessWidget {
                         ),
                         if (vehicle.name.trim().isNotEmpty &&
                             vehicle.name != vehicle.model) ...[
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 2),
                           Text(
                             vehicle.name,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                              color: colors.onSurfaceVariant,
                             ),
                           ),
                         ],
+                        const SizedBox(height: 8),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            Text(
+                              'VIN / ID:',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.surfaceContainerHighest
+                                    .withValues(alpha: 0.6),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                vehicle.identifier,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontFamily: 'monospace',
+                                  color: colors.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
-                  if (onEditName != null || onRemove != null || isSelected)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        if (onEditName != null)
-                          IconButton(
-                            key: Key('edit_vehicle_name_${vehicle.vehicleId}'),
-                            icon: const Icon(Icons.edit_outlined, size: 20),
-                            tooltip: 'Edit nickname',
-                            padding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints(
-                              minWidth: 32,
-                              minHeight: 32,
-                            ),
-                            onPressed: onEditName,
-                          ),
-                        if (onRemove != null) ...[
-                          if (onEditName != null) const SizedBox(width: 4),
-                          IconButton(
-                            key: Key('remove_vehicle_${vehicle.vehicleId}'),
-                            icon: Icon(
-                              Icons.delete_outline,
-                              size: 20,
-                              color: theme.colorScheme.error,
-                            ),
-                            tooltip: 'Remove vehicle',
-                            padding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints(
-                              minWidth: 32,
-                              minHeight: 32,
-                            ),
-                            onPressed: onRemove,
-                          ),
-                        ],
-                        if ((onEditName != null || onRemove != null) &&
-                            isSelected)
-                          const SizedBox(width: 6),
-                        if (isSelected)
-                          Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.check,
-                              size: 16,
-                              color: Colors.white,
-                            ),
-                          ),
-                      ],
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? colors.primaryContainer.withValues(alpha: 0.4)
+                          : colors.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isSelected
+                            ? colors.primary.withValues(alpha: 0.3)
+                            : colors.outlineVariant.withValues(alpha: 0.5),
+                      ),
                     ),
+                    child: Icon(
+                      Icons.directions_car_outlined,
+                      size: 26,
+                      color:
+                          isSelected ? colors.primary : colors.onSurfaceVariant,
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                'VIN / ID: ${vehicle.identifier}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: 'monospace',
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 12),
+              const Divider(height: 24),
+              // Bottom row: association/connectivity chips on left, state/switch prompt on right
               Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  associationChip,
-                  ?connectivityChip,
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      associationChip,
+                      ?connectivityChip,
+                    ],
+                  ),
+                  if (isSelected && vehicle.isOnline)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: colors.primary,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Ready to Drive',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    )
+                  else if (!isSelected && vehicle.isAssociated)
+                    Text(
+                      'Switch to this vehicle \u2192',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                 ],
               ),
             ],
