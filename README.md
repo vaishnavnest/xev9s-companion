@@ -405,6 +405,18 @@ The Remote Controls feature controls physical door locks (`LOCK` / `UNLOCK`) and
   - `commandResumeWindowMinutes = 5`: Maximum command age eligible for automatic session resumption.
   - `commandsPageSize = 20`: Page size for paginated command history (`/controls/history`).
 
+### 5. Profile & Preferences (UC-09) Status, Units & Mock Gateway
+
+- **Status:** Implemented (`/profile`, `/profile/edit`, `/profile/preferences`), including profile name editing (`PATCH /users/me`), notification & low-battery threshold preferences (`GET/PUT /users/me/preferences`), app-wide unit formatting, and logout with cache cleanup.
+- **How Units Work:**
+  - All domain models and API payloads remain metric (`km`, `km/h`, `kWh/100 km`, `°C`); conversions (`UnitFormatter` / `unit_conversion.dart`) happen strictly at display time.
+  - Non-sensitive unit and threshold keys (`pref_distance_unit`, `pref_temperature_unit`, `pref_low_battery_threshold`) are cached in `SharedPreferences` so startup/login renders the user's units immediately before the server responds, and are cleared on logout. The server value always wins after load.
+  - Server-generated reports (PDF/CSV) are not converted client-side (*"Reports use kilometres."*). Temperature formatting is implemented and unit-tested, with no temperature UI currently displayed.
+- **Mock Gateway Switches (`scripts/mock-gateway.js` on port `4012`):**
+  - `FAIL_PREFS_GET=1` (or header `x-fail-prefs-get: 1`): forces `GET /users/me/preferences` to return `500 INTERNAL_ERROR` to verify the *"cannot save until loaded"* guard.
+- **Constants (`AppConstants`):**
+  - `lowBatteryThresholdMin = 5`, `lowBatteryThresholdMax = 50`, `lowBatteryThresholdStep = 5`, `lowBatteryThresholdDefault = 20`, `kmPerMile = 1.609344`, `maxNameLength = 100`.
+
 ### 3. Manual Telemetry Injector (`scripts/inject.py`)
 Push specific custom telemetry states or location updates to the mock servers on demand:
 ```bash
