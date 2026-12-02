@@ -15,9 +15,56 @@ concurrency:
 
 jobs:
 
+  # 0. Detect Changed Components Once for Downstream Path-Filtered Jobs
+  changes:
+    name: Detect Changed Components
+    runs-on: ubuntu-24.04
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+      simulator: ${{ steps.filter.outputs.simulator }}
+      report_worker: ${{ steps.filter.outputs.report_worker }}
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Check changed paths
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            frontend:
+              - 'frontend/**'
+              - 'docs/openapi.yaml'
+              - '.github/workflows/ci.yml'
+            backend:
+              - 'backend/**'
+              - 'docs/openapi.yaml'
+              - 'scripts/check_coverage.py'
+              - 'scripts/check_line_limit.py'
+              - '.github/workflows/ci.yml'
+            simulator:
+              - 'simulator/**'
+              - 'scripts/check_coverage.py'
+              - 'scripts/check_line_limit.py'
+              - '.github/workflows/ci.yml'
+            report_worker:
+              - 'report-worker/**'
+              - 'scripts/check_coverage.py'
+              - 'scripts/check_line_limit.py'
+              - '.github/workflows/ci.yml'
+            infra:
+              - 'infrastructure/**'
+              - 'docker-compose.yml'
+              - '.github/workflows/ci.yml'
+
+
   # 1. Flutter Frontend Validation
   flutter-verify:
     name: Flutter Analyze & Test
+    needs: [changes]
+    if: needs.changes.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
     runs-on: ubuntu-24.04
 
     defaults:
@@ -30,18 +77,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Check if frontend changed
-        id: filter
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        with:
-          filters: |
-            frontend:
-              - 'frontend/**'
-              - 'docs/openapi.yaml'
-              - '.github/workflows/ci.yml'
-
       - name: Enforce 200-Line Limit (Changed/New Dart Files)
-        if: steps.filter.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         working-directory: ${{ github.workspace }}
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -83,7 +119,6 @@ jobs:
           echo "All changed/added Flutter Dart files are within 200 lines."
 
       - name: Setup Flutter
-        if: steps.filter.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: '3.50.0'
@@ -91,19 +126,15 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        if: steps.filter.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: flutter pub get
 
       - name: Analyze Flutter code
-        if: steps.filter.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: flutter analyze
 
       - name: Run Flutter tests with coverage
-        if: steps.filter.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: flutter test --coverage
 
       - name: Enforce 70% Line Coverage & Report Branch Coverage
-        if: steps.filter.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: |
           if [ ! -s coverage/lcov.info ]; then
             echo "Coverage report is missing or empty."
@@ -111,7 +142,7 @@ jobs:
           fi
 
           sudo apt-get update
-          sudo apt-get install -y lcov=2.0-4ubuntu2
+          sudo apt-get install -y lcov
 
           LCOV_SUMMARY=$(lcov --rc branch_coverage=1 --summary coverage/lcov.info 2>&1)
           COVERAGE=$(echo "$LCOV_SUMMARY" | sed -nE 's/.*lines[^:]*: ([0-9.]+)%.*/\1/p' | head -n 1)
@@ -141,7 +172,7 @@ jobs:
 
       - name: Upload Flutter HTML Coverage Report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && (steps.filter.outputs.frontend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main') && hashFiles('frontend/xev9s_app/coverage/html/index.html') != ''
+        if: always() && hashFiles('frontend/xev9s_app/coverage/html/index.html') != ''
         with:
           name: flutter-html-coverage-report
           path: frontend/xev9s_app/coverage/html
@@ -150,53 +181,15 @@ jobs:
   # 2. FastAPI Backend Validation
   backend-verify:
     name: FastAPI Backend Lint & Test
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
     runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-        with:
-          fetch-depth: 0
-
-      - name: Check if backend changed
-        id: filter
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        with:
-          filters: |
-            backend:
-              - 'backend/**'
-              - 'docs/openapi.yaml'
-              - '.github/workflows/ci.yml'
-
-      - name: Check backend availability
-        id: backend-check
-        if: steps.filter.outputs.backend == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
-        run: |
-          if [ -f backend/app/main.py ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-            echo "Backend application found."
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "Backend application not found. Skipping backend validation."
-          fi
-
-      - name: Verify backend requirements and tests
-        if: steps.backend-check.outputs.available == 'true'
-        run: |
-          if [ ! -f backend/requirements.txt ]; then
-            echo "backend/requirements.txt is missing."
-            exit 1
-          fi
-
-          if [ ! -d backend/tests ]; then
-            echo "backend/tests directory is missing."
-            exit 1
-          fi
-
-          echo "Backend requirements and test directories found."
 
       - name: Setup Python
-        if: steps.backend-check.outputs.available == 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
@@ -204,54 +197,31 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - name: Install Backend Dependencies
-        if: steps.backend-check.outputs.available == 'true'
         run: |
           python -m pip install -r backend/requirements.txt
           python -m pip install pytest==9.2.0 pytest-cov==7.1.0 ruff==0.17.6
 
       - name: Enforce 200-Line Limit
-        if: steps.backend-check.outputs.available == 'true'
-        run: |
-          FAILED=0
-
-          while IFS= read -r -d '' file; do
-            LINES=$(wc -l < "$file")
-
-            if [ "$LINES" -gt 200 ]; then
-              echo "$file has $LINES lines (limit is 200)"
-              FAILED=1
-            fi
-          done < <(find backend/app -name "*.py" -print0)
-
-          if [ "$FAILED" -eq 1 ]; then
-            exit 1
-          fi
-
-          echo "All backend Python files are within 200 lines."
+        run: python scripts/check_line_limit.py backend/app
 
       - name: Lint Python Code
-        if: steps.backend-check.outputs.available == 'true'
         working-directory: backend
         run: ruff check .
 
       - name: Validate FastAPI App & OpenAPI Schema
-        if: steps.backend-check.outputs.available == 'true'
         env:
           PYTHONPATH: ${{ github.workspace }}
-          MONGO_URI: mongodb://localhost:27017
-          MONGO_DB_NAME: Xev9s_db
-          JWT_SECRET: test_only_non_secret_jwt_value_32_characters_minimum # gitleaks:allow
+          MONGODB_URI: mongodb://localhost:27017
+          MONGODB_DATABASE: Xev9s_db
           JWT_SECRET_KEY: test_only_non_secret_jwt_value_32_characters_minimum # gitleaks:allow
         run: |
           python -c "from backend.app.main import app; schema = app.openapi(); print(f'FastAPI OpenAPI schema valid ({len(schema.get(\"paths\", {}))} endpoints registered)')"
 
       - name: Run Backend Tests with 70% Coverage Gate
-        if: steps.backend-check.outputs.available == 'true'
         env:
           PYTHONPATH: ${{ github.workspace }}
-          MONGO_URI: mongodb://localhost:27017
-          MONGO_DB_NAME: Xev9s_db
-          JWT_SECRET: test_only_non_secret_jwt_value_32_characters_minimum # gitleaks:allow
+          MONGODB_URI: mongodb://localhost:27017
+          MONGODB_DATABASE: Xev9s_db
           JWT_SECRET_KEY: test_only_non_secret_jwt_value_32_characters_minimum # gitleaks:allow
         run: |
           pytest backend/tests \
@@ -261,33 +231,11 @@ jobs:
             --cov-report=html:htmlcov \
             --cov-report=json:coverage.json \
             -v
-
-          python - <<'EOF'
-          import json, os
-          totals = json.load(open("coverage.json"))["totals"]
-          num_stmt = totals.get("num_statements", 0)
-          cov_lines = totals.get("covered_lines", 0)
-          line_cov = (cov_lines / num_stmt * 100.0) if num_stmt else 0.0
-          num_br = totals.get("num_branches", 0)
-          cov_br = totals.get("covered_branches", 0)
-          branch_cov = f"{(cov_br / num_br * 100.0):.1f}%" if num_br else "N/A"
-          summary = (
-              "### FastAPI Backend Coverage Summary\n"
-              f"- **Line Coverage:** {line_cov:.1f}%\n"
-              f"- **Branch Coverage:** {branch_cov}\n"
-              "- **Required Line Threshold:** 70.0%\n"
-          )
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-              f.write(summary)
-          if line_cov < 70.0:
-              print(f"Backend line coverage {line_cov:.1f}% is below the 70.0% threshold!")
-              raise SystemExit(1)
-          print(f"Backend coverage check passed (line={line_cov:.1f}% >= 70.0%, branch={branch_cov})")
-          EOF
+          python scripts/check_coverage.py --component "FastAPI Backend" --coverage-file coverage.json
 
       - name: Upload Backend HTML Coverage Report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.backend-check.outputs.available == 'true' && hashFiles('htmlcov/index.html') != ''
+        if: always() && hashFiles('htmlcov/index.html') != ''
         with:
           name: backend-html-coverage-report
           path: htmlcov
@@ -296,25 +244,15 @@ jobs:
   # 3. Vehicle Simulator Validation
   simulator-verify:
     name: Vehicle Simulator Lint & Test
+    needs: [changes]
+    if: needs.changes.outputs.simulator == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
     runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-        with:
-          fetch-depth: 0
-
-      - name: Check if simulator changed
-        id: filter
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        with:
-          filters: |
-            simulator:
-              - 'simulator/**'
-              - '.github/workflows/ci.yml'
 
       - name: Setup Python
-        if: steps.filter.outputs.simulator == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
@@ -322,38 +260,19 @@ jobs:
           cache-dependency-path: simulator/requirements.txt
 
       - name: Install Simulator Dependencies
-        if: steps.filter.outputs.simulator == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: |
           python -m pip install -r simulator/requirements.txt
-          python -m pip install python-dotenv pydantic pytest==9.2.0 pytest-cov==7.1.0 ruff==0.17.6
+          # pydantic is required by simulator/tests/test_charging_mqtt.py importing backend.app.schemas.charging_event
+          python -m pip install pydantic pytest==9.2.0 pytest-cov==7.1.0 ruff==0.17.6
 
       - name: Enforce 200-Line Limit
-        if: steps.filter.outputs.simulator == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
-        run: |
-          FAILED=0
-
-          while IFS= read -r -d '' file; do
-            LINES=$(wc -l < "$file")
-
-            if [ "$LINES" -gt 200 ]; then
-              echo "$file has $LINES lines (limit is 200)"
-              FAILED=1
-            fi
-          done < <(find simulator -path "simulator/tests" -prune -o -name "*.py" -print0)
-
-          if [ "$FAILED" -eq 1 ]; then
-            exit 1
-          fi
-
-          echo "All simulator Python files are within 200 lines."
+        run: python scripts/check_line_limit.py simulator --exclude-dir tests
 
       - name: Lint Python Code
-        if: steps.filter.outputs.simulator == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         working-directory: simulator
         run: ruff check .
 
       - name: Run Simulator Tests with 70% Coverage Gate
-        if: steps.filter.outputs.simulator == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         working-directory: simulator
         env:
           PYTHONPATH: ${{ github.workspace }}
@@ -371,33 +290,11 @@ jobs:
             --cov-report=html:htmlcov \
             --cov-report=json:coverage.json \
             -v
-
-          python - <<'EOF'
-          import json, os
-          totals = json.load(open("coverage.json"))["totals"]
-          num_stmt = totals.get("num_statements", 0)
-          cov_lines = totals.get("covered_lines", 0)
-          line_cov = (cov_lines / num_stmt * 100.0) if num_stmt else 0.0
-          num_br = totals.get("num_branches", 0)
-          cov_br = totals.get("covered_branches", 0)
-          branch_cov = f"{(cov_br / num_br * 100.0):.1f}%" if num_br else "N/A"
-          summary = (
-              "### Vehicle Simulator Coverage Summary\n"
-              f"- **Line Coverage:** {line_cov:.1f}%\n"
-              f"- **Branch Coverage:** {branch_cov}\n"
-              "- **Required Line Threshold:** 70.0%\n"
-          )
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-              f.write(summary)
-          if line_cov < 70.0:
-              print(f"Simulator line coverage {line_cov:.1f}% is below the 70.0% threshold!")
-              raise SystemExit(1)
-          print(f"Simulator coverage check passed (line={line_cov:.1f}% >= 70.0%, branch={branch_cov})")
-          EOF
+          python ../scripts/check_coverage.py --component "Vehicle Simulator" --coverage-file coverage.json
 
       - name: Upload Simulator HTML Coverage Report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && (steps.filter.outputs.simulator == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main') && hashFiles('simulator/htmlcov/index.html') != ''
+        if: always() && hashFiles('simulator/htmlcov/index.html') != ''
         with:
           name: simulator-html-coverage-report
           path: simulator/htmlcov
@@ -406,25 +303,15 @@ jobs:
   # 4. Report Worker Validation
   report-worker-verify:
     name: Report Worker Lint & Test
+    needs: [changes]
+    if: needs.changes.outputs.report_worker == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
     runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-        with:
-          fetch-depth: 0
-
-      - name: Check if report-worker changed
-        id: filter
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        with:
-          filters: |
-            report_worker:
-              - 'report-worker/**'
-              - '.github/workflows/ci.yml'
 
       - name: Setup Python
-        if: steps.filter.outputs.report_worker == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
@@ -432,41 +319,23 @@ jobs:
           cache-dependency-path: report-worker/requirements.txt
 
       - name: Install Report Worker Dependencies
-        if: steps.filter.outputs.report_worker == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: |
           python -m pip install -r report-worker/requirements.txt
           python -m pip install pytest==9.2.0 pytest-cov==7.1.0 ruff==0.17.6
 
       - name: Enforce 200-Line Limit
-        if: steps.filter.outputs.report_worker == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
-        run: |
-          FAILED=0
-
-          while IFS= read -r -d '' file; do
-            LINES=$(wc -l < "$file")
-
-            if [ "$LINES" -gt 200 ]; then
-              echo "$file has $LINES lines (limit is 200)"
-              FAILED=1
-            fi
-          done < <(find report-worker -maxdepth 1 -name "*.py" -print0)
-
-          if [ "$FAILED" -eq 1 ]; then
-            exit 1
-          fi
-
-          echo "All report-worker Python files are within 200 lines."
+        run: python scripts/check_line_limit.py report-worker --non-recursive
 
       - name: Lint Python Code
-        if: steps.filter.outputs.report_worker == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         working-directory: report-worker
         run: ruff check .
 
       - name: Run Report Worker Tests with 70% Coverage Gate
-        if: steps.filter.outputs.report_worker == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         working-directory: report-worker
         run: |
           pytest tests \
+            --cov=analytics \
+            --cov=energy_generator \
             --cov=generator \
             --cov=processor \
             --cov=main \
@@ -475,39 +344,17 @@ jobs:
             --cov-report=html:htmlcov \
             --cov-report=json:coverage.json \
             -v
-
-          python - <<'EOF'
-          import json, os
-          totals = json.load(open("coverage.json"))["totals"]
-          num_stmt = totals.get("num_statements", 0)
-          cov_lines = totals.get("covered_lines", 0)
-          line_cov = (cov_lines / num_stmt * 100.0) if num_stmt else 0.0
-          num_br = totals.get("num_branches", 0)
-          cov_br = totals.get("covered_branches", 0)
-          branch_cov = f"{(cov_br / num_br * 100.0):.1f}%" if num_br else "N/A"
-          summary = (
-              "### Report Worker Coverage Summary\n"
-              f"- **Line Coverage:** {line_cov:.1f}%\n"
-              f"- **Branch Coverage:** {branch_cov}\n"
-              "- **Required Line Threshold:** 70.0%\n"
-          )
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-              f.write(summary)
-          if line_cov < 70.0:
-              print(f"Report worker line coverage {line_cov:.1f}% is below the 70.0% threshold!")
-              raise SystemExit(1)
-          print(f"Report worker coverage check passed (line={line_cov:.1f}% >= 70.0%, branch={branch_cov})")
-          EOF
+          python ../scripts/check_coverage.py --component "Report Worker" --coverage-file coverage.json
 
       - name: Upload Report Worker HTML Coverage Report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && (steps.filter.outputs.report_worker == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main') && hashFiles('report-worker/htmlcov/index.html') != ''
+        if: always() && hashFiles('report-worker/htmlcov/index.html') != ''
         with:
           name: report-worker-html-coverage-report
           path: report-worker/htmlcov
 
 
-  # 4. Security Scans
+  # 5. Security Scans
   security-scan:
     name: Security Scans (Gitleaks, Semgrep, Trivy)
     runs-on: ubuntu-24.04
@@ -553,33 +400,21 @@ jobs:
             .
 
 
-  # 5. Infrastructure & IaC Validation
+  # 6. Infrastructure & IaC Validation
   infra-verify:
     name: Infrastructure Validation (Compose, Terraform, K8s)
+    needs: [changes]
+    if: needs.changes.outputs.infra == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
     runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-        with:
-          fetch-depth: 0
-
-      - name: Check if infrastructure changed
-        id: filter
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        with:
-          filters: |
-            infra:
-              - 'infrastructure/**'
-              - 'docker-compose.yml'
-              - '.github/workflows/ci.yml'
 
       - name: Validate Docker Compose Configuration
-        if: steps.filter.outputs.infra == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: docker compose config --quiet
 
       - name: Validate Terraform Formatting & Configuration
-        if: steps.filter.outputs.infra == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         working-directory: infrastructure/terraform
         run: |
           if command -v terraform >/dev/null 2>&1; then
@@ -591,7 +426,6 @@ jobs:
           fi
 
       - name: Validate Kubernetes Kustomize Manifests (when present)
-        if: steps.filter.outputs.infra == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: |
           if [ -f infrastructure/k8s/base/kustomization.yaml ]; then
             kubectl kustomize infrastructure/k8s/base > /dev/null
@@ -601,12 +435,13 @@ jobs:
           fi
 
 
-  # 6. Mandatory CI Gate
+  # 7. Mandatory CI Gate
   ci-gate:
     name: Mandatory CI Gate
     runs-on: ubuntu-24.04
 
     needs:
+      - changes
       - flutter-verify
       - backend-verify
       - simulator-verify
@@ -620,6 +455,7 @@ jobs:
       - name: Evaluate Mandatory Checks
         env:
           BASE_REF: ${{ github.base_ref }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
           FLUTTER_RESULT: ${{ needs.flutter-verify.result }}
           BACKEND_RESULT: ${{ needs.backend-verify.result }}
           SIMULATOR_RESULT: ${{ needs.simulator-verify.result }}
@@ -628,6 +464,7 @@ jobs:
           SECURITY_RESULT: ${{ needs.security-scan.result }}
         run: |
           echo "Target base branch: $BASE_REF"
+          echo "Changes detection result: $CHANGES_RESULT"
           echo "Flutter result: $FLUTTER_RESULT"
           echo "Backend result: $BACKEND_RESULT"
           echo "Simulator result: $SIMULATOR_RESULT"
@@ -654,6 +491,7 @@ jobs:
             fi
           }
 
+          check_job "Change detection" "$CHANGES_RESULT" "true"
           check_job "Flutter checks" "$FLUTTER_RESULT" "$FULL_RUN"
           check_job "Backend checks" "$BACKEND_RESULT" "$FULL_RUN"
           check_job "Simulator checks" "$SIMULATOR_RESULT" "$FULL_RUN"

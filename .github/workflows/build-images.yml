@@ -18,24 +18,9 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
-  # 0. Record Build Start Time
-  build-init:
-    name: Initialize Build Metadata
-    runs-on: ubuntu-24.04
-    outputs:
-      start_epoch: ${{ steps.ts.outputs.start_epoch }}
-      start_iso: ${{ steps.ts.outputs.start_iso }}
-    steps:
-      - name: Record UTC Start Timestamp
-        id: ts
-        run: |
-          echo "start_epoch=$(date -u +%s)" >> "$GITHUB_OUTPUT"
-          echo "start_iso=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-
   # 1. Build, Scan & Publish the 4 Application Container Images
   build-and-publish-images:
     name: Build & Scan Image - ${{ matrix.image_name }}
-    needs: [build-init]
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -96,8 +81,8 @@ jobs:
             ${{ steps.meta.outputs.tags }}
             ${{ matrix.image_name }}:scan-${{ github.sha }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.image_name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image_name }}
 
       - name: Generate SBOM with Syft
         uses: anchore/sbom-action@f325610c9f50a54015d37c8d16cb3b0e2c8f4de0 # v0.18.0
@@ -132,7 +117,17 @@ jobs:
         run: |
           while IFS= read -r tag; do
             if [ -n "$tag" ]; then
-              docker push "$tag"
+              for attempt in 1 2 3; do
+                if docker push "$tag"; then
+                  break
+                fi
+                if [ "$attempt" -eq 3 ]; then
+                  echo "Failed to push $tag after 3 attempts"
+                  exit 1
+                fi
+                echo "docker push $tag failed (attempt $attempt/3); retrying in 5s..."
+                sleep 5
+              done
             fi
           done <<< "$TAGS"
           FIRST_TAG=$(echo "$TAGS" | head -n 1)
@@ -187,7 +182,6 @@ jobs:
   # 2. Compile and Publish Flutter Android APK Release Artefact
   build-android-apk:
     name: Build Flutter Android APK
-    needs: [build-init]
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -202,6 +196,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: 'gradle'
 
       - name: Set up Flutter SDK
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -234,14 +229,16 @@ jobs:
     name: Publish Release Build Report
     runs-on: ubuntu-24.04
     needs:
-      - build-init
       - build-and-publish-images
       - build-android-apk
     if: always()
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
       - name: Download Image Metadata Artefacts
-        uses: actions/download-artifact@fa0a91b85d409b4e23978717114b11b7f595e7a7 # v4.1.8
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: build-meta-*
           path: build-meta
@@ -256,127 +253,11 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           COMMIT_SHA: ${{ github.sha }}
           GIT_REF: ${{ github.ref_name }}
-          START_EPOCH: ${{ needs.build-init.outputs.start_epoch }}
-          START_ISO: ${{ needs.build-init.outputs.start_iso }}
           ACTOR: ${{ github.actor }}
           EVENT_NAME: ${{ github.event_name }}
-          REGISTRY: ${{ env.REGISTRY }}
           REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 - <<'EOF'
-          import glob
-          import json
-          import os
-          import time
-          import urllib.error
-          import urllib.request
-
-          end_epoch = int(time.time())
-          start_epoch = int(os.environ.get("START_EPOCH") or end_epoch)
-          duration_s = max(0, end_epoch - start_epoch)
-          mins, secs = divmod(duration_s, 60)
-
-          meta_files = sorted(glob.glob("build-meta/build-meta-*.json"))
-          images = []
-          for path in meta_files:
-              with open(path, encoding="utf-8") as f:
-                  images.append(json.load(f))
-
-          check_runs = []
-          repo = os.environ["REPOSITORY"]
-          sha = os.environ["COMMIT_SHA"]
-          req = urllib.request.Request(
-              f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs?per_page=100",
-              headers={
-                  "Accept": "application/vnd.github+json",
-                  "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
-                  "User-Agent": "xev9s-build-report",
-              },
-          )
-          try:
-              with urllib.request.urlopen(req, timeout=10) as resp:
-                  data = json.loads(resp.read().decode("utf-8"))
-                  for cr in data.get("check_runs", []):
-                      check_runs.append({
-                          "name": cr.get("name"),
-                          "status": cr.get("status"),
-                          "conclusion": cr.get("conclusion") or "in_progress",
-                      })
-          except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-              check_runs.append({"name": "Check-run lookup", "status": "unavailable", "conclusion": str(exc)})
-
-          overall = (
-              "success"
-              if os.environ["CONTAINERS_RESULT"] == "success"
-              and os.environ["ANDROID_RESULT"] == "success"
-              else "failure"
-          )
-
-          report_data = {
-              "build_number": os.environ["BUILD_NUMBER"],
-              "run_id": os.environ["RUN_ID"],
-              "source_commit": sha,
-              "branch_or_ref": os.environ["GIT_REF"],
-              "start_time_utc": os.environ.get("START_ISO", ""),
-              "duration_seconds": duration_s,
-              "overall_result": overall,
-              "container_build_result": os.environ["CONTAINERS_RESULT"],
-              "android_apk_result": os.environ["ANDROID_RESULT"],
-              "images": images,
-              "commit_checks": check_runs,
-          }
-          with open("build-report.json", "w", encoding="utf-8") as f:
-              json.dump(report_data, f, indent=2)
-
-          lines = [
-              "## Consolidated Release Build & Packaging Report (PRD §4.6.3)",
-              "",
-              "| Property | Value |",
-              "|:---|:---|",
-              f"| **Build Number / Run ID** | `#{os.environ['BUILD_NUMBER']}` (`{os.environ['RUN_ID']}`) |",
-              f"| **Source Commit** | `{sha}` |",
-              f"| **Branch / Release Version** | `{os.environ['GIT_REF']}` |",
-              f"| **Start Time (UTC)** | `{os.environ.get('START_ISO', 'N/A')}` |",
-              f"| **Build Duration** | `{mins}m {secs}s` ({duration_s}s) |",
-              f"| **Triggered By** | `{os.environ['ACTOR']}` via `{os.environ['EVENT_NAME']}` |",
-              f"| **Overall Build Result** | `{overall.upper()}` (Containers: `{os.environ['CONTAINERS_RESULT']}`, Android APK: `{os.environ['ANDROID_RESULT']}`) |",
-              "",
-              "### Container Images, Digests & SBOM References",
-              "",
-              "| Image | Primary Tag | Digest | Trivy Scan | SBOM Artefact |",
-              "|:---|:---|:---|:---|:---|",
-          ]
-          for img in images:
-              primary_tag = img["tags"][0] if img.get("tags") else "N/A"
-              lines.append(
-                  f"| `{img['image_name']}` | `{primary_tag}` | `{img['digest']}` | {img['trivy_scan']} | `{img['sbom_artifact']}` (`{img['sbom_file']}`) |"
-              )
-          if not images:
-              lines.append("| _No image metadata artefacts collected_ | - | - | - | - |")
-
-          lines.extend([
-              "",
-              "### Associated CI, Test, Coverage & Security Checks on Commit",
-              "",
-              "| Check Name | Status | Conclusion |",
-              "|:---|:---|:---|",
-          ])
-          for cr in check_runs:
-              lines.append(f"| {cr['name']} | `{cr['status']}` | `{cr['conclusion']}` |")
-
-          lines.extend([
-              "",
-              "> [!NOTE]",
-              "> Unit test counts, coverage HTML/summaries, static analysis, and DAST findings are published on the corresponding commit/PR CI checks (`ci.yml`, `dast-zap.yml`, `e2e-integration.yml`). All 4 container images are built once and promoted by immutable digest to both Target 1 (Compose/LocalStack) and Target 2 (Kubernetes).",
-          ])
-
-          md = "\n".join(lines) + "\n"
-          with open("build-report.md", "w", encoding="utf-8") as f:
-              f.write(md)
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-              f.write(md)
-          EOF
+        run: python3 scripts/generate_build_report.py
 
       - name: Upload Consolidated Build Report Artefact
         uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0

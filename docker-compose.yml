@@ -51,8 +51,8 @@ services:
     environment:
       MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/?replicaSet=rs0}
       MONGODB_DATABASE: ${MONGODB_DATABASE:-Xev9s_db}
-      JWT_SECRET_KEY: dev_secret_key_minimum_32_characters_for_xev9s_auth
-      VEHICLE_PAIRING_PEPPER: dev_vehicle_pairing_pepper_secret_min_32_chars
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev_secret_key_minimum_32_characters_for_xev9s_auth}
+      VEHICLE_PAIRING_PEPPER: ${VEHICLE_PAIRING_PEPPER:-dev_vehicle_pairing_pepper_secret_min_32_chars}
       MQTT_BROKER_HOST: mosquitto
       MQTT_BROKER_PORT: 1884
       AWS_ENDPOINT_URL: http://localstack:4566
@@ -66,8 +66,6 @@ services:
         condition: service_healthy
       mosquitto:
         condition: service_started
-      localstack:
-        condition: service_healthy
     networks:
       - xev9s-network
     healthcheck:
@@ -104,7 +102,6 @@ services:
     image: xev9s-vehicle-simulator:latest
     container_name: xev9s-simulator
     restart: unless-stopped
-    command: ["python", "mqtt_main.py", "--vehicle-id", "${VEHICLE_ID:-XEV9S000007}"]
     environment:
       VEHICLE_ID: ${VEHICLE_ID:-XEV9S000007}
       MQTT_BROKER_HOST: mosquitto

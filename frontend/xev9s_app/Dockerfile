@@ -57,6 +57,10 @@ RUN flutter build web --release \
 # Listens on port 8080 (non-privileged, no root required).
 FROM ghcr.io/nginx/nginx-unprivileged:1.30.8-alpine3.24-slim@sha256:04c98c78c1de60ddeada00d7d2207dcd146ecd07b61b9941c9a5799cfb258d28 AS runner
 
+# Upgrade Alpine OS packages (e.g., libcrypto3/libssl3) BEFORE copying web assets so apk cannot touch index.html
+USER root
+RUN apk upgrade --no-cache
+
 # Copy compiled Flutter web assets from builder stage
 COPY --from=builder --chown=nginx:nginx /app/build/web /usr/share/nginx/html
 
@@ -65,10 +69,6 @@ COPY --chown=nginx:nginx nginx.conf /etc/nginx/templates/default.conf.template
 
 ENV BACKEND_HOST=backend \
     BACKEND_PORT=8000
-
-# Upgrade Alpine OS packages (e.g., libcrypto3/libssl3) to patch fixed CVEs, then restore non-root user
-USER root
-RUN apk upgrade --no-cache
 
 # Explicitly declare non-root user so Trivy DS-0002 static check passes.
 # uid 101 (nginx) is pre-created in the nginx-unprivileged base image.
