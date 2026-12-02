@@ -22,5 +22,6 @@ def configure_security_middleware(app: FastAPI) -> None:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["Content-Disposition"],
     )
     app.middleware("http")(add_security_headers)

@@ -4,9 +4,9 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from pymongo.database import Database
-
+from analytics import parse_date_range
 from generator import generate_report_bytes
+from pymongo.database import Database
 
 logger = logging.getLogger("report-worker")
 
@@ -32,22 +32,33 @@ def _update_report_status(
     )
 
 
-def _fetch_vehicle_and_trips(
+def _fetch_report_inputs(
     database: Database,
     vehicle_id: str,
-) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Retrieve vehicle record and its completed trips from MongoDB."""
+    report_type: str,
+    start_dt: datetime | None,
+    end_dt: datetime | None,
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Retrieve vehicle record, completed trips, and charging sessions in range."""
     vehicle = database["vehicles"].find_one({"vehicle_id": vehicle_id})
     if vehicle is None:
         raise ValueError(f"Vehicle not found: {vehicle_id}")
 
-    trips = list(
-        database["trips"]
-        .find({"vehicle_id": vehicle_id})
-        .sort("started_at", -1)
-        .limit(100)
-    )
-    return vehicle, trips
+    trip_query: dict[str, Any] = {"vehicle_id": vehicle_id, "status": "completed"}
+    if start_dt is not None and end_dt is not None:
+        trip_query["started_at"] = {"$gte": start_dt, "$lt": end_dt}
+    trips = list(database["trips"].find(trip_query).sort("started_at", 1))
+
+    sessions: list[dict[str, Any]] = []
+    if report_type == "energy":
+        session_query: dict[str, Any] = {"vehicle_id": vehicle_id}
+        if start_dt is not None and end_dt is not None:
+            session_query["started_at"] = {"$gte": start_dt, "$lt": end_dt}
+        sessions = list(
+            database["charging_sessions"].find(session_query).sort("started_at", 1)
+        )
+
+    return vehicle, trips, sessions
 
 
 def process_report_job(
@@ -59,23 +70,45 @@ def process_report_job(
     """Execute a single report generation job and return the S3 object key."""
     report_id = payload.get("report_id")
     vehicle_id = payload.get("vehicle_id")
-    report_format = payload.get("format", "pdf").lower().strip()
+    report_type = str(payload.get("report_type", "trip")).lower().strip()
+    report_format = str(payload.get("format", "pdf")).lower().strip()
+    from_str = payload.get("from")
+    to_str = payload.get("to")
 
     if not report_id or not vehicle_id:
         raise ValueError("Job payload must include 'report_id' and 'vehicle_id'")
+    if report_type not in {"trip", "energy"}:
+        raise ValueError(f"Unsupported report type: {report_type}")
+    if report_format not in {"pdf", "csv"}:
+        raise ValueError(f"Unsupported report format: {report_format}")
 
-    logger.info(
-        "correlation_id=%s event=report_processing_started vehicle_id=%s format=%s",
-        report_id,
-        vehicle_id,
-        report_format,
-    )
-    _update_report_status(database, report_id, "Processing")
+    from_date, to_date, start_dt, end_dt = parse_date_range(from_str, to_str)
+
+    existing = database["reports"].find_one({"report_id": report_id})
+    if (
+        isinstance(existing, dict)
+        and existing.get("status") == "completed"
+        and existing.get("object_key")
+    ):
+        return str(existing["object_key"])
+
+    _update_report_status(database, report_id, "processing")
 
     try:
-        vehicle, trips = _fetch_vehicle_and_trips(database, vehicle_id)
-        content, content_type = generate_report_bytes(report_format, vehicle, trips)
-        object_key = f"reports/{vehicle_id}/{report_id}.{report_format}"
+        vehicle, trips, sessions = _fetch_report_inputs(
+            database, vehicle_id, report_type, start_dt, end_dt
+        )
+        content, content_type = generate_report_bytes(
+            report_format,
+            vehicle,
+            trips,
+            report_type=report_type,
+            sessions=sessions,
+            from_date=from_date.isoformat() if from_date else None,
+            to_date=to_date.isoformat() if to_date else None,
+        )
+        file_name = f"{report_id}.{report_format}"
+        object_key = f"reports/{vehicle_id}/{file_name}"
 
         s3_client.put_object(
             Bucket=bucket_name,
@@ -87,20 +120,18 @@ def process_report_job(
         _update_report_status(
             database,
             report_id,
-            "Completed",
+            "completed",
             {
                 "vehicle_id": vehicle_id,
+                "report_type": report_type,
                 "format": report_format,
                 "object_key": object_key,
+                "content_type": content_type,
+                "file_name": file_name,
+                "file_size_bytes": len(content),
                 "completed_at": datetime.now(UTC),
                 "failure_reason": None,
             },
-        )
-        logger.info(
-            "correlation_id=%s event=report_completed object_key=%s bytes=%d",
-            report_id,
-            object_key,
-            len(content),
         )
         return object_key
 
@@ -108,16 +139,13 @@ def process_report_job(
         _update_report_status(
             database,
             report_id,
-            "Failed",
+            "failed",
             {
                 "vehicle_id": vehicle_id,
+                "report_type": report_type,
                 "format": report_format,
                 "failure_reason": str(exc),
             },
         )
-        logger.error(
-            "correlation_id=%s event=report_failed reason=%s",
-            report_id,
-            str(exc),
-        )
+        logger.error("correlation_id=%s event=report_failed reason=%s", report_id, exc)
         raise
