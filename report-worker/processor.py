@@ -1,7 +1,8 @@
-"""Report job processor: reads MongoDB data, generates files, uploads to S3."""
+"""Report job processor: reads MongoDB data, generates files, stores to S3 or local PV."""
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from analytics import parse_date_range
@@ -17,7 +18,7 @@ def _update_report_status(
     status: str,
     extra_fields: dict[str, Any] | None = None,
 ) -> None:
-    """Update report job status and metadata in MongoDB."""
+    """Update report job status and metadata in MongoDB using lowercase OpenAPI statuses."""
     update_doc: dict[str, Any] = {
         "status": status,
         "updated_at": datetime.now(UTC),
@@ -61,13 +62,38 @@ def _fetch_report_inputs(
     return vehicle, trips, sessions
 
 
+def _persist_report_bytes(
+    object_key: str,
+    content: bytes,
+    content_type: str,
+    s3_client: Any = None,
+    bucket_name: str = "",
+    local_dir: str | Path | None = None,
+) -> None:
+    """Write report bytes to local PV directory (K8s) or S3 bucket (LocalStack)."""
+    if local_dir is not None:
+        target = Path(local_dir) / object_key
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
+        return
+    if s3_client is None or not bucket_name:
+        raise ValueError("Either local_dir or (s3_client and bucket_name) must be provided")
+    s3_client.put_object(
+        Bucket=bucket_name,
+        Key=object_key,
+        Body=content,
+        ContentType=content_type,
+    )
+
+
 def process_report_job(
     payload: dict[str, Any],
     database: Database,
-    s3_client: Any,
-    bucket_name: str,
+    s3_client: Any = None,
+    bucket_name: str = "",
+    local_dir: str | Path | None = None,
 ) -> str:
-    """Execute a single report generation job and return the S3 object key."""
+    """Execute a single report generation job and return the relative object key."""
     report_id = payload.get("report_id")
     vehicle_id = payload.get("vehicle_id")
     report_type = str(payload.get("report_type", "trip")).lower().strip()
@@ -116,6 +142,9 @@ def process_report_job(
             Body=content,
             ContentType=content_type,
         )
+        content, content_type = generate_report_bytes(report_format, vehicle, trips, report_type)
+        object_key = f"reports/{vehicle_id}/{report_id}.{report_format}"
+        _persist_report_bytes(object_key, content, content_type, s3_client, bucket_name, local_dir)
 
         _update_report_status(
             database,

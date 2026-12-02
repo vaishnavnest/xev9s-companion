@@ -1,4 +1,4 @@
-"""Unit tests for report-worker job processing and SQS polling."""
+"""Unit tests for report-worker job processing, SQS polling, and local PV mode."""
 
 import json
 from datetime import UTC, datetime
@@ -64,8 +64,8 @@ def test_process_report_job_all_combinations(report_type, fmt):
             "to": "2026-11-25",
         },
         db,
-        s3_client,
-        "xev9s-reports",
+        s3_client=s3_client,
+        bucket_name="xev9s-reports",
     )
 
     assert key == f"reports/XEV-DEMO-001/rep-101.{fmt}"
@@ -134,3 +134,33 @@ def test_poll_once_deletes_on_success_and_keeps_on_failure():
     sqs_client.delete_message.assert_called_once_with(
         QueueUrl=worker_main.REPORT_QUEUE_URL, ReceiptHandle="rh-ok"
     )
+
+
+def test_poll_local_once_writes_to_pv_without_aws(tmp_path):
+    vehicle = {"vehicle_id": "XEV-DEMO-002", "model": "XEV 9S"}
+    db = _make_mock_database(vehicle, [])
+    db["reports"].find_one_and_update.side_effect = [
+        {
+            "report_id": "rep-local-1",
+            "vehicle_id": "XEV-DEMO-002",
+            "report_type": "trip",
+            "format": "csv",
+        },
+        None,
+    ]
+
+    processed = worker_main.poll_local_once(db, local_dir=str(tmp_path))
+
+    assert processed == 1
+    out_file = tmp_path / "reports" / "XEV-DEMO-002" / "rep-local-1.csv"
+    assert out_file.exists()
+    assert b"XEV-DEMO-002" in out_file.read_bytes()
+    last_update = db["reports"].update_one.call_args_list[-1].args[1]["$set"]
+    assert last_update["status"] == "completed"
+
+
+def test_handle_shutdown_stops_loop():
+    worker_main.running = True
+    worker_main.handle_shutdown(signal.SIGTERM, None)
+    assert worker_main.running is False
+    worker_main.running = True
