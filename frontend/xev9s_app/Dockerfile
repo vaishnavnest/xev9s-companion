@@ -66,6 +66,10 @@ COPY --chown=nginx:nginx nginx.conf /etc/nginx/templates/default.conf.template
 ENV BACKEND_HOST=backend \
     BACKEND_PORT=8000
 
+# Upgrade Alpine OS packages (e.g., libcrypto3/libssl3) to patch fixed CVEs, then restore non-root user
+USER root
+RUN apk upgrade --no-cache
+
 # Explicitly declare non-root user so Trivy DS-0002 static check passes.
 # uid 101 (nginx) is pre-created in the nginx-unprivileged base image.
 USER nginx
