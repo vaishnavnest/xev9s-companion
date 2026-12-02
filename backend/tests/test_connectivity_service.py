@@ -2,14 +2,13 @@ from datetime import UTC, datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 import pytest
-from pymongo.errors import PyMongoError
-
 from backend.app.core.exceptions import VehicleNotActiveError
 from backend.app.repositories.connectivity_repository import ConnectivityStatus
 from backend.app.services.connectivity_service import (
     ConnectivityService,
     ConnectivityTransition,
 )
+from pymongo.errors import PyMongoError
 
 
 @pytest.fixture

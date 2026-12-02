@@ -2,9 +2,6 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request
-from pymongo.errors import PyMongoError
-
 from backend.app.communication.mqtt_command_handler import MQTTCommandHandler
 from backend.app.communication.mqtt_subscriber import MQTTSubscriber
 from backend.app.communication.websocket_manager import WebSocketManager
@@ -44,6 +41,8 @@ from backend.app.services.trip_runtime import (
     create_trip_notification_callback,
     create_trip_runtime,
 )
+from fastapi import FastAPI, HTTPException, Request
+from pymongo.errors import PyMongoError
 
 logger = logging.getLogger(__name__)
 

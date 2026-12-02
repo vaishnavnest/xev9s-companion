@@ -3,7 +3,6 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
-
 from backend.app.services.geocoding_service import GeocodingService
 from backend.app.services.location_service import LocationService
 

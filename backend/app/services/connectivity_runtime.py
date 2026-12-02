@@ -2,8 +2,6 @@ import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from pymongo.database import Database
-
 from backend.app.repositories.connectivity_repository import ConnectivityRepository
 from backend.app.services.connectivity_monitor import ConnectivityMonitor
 from backend.app.services.connectivity_service import (
@@ -12,6 +10,7 @@ from backend.app.services.connectivity_service import (
     ConnectivityTransition,
 )
 from backend.app.services.notification_service import NotificationService
+from pymongo.database import Database
 
 logger = logging.getLogger(__name__)
 

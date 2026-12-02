@@ -2,9 +2,6 @@ from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from backend.app.core.dependencies import get_current_user
 from backend.app.core.exceptions import (
     VehicleAccessDeniedError,
@@ -13,6 +10,8 @@ from backend.app.core.exceptions import (
 from backend.app.routes import location as location_routes
 from backend.app.schemas.location import VehicleLocationResponse
 from backend.app.services.connectivity_service import ConnectivityService
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture

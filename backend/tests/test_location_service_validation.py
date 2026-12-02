@@ -2,7 +2,6 @@ from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 import pytest
-
 from backend.app.core.exceptions import (
     VehicleAccessDeniedError,
     VehicleNotActiveError,

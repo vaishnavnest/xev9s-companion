@@ -1,5 +1,3 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-
 from backend.app.core.dependencies import get_current_user
 from backend.app.core.exceptions import (
     VehicleAccessDeniedError,
@@ -12,6 +10,7 @@ from backend.app.schemas.location import VehicleLocationResponse
 from backend.app.services.connectivity_service import ConnectivityService
 from backend.app.services.geocoding_service import GeocodingService
 from backend.app.services.location_service import LocationService
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 router = APIRouter(prefix="/vehicles", tags=["Vehicle Location"])
 

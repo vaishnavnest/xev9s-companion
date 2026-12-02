@@ -2,7 +2,6 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
-
 from backend.app.core.exceptions import VehicleOfflineError
 from backend.app.repositories.connectivity_repository import ConnectivityStatus
 from backend.app.repositories.vehicle_repository_helpers import (

@@ -1,7 +1,6 @@
 import importlib
 
 import pytest
-
 from backend.app.core import command_config, connectivity_config
 
 

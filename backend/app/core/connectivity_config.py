@@ -1,8 +1,7 @@
 import os
 
-from dotenv import load_dotenv
-
 from backend.app.core.command_config import VEHICLE_ONLINE_TIMEOUT_SECONDS
+from dotenv import load_dotenv
 
 load_dotenv()
 

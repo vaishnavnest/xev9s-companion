@@ -3,8 +3,6 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from pymongo.errors import PyMongoError
-
 from backend.app.main import lifespan
 from backend.app.repositories.connectivity_repository import ConnectivityStatus
 from backend.app.services.connectivity_monitor import ConnectivityMonitor
@@ -12,6 +10,7 @@ from backend.app.services.connectivity_service import (
     ConnectivityResult,
     ConnectivityTransition,
 )
+from pymongo.errors import PyMongoError
 
 
 def _offline_result(vehicle_id: str) -> ConnectivityResult:

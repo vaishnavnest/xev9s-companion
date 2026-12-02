@@ -3,11 +3,10 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
-from pymongo.errors import PyMongoError
-
 from backend.app.core.exceptions import VehicleNotActiveError
 from backend.app.schemas.telemetry import TelemetryPayload
 from backend.app.services.telemetry_service import TelemetryService
+from pymongo.errors import PyMongoError
 
 
 def _make_payload() -> TelemetryPayload:

@@ -4,8 +4,6 @@ from collections.abc import Callable
 from contextlib import suppress
 from datetime import UTC, datetime
 
-from pymongo.errors import PyMongoError
-
 from backend.app.core.connectivity_config import (
     CONNECTIVITY_MONITOR_INTERVAL_SECONDS,
 )
@@ -14,6 +12,7 @@ from backend.app.services.connectivity_service import (
     ConnectivityService,
     ConnectivityTransition,
 )
+from pymongo.errors import PyMongoError
 
 logger = logging.getLogger(__name__)
 

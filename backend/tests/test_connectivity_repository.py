@@ -2,13 +2,12 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
-from pymongo import ReturnDocument
-from pymongo.errors import PyMongoError
-
 from backend.app.repositories.connectivity_repository import (
     ConnectivityRepository,
     ConnectivityStatus,
 )
+from pymongo import ReturnDocument
+from pymongo.errors import PyMongoError
 
 
 @pytest.fixture

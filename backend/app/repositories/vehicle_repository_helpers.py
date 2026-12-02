@@ -1,8 +1,7 @@
 from datetime import UTC, datetime
 
-from bson import ObjectId
-
 from backend.app.core.connectivity_config import CONNECTIVITY_TIMEOUT_SECONDS
+from bson import ObjectId
 
 
 def validate_user_object_id(user_id: str) -> ObjectId:
