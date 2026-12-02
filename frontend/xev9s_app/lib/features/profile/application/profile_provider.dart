@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/network/api_exception.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/profile_repository.dart';
@@ -56,8 +58,8 @@ class ProfileSaveStateNotifier extends Notifier<ProfileSaveState> {
 
 final profileSaveStateProvider =
     NotifierProvider<ProfileSaveStateNotifier, ProfileSaveState>(
-  ProfileSaveStateNotifier.new,
-);
+      ProfileSaveStateNotifier.new,
+    );
 
 /// Manages the authenticated user's profile (`GET /users/me`, `PATCH /users/me`).
 class ProfileNotifier extends AsyncNotifier<UserProfile> {
@@ -110,8 +112,7 @@ class ProfileNotifier extends AsyncNotifier<UserProfile> {
   }
 }
 
-final profileProvider =
-    AsyncNotifierProvider<ProfileNotifier, UserProfile>(
+final profileProvider = AsyncNotifierProvider<ProfileNotifier, UserProfile>(
   ProfileNotifier.new,
   retry: (_, _) => null,
 );

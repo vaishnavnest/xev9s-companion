@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart' hide LockState;
+
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/unit_formatter.dart';
@@ -27,8 +28,8 @@ class DashboardViewModel {
   // Header values
   String get displayName =>
       status.name != null && status.name!.trim().isNotEmpty
-          ? status.name!
-          : (status.model ?? 'XEV 9S');
+      ? status.name!
+      : (status.model ?? 'XEV 9S');
 
   String get modelName => status.model ?? 'XEV 9S';
 
@@ -67,8 +68,8 @@ class DashboardViewModel {
 
   ChipStatusType get connectivityType =>
       status.connectivity == ConnectivityStatus.online
-          ? ChipStatusType.success
-          : ChipStatusType.error;
+      ? ChipStatusType.success
+      : ChipStatusType.error;
 
   // Battery card
   String get batteryPercentDisplay =>
@@ -79,8 +80,9 @@ class DashboardViewModel {
   String get batteryRangeDisplay =>
       formatter.formatRange(status.range?.estimatedKm);
 
-  double get batteryProgressFraction =>
-      status.battery?.percent != null ? (status.battery!.percent! / 100.0) : 0.0;
+  double get batteryProgressFraction => status.battery?.percent != null
+      ? (status.battery!.percent! / 100.0)
+      : 0.0;
 
   BatteryLevel get effectiveBatteryLevel =>
       status.effectiveBatteryLevelForThreshold(lowBatteryThresholdPercent);
@@ -122,10 +124,9 @@ class DashboardViewModel {
     }
   }
 
-  IconData get lockStateIcon =>
-      status.lockState == LockState.locked
-          ? Icons.lock_outline_rounded
-          : Icons.lock_open_rounded;
+  IconData get lockStateIcon => status.lockState == LockState.locked
+      ? Icons.lock_outline_rounded
+      : Icons.lock_open_rounded;
 
   String get preconditioningDisplay {
     switch (status.preconditioningState) {
@@ -167,7 +168,8 @@ class DashboardViewModel {
   String get relativeLastUpdated =>
       Formatters.formatRelative(status.lastUpdatedAt, clock: clock);
 
-  String get exactLastUpdated => Formatters.formatDateTime(status.lastUpdatedAt);
+  String get exactLastUpdated =>
+      Formatters.formatDateTime(status.lastUpdatedAt);
 
   String get staleBannerMessage =>
       'Offline - showing last known data from $relativeLastUpdated';

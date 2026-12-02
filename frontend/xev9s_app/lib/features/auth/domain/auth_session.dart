@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+
 import 'user_summary.dart';
 
 /// Active authentication session tokens and authenticated user summary.
@@ -18,10 +19,14 @@ class AuthSession extends Equatable {
   final UserSummary user;
 
   factory AuthSession.fromJson(Map<String, dynamic> json) {
-    final accessToken = (json['accessToken'] ?? json['access_token']) as String?;
-    final refreshToken = (json['refreshToken'] ?? json['refresh_token']) as String?;
-    final expiresIn = ((json['expiresIn'] ?? json['expires_in']) as num?)?.toInt();
-    final tokenType = (json['tokenType'] ?? json['token_type']) as String? ?? 'Bearer';
+    final accessToken =
+        (json['accessToken'] ?? json['access_token']) as String?;
+    final refreshToken =
+        (json['refreshToken'] ?? json['refresh_token']) as String?;
+    final expiresIn = ((json['expiresIn'] ?? json['expires_in']) as num?)
+        ?.toInt();
+    final tokenType =
+        (json['tokenType'] ?? json['token_type']) as String? ?? 'Bearer';
     final userJson = json['user'];
 
     if (accessToken == null || accessToken.isEmpty) {
@@ -47,13 +52,19 @@ class AuthSession extends Equatable {
   }
 
   Map<String, dynamic> toJson() => {
-        'accessToken': accessToken,
-        'refreshToken': refreshToken,
-        'expiresIn': expiresIn,
-        'tokenType': tokenType,
-        'user': user.toJson(),
-      };
+    'accessToken': accessToken,
+    'refreshToken': refreshToken,
+    'expiresIn': expiresIn,
+    'tokenType': tokenType,
+    'user': user.toJson(),
+  };
 
   @override
-  List<Object?> get props => [accessToken, refreshToken, expiresIn, tokenType, user];
+  List<Object?> get props => [
+    accessToken,
+    refreshToken,
+    expiresIn,
+    tokenType,
+    user,
+  ];
 }

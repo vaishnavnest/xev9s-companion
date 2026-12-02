@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_response.dart';
@@ -114,7 +115,8 @@ class ApiTripRepository implements TripRepository {
   static Pagination _parsePagination(Map<String, dynamic> json) {
     return Pagination(
       page: (json['page'] as num?)?.toInt() ?? 1,
-      pageSize: ((json['page_size'] ?? json['pageSize']) as num?)?.toInt() ??
+      pageSize:
+          ((json['page_size'] ?? json['pageSize']) as num?)?.toInt() ??
           AppConstants.tripsPageSize,
       totalItems:
           ((json['total_items'] ?? json['totalItems']) as num?)?.toInt() ?? 0,

@@ -1,12 +1,13 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../vehicles/selected_vehicle_provider.dart';
 import '../../application/reports_provider.dart';
 import '../../domain/report.dart';
+import 'report_request_form.dart';
 
 /// Opens [ReportRequestSheet] as a bottom sheet on narrow screens (< 720px)
 /// or as a centered dialog on wider screens (>= 720px).
@@ -15,8 +16,7 @@ Future<void> showReportRequestSheet(
   required DateTime initialFrom,
   required DateTime initialTo,
 }) {
-  final width = MediaQuery.of(context).size.width;
-  if (width >= 720) {
+  if (MediaQuery.of(context).size.width >= 720) {
     return showDialog<void>(
       context: context,
       builder: (_) => Dialog(
@@ -118,9 +118,7 @@ class _ReportRequestSheetState extends ConsumerState<ReportRequestSheet> {
     final vehicleId = ref.read(selectedVehicleProvider);
     final validation = Validators.dateRange(_from, _to);
     if (validation != null) {
-      setState(() {
-        _dateValidationError = validation;
-      });
+      setState(() => _dateValidationError = validation);
       return;
     }
     if (vehicleId == null || vehicleId.isEmpty) return;
@@ -141,21 +139,18 @@ class _ReportRequestSheetState extends ConsumerState<ReportRequestSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     Navigator.of(context).pop();
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Report requested')),
-    );
+    messenger.showSnackBar(const SnackBar(content: Text('Report requested')));
     router.go('/analytics/reports');
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final requestState = ref.watch(reportRequestControllerProvider);
     final vehicleId = ref.watch(selectedVehicleProvider);
-    final dateFmt = DateFormat('d MMM yyyy');
     final isValid =
-        _dateValidationError == null && vehicleId != null && vehicleId.isNotEmpty;
+        _dateValidationError == null &&
+        vehicleId != null &&
+        vehicleId.isNotEmpty;
 
     final errorText = switch (requestState.error) {
       final AppError err => err.displayMessage,
@@ -165,121 +160,20 @@ class _ReportRequestSheetState extends ConsumerState<ReportRequestSheet> {
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Generate report',
-                  style: theme.textTheme.titleLarge,
-                ),
-              ),
-              IconButton(
-                key: const Key('report_sheet_close_btn'),
-                onPressed: requestState.isSubmitting
-                    ? null
-                    : () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close),
-                tooltip: 'Close',
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text('Report type', style: theme.textTheme.labelLarge),
-          const SizedBox(height: 8),
-          SegmentedButton<ReportType>(
-            key: const Key('report_type_selector'),
-            segments: const [
-              ButtonSegment(value: ReportType.trip, label: Text('Trip')),
-              ButtonSegment(value: ReportType.energy, label: Text('Energy')),
-            ],
-            selected: {_reportType},
-            onSelectionChanged: requestState.isSubmitting
-                ? null
-                : (sel) => setState(() => _reportType = sel.first),
-          ),
-          const SizedBox(height: 16),
-          Text('Format', style: theme.textTheme.labelLarge),
-          const SizedBox(height: 8),
-          SegmentedButton<ReportFormat>(
-            key: const Key('report_format_selector'),
-            segments: const [
-              ButtonSegment(value: ReportFormat.pdf, label: Text('PDF')),
-              ButtonSegment(value: ReportFormat.csv, label: Text('CSV')),
-            ],
-            selected: {_format},
-            onSelectionChanged: requestState.isSubmitting
-                ? null
-                : (sel) => setState(() => _format = sel.first),
-          ),
-          const SizedBox(height: 16),
-          Text('Date range', style: theme.textTheme.labelLarge),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const Key('report_date_range_btn'),
-            onPressed: requestState.isSubmitting ? null : _pickDateRange,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              alignment: Alignment.centerLeft,
-            ),
-            icon: const Icon(Icons.date_range),
-            label: Text(
-              '${dateFmt.format(_from)} - ${dateFmt.format(_to)}',
-            ),
-          ),
-          if (_dateValidationError != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              _dateValidationError!,
-              key: const Key('report_date_validation_error'),
-              style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
-            ),
-          ],
-          if (errorText != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              key: const Key('report_submit_error'),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: colors.errorContainer,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                errorText,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onErrorContainer,
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 12),
-          Text(
-            'Reports use kilometres.',
-            key: const Key('report_units_note'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            key: const Key('report_submit_btn'),
-            onPressed:
-                (!isValid || requestState.isSubmitting) ? null : _submit,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-            ),
-            child: requestState.isSubmitting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Request report'),
-          ),
-        ],
+      child: ReportRequestFormFields(
+        reportType: _reportType,
+        format: _format,
+        from: _from,
+        to: _to,
+        dateValidationError: _dateValidationError,
+        submitErrorText: errorText,
+        isSubmitting: requestState.isSubmitting,
+        isValid: isValid,
+        onReportTypeChanged: (t) => setState(() => _reportType = t),
+        onFormatChanged: (f) => setState(() => _format = f),
+        onPickDateRange: _pickDateRange,
+        onClose: () => Navigator.of(context).pop(),
+        onSubmit: _submit,
       ),
     );
   }

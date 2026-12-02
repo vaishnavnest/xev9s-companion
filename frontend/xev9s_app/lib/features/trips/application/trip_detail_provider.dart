@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/error_codes.dart';
@@ -14,10 +16,7 @@ import '../domain/trip_status.dart';
 
 /// Family key for [tripDetailProvider] and [tripRouteForMapProvider].
 class TripDetailKey extends Equatable {
-  const TripDetailKey({
-    required this.vehicleId,
-    required this.tripId,
-  });
+  const TripDetailKey({required this.vehicleId, required this.tripId});
 
   final String vehicleId;
   final String tripId;
@@ -28,13 +27,10 @@ class TripDetailKey extends Equatable {
 
 /// State representing a loaded trip detail or an explicit not-found state (404).
 class TripDetailState extends Equatable {
-  const TripDetailState._({
-    this.detail,
-    this.isNotFound = false,
-  });
+  const TripDetailState._({this.detail, this.isNotFound = false});
 
   const TripDetailState.found(TripDetail detail)
-      : this._(detail: detail, isNotFound: false);
+    : this._(detail: detail, isNotFound: false);
 
   const TripDetailState.notFound() : this._(detail: null, isNotFound: true);
 
@@ -62,8 +58,10 @@ class TripDetailNotifier extends AsyncNotifier<TripDetailState> {
     _cancelTimer();
     ref.onDispose(_cancelTimer);
 
-    ref.listen<AsyncValue<RealtimeEvent>>(realtimeEventsProvider,
-        (previous, next) {
+    ref.listen<AsyncValue<RealtimeEvent>>(realtimeEventsProvider, (
+      previous,
+      next,
+    ) {
       next.whenData((event) {
         if (event.type != RealtimeEventType.tripCompleted) return;
         if (event.vehicleId != arg.vehicleId) return;
@@ -116,7 +114,8 @@ class TripDetailNotifier extends AsyncNotifier<TripDetailState> {
       if (!ref.mounted) return;
       state = AsyncData(loaded);
 
-      final transitionedToCompleted = _wasOngoing &&
+      final transitionedToCompleted =
+          _wasOngoing &&
           loaded.detail != null &&
           loaded.detail!.status == TripStatus.completed;
 
@@ -162,16 +161,15 @@ class TripDetailNotifier extends AsyncNotifier<TripDetailState> {
 
 /// Family provider loading trip details by `(vehicleId, tripId)`.
 final tripDetailProvider =
-    AsyncNotifierProvider.family<TripDetailNotifier, TripDetailState, TripDetailKey>(
-  TripDetailNotifier.new,
-);
+    AsyncNotifierProvider.family<
+      TripDetailNotifier,
+      TripDetailState,
+      TripDetailKey
+    >(TripDetailNotifier.new);
 
 /// Derived map-ready route data computed once per [TripDetail] value.
 class TripMapRouteData extends Equatable {
-  const TripMapRouteData({
-    required this.points,
-    required this.bounds,
-  });
+  const TripMapRouteData({required this.points, required this.bounds});
 
   final List<RoutePoint> points;
   final RouteBounds? bounds;
@@ -185,14 +183,14 @@ class TripMapRouteData extends Equatable {
 /// Derived provider returning downsampled route points + bounding box for a trip.
 final tripRouteForMapProvider =
     Provider.family<TripMapRouteData?, TripDetailKey>((ref, key) {
-  final detailState = ref.watch(tripDetailProvider(key)).asData?.value;
-  final detail = detailState?.detail;
-  if (detail == null) return null;
+      final detailState = ref.watch(tripDetailProvider(key)).asData?.value;
+      final detail = detailState?.detail;
+      if (detail == null) return null;
 
-  final downsampled = downsampleRoute(
-    detail.route,
-    maxPoints: AppConstants.routeMaxRenderPoints,
-  );
-  final bounds = computeRouteBounds(downsampled);
-  return TripMapRouteData(points: downsampled, bounds: bounds);
-});
+      final downsampled = downsampleRoute(
+        detail.route,
+        maxPoints: AppConstants.routeMaxRenderPoints,
+      );
+      final bounds = computeRouteBounds(downsampled);
+      return TripMapRouteData(points: downsampled, bounds: bounds);
+    });

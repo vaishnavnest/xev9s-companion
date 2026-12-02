@@ -1,14 +1,12 @@
 import 'package:equatable/equatable.dart';
+
 import '../../vehicles/domain/vehicle_status.dart';
 import 'command_status.dart';
 import 'command_type.dart';
 
 /// Resulting vehicle state produced by a successful command.
 class CommandResultingState extends Equatable {
-  const CommandResultingState({
-    this.lockState,
-    this.preconditioningState,
-  });
+  const CommandResultingState({this.lockState, this.preconditioningState});
 
   final LockState? lockState;
   final PreconditioningState? preconditioningState;
@@ -16,11 +14,13 @@ class CommandResultingState extends Equatable {
   factory CommandResultingState.fromJson(Map<String, dynamic> json) {
     final rawLock = (json['lockState'] ?? json['lock_state']) as String?;
     final rawPrecon =
-        (json['preconditioningState'] ?? json['preconditioning_state']) as String?;
+        (json['preconditioningState'] ?? json['preconditioning_state'])
+            as String?;
     return CommandResultingState(
       lockState: rawLock != null ? LockState.fromString(rawLock) : null,
-      preconditioningState:
-          rawPrecon != null ? PreconditioningState.fromString(rawPrecon) : null,
+      preconditioningState: rawPrecon != null
+          ? PreconditioningState.fromString(rawPrecon)
+          : null,
     );
   }
 
@@ -157,13 +157,13 @@ class Command extends Equatable {
 
   @override
   List<Object?> get props => [
-        commandId,
-        vehicleId,
-        commandType,
-        status,
-        requestedAt,
-        completedAt,
-        failureReason,
-        resultingState,
-      ];
+    commandId,
+    vehicleId,
+    commandType,
+    status,
+    requestedAt,
+    completedAt,
+    failureReason,
+    resultingState,
+  ];
 }

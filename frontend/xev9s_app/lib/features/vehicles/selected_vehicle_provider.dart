@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../core/providers.dart';
 
 /// Notifier holding the currently selected vehicle ID.
@@ -44,5 +45,5 @@ class SelectedVehicleNotifier extends Notifier<String?> {
 
 final selectedVehicleProvider =
     NotifierProvider<SelectedVehicleNotifier, String?>(
-  SelectedVehicleNotifier.new,
-);
+      SelectedVehicleNotifier.new,
+    );

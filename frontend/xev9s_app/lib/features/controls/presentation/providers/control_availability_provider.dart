@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../vehicles/application/vehicle_status_provider.dart';
 import '../../../vehicles/selected_vehicle_provider.dart';
 import '../../application/command_session.dart';
@@ -16,19 +17,20 @@ final controlAvailabilityProvider = Provider<ControlAvailability>((ref) {
   final trackerMap = ref.watch(commandTrackerProvider);
 
   final session = vehicleId != null ? trackerMap[vehicleId] : null;
-  final isCommandActive = session != null &&
+  final isCommandActive =
+      session != null &&
       (session.phase == CommandPhase.submitting ||
           session.phase == CommandPhase.tracking);
 
   final activeCommand = isCommandActive
       ? (session.command ??
-          Command(
-            commandId: 'pending',
-            vehicleId: vehicleId ?? '',
-            commandType: session.lastAttemptedType ?? CommandType.unknown,
-            status: CommandStatus.submitted,
-            requestedAt: session.startedAt ?? DateTime.now(),
-          ))
+            Command(
+              commandId: 'pending',
+              vehicleId: vehicleId ?? '',
+              commandType: session.lastAttemptedType ?? CommandType.unknown,
+              status: CommandStatus.submitted,
+              requestedAt: session.startedAt ?? DateTime.now(),
+            ))
       : null;
 
   final status = statusAsync.value;

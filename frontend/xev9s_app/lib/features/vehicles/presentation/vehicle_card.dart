@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import '../../../shared/widgets/status_chip.dart';
-import '../domain/association_status.dart';
-import '../domain/vehicle_connectivity.dart';
+
 import '../domain/vehicle_summary.dart';
 import 'vehicle_switch_handshake.dart';
+import 'widgets/vehicle_card_badges.dart';
 
 /// Reusable card displaying vehicle details, association status, and connectivity.
 class VehicleCard extends StatelessWidget {
@@ -23,37 +22,6 @@ class VehicleCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    final associationChip = switch (vehicle.associationStatus) {
-      AssociationStatus.associated => const StatusChip(
-          label: 'Associated',
-          type: ChipStatusType.success,
-          icon: Icons.check_circle_outline,
-        ),
-      AssociationStatus.pending => const StatusChip(
-          label: 'Pending',
-          type: ChipStatusType.warning,
-          icon: Icons.hourglass_top_outlined,
-        ),
-      AssociationStatus.unknown => const StatusChip(
-          label: 'Unknown',
-          type: ChipStatusType.info,
-        ),
-    };
-
-    final connectivityChip = switch (vehicle.connectivity) {
-      VehicleConnectivity.online => const StatusChip(
-          label: 'Online',
-          type: ChipStatusType.success,
-          icon: Icons.cloud_done_outlined,
-        ),
-      VehicleConnectivity.offline => const StatusChip(
-          label: 'Offline',
-          type: ChipStatusType.info,
-          icon: Icons.cloud_off_outlined,
-        ),
-      _ => null,
-    };
-
     return Card(
       elevation: isSelected ? 2 : 0.5,
       shape: RoundedRectangleBorder(
@@ -70,77 +38,8 @@ class VehicleCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top row: status badge + edit/remove/selection indicator
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? colors.primaryContainer.withValues(alpha: 0.5)
-                          : colors.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? colors.primary
-                                : colors.onSurfaceVariant,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          isSelected ? 'Active Vehicle' : 'Standby',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: isSelected
-                                ? colors.primary
-                                : colors.onSurfaceVariant,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  if (isSelected)
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: colors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.check,
-                        size: 16,
-                        color: colors.onPrimary,
-                      ),
-                    )
-                  else
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: colors.outlineVariant,
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+              VehicleSelectionHeader(isSelected: isSelected),
               const SizedBox(height: 14),
-              // Middle row: vehicle name/model + VIN pill on left, squircle car icon on right
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -217,8 +116,9 @@ class VehicleCard extends StatelessWidget {
                       ),
                     ),
                     child: EvSilhouetteIcon(
-                      color:
-                          isSelected ? colors.primary : colors.onSurfaceVariant,
+                      color: isSelected
+                          ? colors.primary
+                          : colors.onSurfaceVariant,
                       accentColor: isSelected
                           ? const Color(0xFF06B6D4)
                           : colors.onSurfaceVariant.withValues(alpha: 0.6),
@@ -229,53 +129,7 @@ class VehicleCard extends StatelessWidget {
                 ],
               ),
               const Divider(height: 24),
-              // Bottom row: association/connectivity chips on left, state/switch prompt on right
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      associationChip,
-                      ?connectivityChip,
-                    ],
-                  ),
-                  if (isSelected && vehicle.isOnline)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: colors.primary,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Ready to Drive',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: colors.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    )
-                  else if (!isSelected && vehicle.isAssociated)
-                    Text(
-                      'Switch to this vehicle \u2192',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: colors.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                ],
-              ),
+              VehicleCardFooter(vehicle: vehicle, isSelected: isSelected),
             ],
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../features/profile/application/preferences_provider.dart';
 import '../../features/profile/domain/preferences.dart';
 import 'formatters.dart';

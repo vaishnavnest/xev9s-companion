@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+
 import '../../vehicles/domain/vehicle_status.dart';
 
 const _sentinel = Object();
@@ -85,14 +86,15 @@ class VehicleLocation extends Equatable {
     final double? latitude = (rawLat is num) ? rawLat.toDouble() : null;
     final double? longitude = (rawLng is num) ? rawLng.toDouble() : null;
 
-    final rawState = (json['vehicleState'] ?? json['operating_state']) as String?;
+    final rawState =
+        (json['vehicleState'] ?? json['operating_state']) as String?;
     final rawConnectivity =
         (json['connectivity_status'] ?? json['connectivityStatus']) as String?;
     final vehicleState = rawState != null && rawState.trim().isNotEmpty
         ? VehicleState.fromString(rawState)
         : (rawConnectivity?.trim().toLowerCase() == 'offline'
-            ? VehicleState.offline
-            : VehicleState.unknown);
+              ? VehicleState.offline
+              : VehicleState.unknown);
 
     DateTime? reportedAt;
     final rawReported = (json['reportedAt'] ?? json['timestamp']) as String?;
@@ -100,7 +102,8 @@ class VehicleLocation extends Equatable {
       reportedAt = DateTime.tryParse(rawReported);
     }
 
-    final isCurrent = (json['isCurrent'] ?? json['is_current']) as bool? ??
+    final isCurrent =
+        (json['isCurrent'] ?? json['is_current']) as bool? ??
         (json.containsKey('received_at') ? true : false);
 
     return VehicleLocation(
@@ -128,12 +131,12 @@ class VehicleLocation extends Equatable {
 
   @override
   List<Object?> get props => [
-        vehicleId,
-        latitude,
-        longitude,
-        description,
-        vehicleState,
-        reportedAt,
-        isCurrent,
-      ];
+    vehicleId,
+    latitude,
+    longitude,
+    description,
+    vehicleState,
+    reportedAt,
+    isCurrent,
+  ];
 }

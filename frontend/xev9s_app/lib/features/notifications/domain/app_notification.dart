@@ -1,13 +1,11 @@
 import 'package:equatable/equatable.dart';
+
 import 'notification_enums.dart';
 import 'notification_helpers.dart';
 
 /// Deep-link metadata attached to a notification (UC-08).
 class NotificationLink extends Equatable {
-  const NotificationLink({
-    required this.screen,
-    this.referenceId,
-  });
+  const NotificationLink({required this.screen, this.referenceId});
 
   final AppScreen screen;
   final String? referenceId;
@@ -18,15 +16,16 @@ class NotificationLink extends Equatable {
     final trimmedRef = rawRef?.trim();
     return NotificationLink(
       screen: AppScreen.fromApi(rawScreen),
-      referenceId:
-          (trimmedRef == null || trimmedRef.isEmpty) ? null : trimmedRef,
+      referenceId: (trimmedRef == null || trimmedRef.isEmpty)
+          ? null
+          : trimmedRef,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'screen': screen.toApi(),
-        if (referenceId != null) 'referenceId': referenceId,
-      };
+    'screen': screen.toApi(),
+    if (referenceId != null) 'referenceId': referenceId,
+  };
 
   @override
   List<Object?> get props => [screen, referenceId];
@@ -100,11 +99,12 @@ class AppNotification extends Equatable {
       throw const FormatException('Missing required field: message');
     }
 
-    final rawOccurredAt = (json['occurredAt'] ??
-            json['occurred_at'] ??
-            json['created_at'] ??
-            json['createdAt'])
-        as String?;
+    final rawOccurredAt =
+        (json['occurredAt'] ??
+                json['occurred_at'] ??
+                json['created_at'] ??
+                json['createdAt'])
+            as String?;
     if (rawOccurredAt == null || rawOccurredAt.trim().isEmpty) {
       throw const FormatException('Missing required field: occurredAt');
     }
@@ -149,27 +149,27 @@ class AppNotification extends Equatable {
   }
 
   Map<String, dynamic> toJson() => {
-        'notificationId': notificationId,
-        'vehicleId': vehicleId,
-        'type': type.toApi(),
-        'category': category.toApi(),
-        'title': title,
-        'message': message,
-        'occurredAt': occurredAt.toUtc().toIso8601String(),
-        'read': read,
-        if (link != null) 'link': link!.toJson(),
-      };
+    'notificationId': notificationId,
+    'vehicleId': vehicleId,
+    'type': type.toApi(),
+    'category': category.toApi(),
+    'title': title,
+    'message': message,
+    'occurredAt': occurredAt.toUtc().toIso8601String(),
+    'read': read,
+    if (link != null) 'link': link!.toJson(),
+  };
 
   @override
   List<Object?> get props => [
-        notificationId,
-        vehicleId,
-        type,
-        category,
-        title,
-        message,
-        occurredAt,
-        read,
-        link,
-      ];
+    notificationId,
+    vehicleId,
+    type,
+    category,
+    title,
+    message,
+    occurredAt,
+    read,
+    link,
+  ];
 }

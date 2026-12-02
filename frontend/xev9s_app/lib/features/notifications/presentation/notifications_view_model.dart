@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:intl/intl.dart';
+
 import '../application/notification_navigation.dart';
 import '../application/notifications_provider.dart';
 import '../domain/app_notification.dart';
@@ -7,12 +8,7 @@ import '../domain/notification_enums.dart';
 import '../domain/notification_helpers.dart';
 
 /// Empty state classification for the notifications list screen (UC-08).
-enum NotificationEmptyKind {
-  notEmpty,
-  none,
-  unreadOnly,
-  filtered,
-}
+enum NotificationEmptyKind { notEmpty, none, unreadOnly, filtered }
 
 /// Pure function determining which empty state to display.
 NotificationEmptyKind resolveNotificationEmptyKind({
@@ -52,10 +48,7 @@ String notificationDaySection(DateTime occurredAt, {DateTime? now}) {
 
 /// Formats a relative time string for recent notifications, falling back to
 /// [formatNotificationExactTime] when older than 7 days.
-String formatNotificationRelativeTime(
-  DateTime occurredAt, {
-  DateTime? now,
-}) {
+String formatNotificationRelativeTime(DateTime occurredAt, {DateTime? now}) {
   final reference = now ?? DateTime.now();
   final diff = reference.difference(occurredAt);
   if (diff.isNegative || diff.inSeconds < 60) {
@@ -128,8 +121,9 @@ class NotificationItemViewModel extends Equatable {
   }) {
     final isUnread = !n.read;
     final showVehicleName = vehicleCount > 1;
-    final vehicleName =
-        showVehicleName ? lookupVehicleName(vehicleNames, n.vehicleId) : null;
+    final vehicleName = showVehicleName
+        ? lookupVehicleName(vehicleNames, n.vehicleId)
+        : null;
     final typeLabel = notificationTypeLabel(n.type);
     final categoryLabel = notificationCategoryLabel(n.category);
     final relativeTime = formatNotificationRelativeTime(n.occurredAt, now: now);
@@ -173,18 +167,18 @@ class NotificationItemViewModel extends Equatable {
 
   @override
   List<Object?> get props => [
-        notificationId,
-        title,
-        message,
-        typeLabel,
-        categoryLabel,
-        severity,
-        isUnread,
-        isQuieter,
-        showVehicleName,
-        vehicleName,
-        relativeTime,
-        exactTime,
-        semanticsLabel,
-      ];
+    notificationId,
+    title,
+    message,
+    typeLabel,
+    categoryLabel,
+    severity,
+    isUnread,
+    isQuieter,
+    showVehicleName,
+    vehicleName,
+    relativeTime,
+    exactTime,
+    semanticsLabel,
+  ];
 }

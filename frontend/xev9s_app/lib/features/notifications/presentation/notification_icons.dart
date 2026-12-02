@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../domain/notification_enums.dart';
 
 /// Maps a [NotificationType] to an appropriate Material icon.

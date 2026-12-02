@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/error_codes.dart';
 import '../data/notification_repository.dart';
@@ -11,7 +13,8 @@ import 'unread_count_provider.dart';
 /// In-memory cache of recent live notifications (so tapping "View" on a live
 /// banner can still open its detail even if `GET /notifications/{id}` is not
 /// implemented on the backend).
-class LiveNotificationCacheNotifier extends Notifier<Map<String, AppNotification>> {
+class LiveNotificationCacheNotifier
+    extends Notifier<Map<String, AppNotification>> {
   @override
   Map<String, AppNotification> build() => const {};
 
@@ -21,22 +24,20 @@ class LiveNotificationCacheNotifier extends Notifier<Map<String, AppNotification
 }
 
 final liveNotificationCacheProvider =
-    NotifierProvider<LiveNotificationCacheNotifier, Map<String, AppNotification>>(
-  LiveNotificationCacheNotifier.new,
-);
+    NotifierProvider<
+      LiveNotificationCacheNotifier,
+      Map<String, AppNotification>
+    >(LiveNotificationCacheNotifier.new);
 
 /// State representing a loaded notification detail or an explicit 404 not-found state.
 class NotificationDetailState extends Equatable {
-  const NotificationDetailState._({
-    this.notification,
-    this.isNotFound = false,
-  });
+  const NotificationDetailState._({this.notification, this.isNotFound = false});
 
   const NotificationDetailState.found(AppNotification notification)
-      : this._(notification: notification, isNotFound: false);
+    : this._(notification: notification, isNotFound: false);
 
   const NotificationDetailState.notFound()
-      : this._(notification: null, isNotFound: true);
+    : this._(notification: null, isNotFound: true);
 
   final AppNotification? notification;
   final bool isNotFound;
@@ -47,7 +48,8 @@ class NotificationDetailState extends Equatable {
 
 /// AsyncNotifier family loading a single [AppNotification] directly by ID
 /// so deep links and browser reloads work independently of list pagination.
-class NotificationDetailNotifier extends AsyncNotifier<NotificationDetailState> {
+class NotificationDetailNotifier
+    extends AsyncNotifier<NotificationDetailState> {
   NotificationDetailNotifier(this.arg);
 
   final String arg;
@@ -139,9 +141,7 @@ class NotificationDetailNotifier extends AsyncNotifier<NotificationDetailState> 
 
     final optimistic = current.copyWith(read: read);
     state = AsyncData(NotificationDetailState.found(optimistic));
-    ref
-        .read(unreadCountProvider.notifier)
-        .applyOptimisticDelta(read ? -1 : 1);
+    ref.read(unreadCountProvider.notifier).applyOptimisticDelta(read ? -1 : 1);
     _syncListIfLoaded(optimistic);
 
     try {
@@ -161,7 +161,9 @@ class NotificationDetailNotifier extends AsyncNotifier<NotificationDetailState> 
 }
 
 /// Family provider for [NotificationDetailNotifier].
-final notificationDetailProvider = AsyncNotifierProvider.family<
-    NotificationDetailNotifier, NotificationDetailState, String>(
-  NotificationDetailNotifier.new,
-);
+final notificationDetailProvider =
+    AsyncNotifierProvider.family<
+      NotificationDetailNotifier,
+      NotificationDetailState,
+      String
+    >(NotificationDetailNotifier.new);

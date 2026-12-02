@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+
 import '../../../core/constants/app_constants.dart';
 import 'route_point.dart';
 
@@ -78,30 +79,17 @@ List<RoutePoint> downsampleRoute(
 }
 
 /// Date filter preset options for trip history.
-enum TripDatePreset {
-  today,
-  last7Days,
-  last30Days,
-  custom,
-}
+enum TripDatePreset { today, last7Days, last30Days, custom }
 
 /// Selected date filter range for trips.
 class TripDateRange extends Equatable {
-  const TripDateRange({
-    required this.preset,
-    this.customStart,
-    this.customEnd,
-  });
+  const TripDateRange({required this.preset, this.customStart, this.customEnd});
 
   const TripDateRange.today() : this(preset: TripDatePreset.today);
   const TripDateRange.last7Days() : this(preset: TripDatePreset.last7Days);
   const TripDateRange.last30Days() : this(preset: TripDatePreset.last30Days);
   const TripDateRange.custom(DateTime start, DateTime end)
-      : this(
-          preset: TripDatePreset.custom,
-          customStart: start,
-          customEnd: end,
-        );
+    : this(preset: TripDatePreset.custom, customStart: start, customEnd: end);
 
   final TripDatePreset preset;
   final DateTime? customStart;
@@ -132,26 +120,60 @@ class TripDateRange extends Equatable {
   switch (range.preset) {
     case TripDatePreset.today:
       startWall = DateTime.utc(wallNow.year, wallNow.month, wallNow.day);
-      endWall = DateTime.utc(wallNow.year, wallNow.month, wallNow.day, 23, 59, 59, 999);
+      endWall = DateTime.utc(
+        wallNow.year,
+        wallNow.month,
+        wallNow.day,
+        23,
+        59,
+        59,
+        999,
+      );
       break;
     case TripDatePreset.last7Days:
-      final startDay = DateTime.utc(wallNow.year, wallNow.month, wallNow.day)
-          .subtract(const Duration(days: 6));
+      final startDay = DateTime.utc(
+        wallNow.year,
+        wallNow.month,
+        wallNow.day,
+      ).subtract(const Duration(days: 6));
       startWall = startDay;
-      endWall = DateTime.utc(wallNow.year, wallNow.month, wallNow.day, 23, 59, 59, 999);
+      endWall = DateTime.utc(
+        wallNow.year,
+        wallNow.month,
+        wallNow.day,
+        23,
+        59,
+        59,
+        999,
+      );
       break;
     case TripDatePreset.last30Days:
-      final startDay = DateTime.utc(wallNow.year, wallNow.month, wallNow.day)
-          .subtract(const Duration(days: 29));
+      final startDay = DateTime.utc(
+        wallNow.year,
+        wallNow.month,
+        wallNow.day,
+      ).subtract(const Duration(days: 29));
       startWall = startDay;
-      endWall = DateTime.utc(wallNow.year, wallNow.month, wallNow.day, 23, 59, 59, 999);
+      endWall = DateTime.utc(
+        wallNow.year,
+        wallNow.month,
+        wallNow.day,
+        23,
+        59,
+        59,
+        999,
+      );
       break;
     case TripDatePreset.custom:
       final s = range.customStart ?? wallNow;
       final e = range.customEnd ?? s;
       final orderedStart = s.isAfter(e) ? e : s;
       final orderedEnd = s.isAfter(e) ? s : e;
-      startWall = DateTime.utc(orderedStart.year, orderedStart.month, orderedStart.day);
+      startWall = DateTime.utc(
+        orderedStart.year,
+        orderedStart.month,
+        orderedStart.day,
+      );
       endWall = DateTime.utc(
         orderedEnd.year,
         orderedEnd.month,

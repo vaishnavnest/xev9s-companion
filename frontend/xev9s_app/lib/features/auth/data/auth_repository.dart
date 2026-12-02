@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/providers.dart';
 import '../../../core/storage/token_storage.dart';
@@ -25,10 +26,7 @@ abstract class AuthRepository {
 
 /// Production implementation of [AuthRepository] backed by [ApiClient] and [TokenStorage].
 class ApiAuthRepository implements AuthRepository {
-  ApiAuthRepository({
-    required this.apiClient,
-    required this.tokenStorage,
-  });
+  ApiAuthRepository({required this.apiClient, required this.tokenStorage});
 
   final ApiClient apiClient;
   final TokenStorage tokenStorage;
@@ -53,10 +51,17 @@ class ApiAuthRepository implements AuthRepository {
       },
     );
 
-    final accessToken = (tokenData['access_token'] ?? tokenData['accessToken']) as String?;
-    final refreshToken = (tokenData['refresh_token'] ?? tokenData['refreshToken']) as String?;
-    final expiresIn = ((tokenData['expires_in'] ?? tokenData['expiresIn']) as num?)?.toInt() ?? 900;
-    final tokenType = (tokenData['token_type'] ?? tokenData['tokenType']) as String? ?? 'Bearer';
+    final accessToken =
+        (tokenData['access_token'] ?? tokenData['accessToken']) as String?;
+    final refreshToken =
+        (tokenData['refresh_token'] ?? tokenData['refreshToken']) as String?;
+    final expiresIn =
+        ((tokenData['expires_in'] ?? tokenData['expiresIn']) as num?)
+            ?.toInt() ??
+        900;
+    final tokenType =
+        (tokenData['token_type'] ?? tokenData['tokenType']) as String? ??
+        'Bearer';
 
     if (accessToken == null || refreshToken == null) {
       throw const FormatException('Missing required tokens in login response');
@@ -84,7 +89,11 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AuthSession> register(String name, String email, String password) async {
+  Future<AuthSession> register(
+    String name,
+    String email,
+    String password,
+  ) async {
     final trimmedName = name.trim();
     final trimmedEmail = email.trim();
 
@@ -105,12 +114,16 @@ class ApiAuthRepository implements AuthRepository {
       },
     );
 
-    final accessToken = (resp['access_token'] ?? resp['accessToken']) as String?;
-    final refreshToken = (resp['refresh_token'] ?? resp['refreshToken']) as String?;
+    final accessToken =
+        (resp['access_token'] ?? resp['accessToken']) as String?;
+    final refreshToken =
+        (resp['refresh_token'] ?? resp['refreshToken']) as String?;
 
     if (accessToken != null && refreshToken != null) {
-      final expiresIn = ((resp['expires_in'] ?? resp['expiresIn']) as num?)?.toInt() ?? 900;
-      final tokenType = (resp['token_type'] ?? resp['tokenType']) as String? ?? 'Bearer';
+      final expiresIn =
+          ((resp['expires_in'] ?? resp['expiresIn']) as num?)?.toInt() ?? 900;
+      final tokenType =
+          (resp['token_type'] ?? resp['tokenType']) as String? ?? 'Bearer';
       await tokenStorage.saveTokens(
         accessToken: accessToken,
         refreshToken: refreshToken,
@@ -135,7 +148,9 @@ class ApiAuthRepository implements AuthRepository {
 
   @override
   Future<UserSummary> currentUser({String? accessToken}) async {
-    final headers = accessToken != null ? {'Authorization': 'Bearer $accessToken'} : null;
+    final headers = accessToken != null
+        ? {'Authorization': 'Bearer $accessToken'}
+        : null;
     return apiClient.get<UserSummary>(
       '/auth/me',
       headers: headers,
@@ -155,10 +170,7 @@ class ApiAuthRepository implements AuthRepository {
       if (refreshToken != null && refreshToken.isNotEmpty) {
         await apiClient.post<void>(
           '/auth/logout',
-          body: {
-            'refresh_token': refreshToken,
-            'refreshToken': refreshToken,
-          },
+          body: {'refresh_token': refreshToken, 'refreshToken': refreshToken},
           parse: (_) {},
         );
       }

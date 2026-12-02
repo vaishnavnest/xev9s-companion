@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../shared/widgets/async_value_view.dart';
 import '../application/vehicles_controller.dart';
 import '../domain/vehicle_summary.dart';
@@ -101,8 +102,9 @@ class VehicleSwitcherContent extends ConsumerWidget {
                         title: Text(
                           v.displayName,
                           style: TextStyle(
-                            fontWeight:
-                                isSelected ? FontWeight.bold : FontWeight.normal,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
                           ),
                         ),
                         subtitle: Text(
@@ -110,7 +112,10 @@ class VehicleSwitcherContent extends ConsumerWidget {
                           style: theme.textTheme.bodySmall,
                         ),
                         trailing: isSelected
-                            ? Icon(Icons.check, color: theme.colorScheme.primary)
+                            ? Icon(
+                                Icons.check,
+                                color: theme.colorScheme.primary,
+                              )
                             : null,
                         enabled: v.isAssociated,
                         onTap: () async {
@@ -118,7 +123,8 @@ class VehicleSwitcherContent extends ConsumerWidget {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
-                                    'This vehicle is still pending association.'),
+                                  'This vehicle is still pending association.',
+                                ),
                               ),
                             );
                             return;

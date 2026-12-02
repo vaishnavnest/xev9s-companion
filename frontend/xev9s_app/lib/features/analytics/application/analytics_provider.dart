@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/utils/validators.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../vehicles/selected_vehicle_provider.dart';
@@ -31,8 +33,9 @@ class AnalyticsState extends Equatable {
     return AnalyticsState(
       query: query ?? this.query,
       summary: summary ?? this.summary,
-      refreshError:
-          clearRefreshError ? null : (refreshError ?? this.refreshError),
+      refreshError: clearRefreshError
+          ? null
+          : (refreshError ?? this.refreshError),
     );
   }
 
@@ -47,8 +50,9 @@ class AnalyticsState extends Equatable {
 class AnalyticsNotifier extends AsyncNotifier<AnalyticsState> {
   AnalyticsRepository? _repository;
   String? _currentVehicleId;
-  AnalyticsQuery _activeQuery =
-      const AnalyticsQuery.preset(AnalyticsPeriodType.week);
+  AnalyticsQuery _activeQuery = const AnalyticsQuery.preset(
+    AnalyticsPeriodType.week,
+  );
   int _requestSequence = 0;
 
   @override
@@ -83,7 +87,11 @@ class AnalyticsNotifier extends AsyncNotifier<AnalyticsState> {
 
   /// Validates and switches to a custom date range `[from, to]`.
   /// Returns a validation error message if invalid, or `null` if accepted.
-  Future<String?> setCustomRange(DateTime from, DateTime to, {DateTime? now}) async {
+  Future<String?> setCustomRange(
+    DateTime from,
+    DateTime to, {
+    DateTime? now,
+  }) async {
     final validationError = Validators.dateRange(from, to, now: now);
     if (validationError != null) {
       return validationError;
@@ -121,22 +129,14 @@ class AnalyticsNotifier extends AsyncNotifier<AnalyticsState> {
       if (seq != _requestSequence || _currentVehicleId != vehicleId) {
         return;
       }
-      state = AsyncData(
-        AnalyticsState(
-          query: query,
-          summary: summary,
-        ),
-      );
+      state = AsyncData(AnalyticsState(query: query, summary: summary));
     } catch (error, stackTrace) {
       if (seq != _requestSequence || _currentVehicleId != vehicleId) {
         return;
       }
       if (previous?.summary != null) {
         state = AsyncData(
-          previous!.copyWith(
-            query: query,
-            refreshError: error,
-          ),
+          previous!.copyWith(query: query, refreshError: error),
         );
       } else {
         state = AsyncError(error, stackTrace);
@@ -148,5 +148,5 @@ class AnalyticsNotifier extends AsyncNotifier<AnalyticsState> {
 /// Global provider for [AnalyticsNotifier]. Stays alive across in-app navigation.
 final analyticsProvider =
     AsyncNotifierProvider<AnalyticsNotifier, AnalyticsState>(
-  AnalyticsNotifier.new,
-);
+      AnalyticsNotifier.new,
+    );

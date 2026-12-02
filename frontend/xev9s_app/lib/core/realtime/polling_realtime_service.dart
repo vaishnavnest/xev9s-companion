@@ -1,16 +1,19 @@
 import 'dart:async';
+
 import 'package:flutter/widgets.dart';
+
 import '../../features/vehicles/domain/realtime_event.dart';
 import '../config/app_config.dart';
 import 'realtime_service.dart';
 
 /// Polling fallback implementation of [RealtimeService] for environments where
 /// WebSockets are unavailable or disallowed.
-class PollingRealtimeService with WidgetsBindingObserver implements RealtimeService {
-  PollingRealtimeService({
-    Duration? pollInterval,
-  }) : _pollInterval =
-            pollInterval ?? Duration(seconds: AppConfig.pollIntervalSeconds) {
+class PollingRealtimeService
+    with WidgetsBindingObserver
+    implements RealtimeService {
+  PollingRealtimeService({Duration? pollInterval})
+    : _pollInterval =
+          pollInterval ?? Duration(seconds: AppConfig.pollIntervalSeconds) {
     _registerLifecycleObserver();
   }
 

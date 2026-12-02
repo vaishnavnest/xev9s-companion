@@ -15,7 +15,8 @@ class ApiMeta extends Equatable {
   factory ApiMeta.fromJson(Map<String, dynamic> json) {
     return ApiMeta(
       requestId: json['requestId'] as String? ?? '',
-      timestamp: DateTime.tryParse(json['timestamp'] as String? ?? '') ??
+      timestamp:
+          DateTime.tryParse(json['timestamp'] as String? ?? '') ??
           DateTime.now().toUtc(),
       pagination: json['pagination'] != null
           ? Pagination.fromJson(json['pagination'] as Map<String, dynamic>)
@@ -24,10 +25,10 @@ class ApiMeta extends Equatable {
   }
 
   Map<String, dynamic> toJson() => {
-        'requestId': requestId,
-        'timestamp': timestamp.toIso8601String(),
-        if (pagination != null) 'pagination': pagination!.toJson(),
-      };
+    'requestId': requestId,
+    'timestamp': timestamp.toIso8601String(),
+    if (pagination != null) 'pagination': pagination!.toJson(),
+  };
 
   @override
   List<Object?> get props => [requestId, timestamp, pagination];
@@ -57,11 +58,11 @@ class Pagination extends Equatable {
   }
 
   Map<String, dynamic> toJson() => {
-        'page': page,
-        'pageSize': pageSize,
-        'totalItems': totalItems,
-        'totalPages': totalPages,
-      };
+    'page': page,
+    'pageSize': pageSize,
+    'totalItems': totalItems,
+    'totalPages': totalPages,
+  };
 
   @override
   List<Object?> get props => [page, pageSize, totalItems, totalPages];
@@ -69,10 +70,7 @@ class Pagination extends Equatable {
 
 /// Structured details for validation or sub-field failures.
 class ApiErrorDetail extends Equatable {
-  const ApiErrorDetail({
-    required this.field,
-    required this.issue,
-  });
+  const ApiErrorDetail({required this.field, required this.issue});
 
   final String field;
   final String issue;
@@ -84,10 +82,7 @@ class ApiErrorDetail extends Equatable {
     );
   }
 
-  Map<String, dynamic> toJson() => {
-        'field': field,
-        'issue': issue,
-      };
+  Map<String, dynamic> toJson() => {'field': field, 'issue': issue};
 
   @override
   List<Object?> get props => [field, issue];
@@ -95,12 +90,7 @@ class ApiErrorDetail extends Equatable {
 
 /// Standardized JSON response envelope across the XEV 9S Companion API.
 class ApiResponse<T> extends Equatable {
-  const ApiResponse({
-    required this.success,
-    this.data,
-    this.meta,
-    this.error,
-  });
+  const ApiResponse({required this.success, this.data, this.meta, this.error});
 
   final bool success;
   final T? data;
@@ -130,10 +120,7 @@ class ApiResponse<T> extends Equatable {
 
 /// Helper container representing paginated list results.
 class PagedResult<T> extends Equatable {
-  const PagedResult({
-    required this.items,
-    this.pagination,
-  });
+  const PagedResult({required this.items, this.pagination});
 
   final List<T> items;
   final Pagination? pagination;

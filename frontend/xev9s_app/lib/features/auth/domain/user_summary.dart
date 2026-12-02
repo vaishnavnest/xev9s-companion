@@ -27,18 +27,14 @@ class UserSummary extends Equatable {
       throw const FormatException('Missing required field: email');
     }
 
-    return UserSummary(
-      userId: userId,
-      name: name,
-      email: email,
-    );
+    return UserSummary(userId: userId, name: name, email: email);
   }
 
   Map<String, dynamic> toJson() => {
-        'userId': userId,
-        'name': name,
-        'email': email,
-      };
+    'userId': userId,
+    'name': name,
+    'email': email,
+  };
 
   @override
   List<Object?> get props => [userId, name, email];
