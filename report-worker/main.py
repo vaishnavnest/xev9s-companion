@@ -1,9 +1,9 @@
 """
 XEV 9S Background Report Worker Entrypoint.
 
-Polls Amazon SQS (LocalStack) for report generation tasks, queries MongoDB,
-generates PDF/CSV reports, uploads them to S3, and updates MongoDB status.
-Failed jobs are left unacknowledged so SQS retries and routes them to the DLQ.
+Supports two deployment modes via WORKER_MODE:
+- aws (default): Polls Amazon SQS (LocalStack), generates PDF/CSV, uploads to S3.
+- local (K8s): Zero-AWS mode; polls MongoDB for 'requested' jobs and writes to LOCAL_REPORTS_DIR.
 """
 
 import json
@@ -11,11 +11,11 @@ import logging
 import os
 import signal
 import time
+from datetime import UTC, datetime
 from typing import Any
 
-import boto3
 from botocore.exceptions import BotoCoreError, ClientError
-from pymongo import MongoClient
+from pymongo import MongoClient, ReturnDocument
 from pymongo.errors import PyMongoError
 
 from processor import process_report_job
@@ -26,6 +26,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger("report-worker")
 
+WORKER_MODE = os.getenv("WORKER_MODE", "aws").lower().strip()
+LOCAL_REPORTS_DIR = os.getenv("LOCAL_REPORTS_DIR", "/data/reports")
 AWS_ENDPOINT_URL = os.getenv("AWS_ENDPOINT_URL", "http://localstack:4566")
 AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
 REPORT_QUEUE_URL = os.getenv(
@@ -49,7 +51,9 @@ def handle_shutdown(signum: int, _frame: Any) -> None:
 
 
 def create_aws_clients() -> tuple[Any, Any]:
-    """Create boto3 SQS and S3 clients configured for LocalStack."""
+    """Create boto3 SQS and S3 clients configured for LocalStack (imported only in aws mode)."""
+    import boto3
+
     aws_kwargs = {
         "region_name": AWS_REGION,
         "endpoint_url": AWS_ENDPOINT_URL,
@@ -59,11 +63,7 @@ def create_aws_clients() -> tuple[Any, Any]:
     return boto3.client("sqs", **aws_kwargs), boto3.client("s3", **aws_kwargs)
 
 
-def poll_once(
-    sqs_client: Any,
-    s3_client: Any,
-    database: Any,
-) -> int:
+def poll_once(sqs_client: Any, s3_client: Any, database: Any) -> int:
     """Receive and process up to 5 SQS messages. Returns processed count."""
     response = sqs_client.receive_message(
         QueueUrl=REPORT_QUEUE_URL,
@@ -77,11 +77,8 @@ def poll_once(
         receipt_handle = message["ReceiptHandle"]
         try:
             payload = json.loads(message["Body"])
-            process_report_job(payload, database, s3_client, REPORT_BUCKET_NAME)
-            sqs_client.delete_message(
-                QueueUrl=REPORT_QUEUE_URL,
-                ReceiptHandle=receipt_handle,
-            )
+            process_report_job(payload, database, s3_client=s3_client, bucket_name=REPORT_BUCKET_NAME)
+            sqs_client.delete_message(QueueUrl=REPORT_QUEUE_URL, ReceiptHandle=receipt_handle)
             processed += 1
         except (json.JSONDecodeError, ValueError, KeyError, BotoCoreError, ClientError, PyMongoError) as exc:
             logger.warning(
@@ -93,25 +90,50 @@ def poll_once(
     return processed
 
 
+def poll_local_once(database: Any, local_dir: str = LOCAL_REPORTS_DIR) -> int:
+    """Claim and process up to 5 'requested' MongoDB jobs in zero-AWS local PV mode."""
+    processed = 0
+    for _ in range(5):
+        job = database["reports"].find_one_and_update(
+            {"status": "requested"},
+            {"$set": {"status": "processing", "updated_at": datetime.now(UTC)}},
+            sort=[("requested_at", 1)],
+            return_document=ReturnDocument.AFTER,
+        )
+        if job is None:
+            break
+        try:
+            process_report_job(job, database, local_dir=local_dir)
+            processed += 1
+        except (ValueError, KeyError, OSError, PyMongoError) as exc:
+            logger.warning("Local report job %s failed: %s", job.get("report_id"), exc)
+    return processed
+
+
 def main() -> None:
-    """Initialize clients and run the SQS polling loop."""
+    """Initialize clients and run the polling loop for the configured WORKER_MODE."""
     signal.signal(signal.SIGINT, handle_shutdown)
     signal.signal(signal.SIGTERM, handle_shutdown)
 
-    logger.info("Starting XEV 9S Report Worker (endpoint=%s, bucket=%s)", AWS_ENDPOINT_URL, REPORT_BUCKET_NAME)
+    logger.info("Starting XEV 9S Report Worker (mode=%s)", WORKER_MODE)
     mongo_client = MongoClient(MONGODB_URI)
     database = mongo_client[MONGODB_DATABASE]
-    sqs_client, s3_client = create_aws_clients()
+    sqs_client, s3_client = (None, None) if WORKER_MODE == "local" else create_aws_clients()
 
     try:
         while running:
             try:
-                poll_once(sqs_client, s3_client, database)
-            except (BotoCoreError, ClientError) as exc:
-                logger.warning("SQS poll error (retrying in %ss): %s", POLL_INTERVAL, exc)
-                time.sleep(POLL_INTERVAL)
+                if WORKER_MODE == "local":
+                    count = poll_local_once(database, LOCAL_REPORTS_DIR)
+                    if count == 0:
+                        time.sleep(POLL_INTERVAL)
+                else:
+                    poll_once(sqs_client, s3_client, database)
             except (PyMongoError, OSError):
-                logger.exception("Unexpected worker error")
+                logger.exception("Worker storage/database error")
+                time.sleep(POLL_INTERVAL)
+            except (BotoCoreError, ClientError, ValueError, KeyError) as exc:
+                logger.warning("Worker poll error (retrying in %ss): %s", POLL_INTERVAL, exc)
                 time.sleep(POLL_INTERVAL)
     finally:
         mongo_client.close()

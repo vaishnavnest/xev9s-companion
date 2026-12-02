@@ -49,8 +49,8 @@ services:
     ports:
       - "8000:8000"
     environment:
-      MONGODB_URI: mongodb://mongodb:27017/?replicaSet=rs0
-      MONGODB_DATABASE: Xev9s_db
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/?replicaSet=rs0}
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-Xev9s_db}
       JWT_SECRET_KEY: dev_secret_key_minimum_32_characters_for_xev9s_auth
       VEHICLE_PAIRING_PEPPER: dev_vehicle_pairing_pepper_secret_min_32_chars
       MQTT_BROKER_HOST: mosquitto
@@ -75,7 +75,7 @@ services:
       context: ./frontend/xev9s_app
       dockerfile: Dockerfile
       args:
-        API_BASE_URL: http://localhost:8000
+        API_BASE_URL: /api
         WS_BASE_URL: ws://localhost:8000
     image: xev9s-flutter-web:latest
     container_name: xev9s-frontend
@@ -144,8 +144,8 @@ services:
       AWS_SECRET_ACCESS_KEY: test # gitleaks:allow
       REPORT_QUEUE_URL: http://localstack:4566/000000000000/xev9s-report-queue
       REPORT_BUCKET_NAME: xev9s-reports
-      MONGODB_URI: mongodb://mongodb:27017/?replicaSet=rs0
-      MONGODB_DATABASE: Xev9s_db
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/?replicaSet=rs0}
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-Xev9s_db}
       POLL_INTERVAL: 5
     depends_on:
       mongodb:
