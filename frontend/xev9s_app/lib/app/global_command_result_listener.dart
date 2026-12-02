@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../features/controls/application/command_session.dart';
 import '../features/controls/application/command_tracker_provider.dart';
 import '../features/controls/domain/command.dart';
@@ -11,10 +12,7 @@ import 'router.dart';
 /// Global listener placed above the router shell that observes command outcomes
 /// and surfaces SnackBars when completed while navigating outside /controls (UC-05).
 class GlobalCommandResultListener extends ConsumerStatefulWidget {
-  const GlobalCommandResultListener({
-    super.key,
-    required this.child,
-  });
+  const GlobalCommandResultListener({super.key, required this.child});
 
   final Widget child;
 
@@ -29,8 +27,10 @@ class _GlobalCommandResultListenerState
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<Map<String, CommandSession>>(commandTrackerProvider,
-        (previous, next) {
+    ref.listen<Map<String, CommandSession>>(commandTrackerProvider, (
+      previous,
+      next,
+    ) {
       _checkCompletedCommands(next);
     });
 
@@ -39,8 +39,7 @@ class _GlobalCommandResultListenerState
 
   void _checkCompletedCommands(Map<String, CommandSession> sessions) {
     final router = ref.read(routerProvider);
-    final location =
-        router.routerDelegate.currentConfiguration.uri.toString();
+    final location = router.routerDelegate.currentConfiguration.uri.toString();
     final isOnControls = location.startsWith('/controls');
 
     for (final entry in sessions.entries) {
@@ -83,7 +82,8 @@ class _GlobalCommandResultListenerState
         message = '${command.commandType.label} succeeded for $vehicleName';
         break;
       case CommandStatus.failed:
-        final reason = command.failureReason ??
+        final reason =
+            command.failureReason ??
             'The vehicle did not complete the request.';
         message = '${command.commandType.label} failed: $reason';
         break;

@@ -1,13 +1,16 @@
 import 'dart:async';
-import 'package:equatable/equatable.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/constants/app_constants.dart';
-import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/preferences_cache.dart';
 import '../data/preferences_repository.dart';
 import '../domain/preferences.dart';
+import 'preferences_save_state.dart';
+
+export 'preferences_save_state.dart';
 
 /// Single source of truth for app-wide display unit settings (NOT auto-disposed).
 /// Initialized synchronously from [PreferencesCache] and updated when
@@ -34,78 +37,8 @@ class UnitPreferencesNotifier extends Notifier<UnitPreferences> {
 
 final unitPreferencesProvider =
     NotifierProvider<UnitPreferencesNotifier, UnitPreferences>(
-  UnitPreferencesNotifier.new,
-);
-
-/// Mutation and capability state for [PreferencesNotifier].
-class PreferencesSaveState extends Equatable {
-  const PreferencesSaveState({
-    this.isSaving = false,
-    this.canSave = false,
-    this.error,
-  });
-
-  final bool isSaving;
-  final bool canSave;
-  final Object? error;
-
-  String? get displayError {
-    final err = error;
-    if (err == null) return null;
-    if (err is AppError) return err.displayMessage;
-    return err.toString();
-  }
-
-  PreferencesSaveState copyWith({
-    bool? isSaving,
-    bool? canSave,
-    Object? error,
-    bool clearError = false,
-  }) {
-    return PreferencesSaveState(
-      isSaving: isSaving ?? this.isSaving,
-      canSave: canSave ?? this.canSave,
-      error: clearError ? null : (error ?? this.error),
+      UnitPreferencesNotifier.new,
     );
-  }
-
-  @override
-  List<Object?> get props => [isSaving, canSave, error];
-}
-
-class PreferencesSaveStateNotifier extends Notifier<PreferencesSaveState> {
-  @override
-  PreferencesSaveState build() => const PreferencesSaveState();
-
-  void setCanSave(bool canSave) {
-    state = state.copyWith(canSave: canSave);
-  }
-
-  void setSaving() {
-    state = state.copyWith(isSaving: true, clearError: true);
-  }
-
-  void setSuccess() {
-    state = const PreferencesSaveState(isSaving: false, canSave: true);
-  }
-
-  void setError(Object error, {required bool canSave}) {
-    state = PreferencesSaveState(
-      isSaving: false,
-      canSave: canSave,
-      error: error,
-    );
-  }
-
-  void reset() {
-    state = const PreferencesSaveState();
-  }
-}
-
-final preferencesSaveStateProvider =
-    NotifierProvider<PreferencesSaveStateNotifier, PreferencesSaveState>(
-  PreferencesSaveStateNotifier.new,
-);
 
 /// Manages user preferences (`GET /users/me/preferences`, `PUT /users/me/preferences`)
 /// with a local cache for unit settings and low-battery threshold.
@@ -215,9 +148,9 @@ class PreferencesNotifier extends AsyncNotifier<Preferences> {
 
 final preferencesProvider =
     AsyncNotifierProvider<PreferencesNotifier, Preferences>(
-  PreferencesNotifier.new,
-  retry: (_, _) => null,
-);
+      PreferencesNotifier.new,
+      retry: (_, _) => null,
+    );
 
 /// Derived provider returning the user's low-battery threshold percentage,
 /// falling back to the cached value or [AppConstants.lowBatteryThresholdDefault].

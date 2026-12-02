@@ -1,13 +1,12 @@
 import 'package:equatable/equatable.dart';
+
 import 'day_of_week.dart';
 
 /// Pure value object representing hour and minute without Flutter UI dependencies.
 class ScheduleTime extends Equatable {
-  const ScheduleTime({
-    required this.hour,
-    required this.minute,
-  })  : assert(hour >= 0 && hour <= 23, 'Hour must be between 0 and 23'),
-        assert(minute >= 0 && minute <= 59, 'Minute must be between 0 and 59');
+  const ScheduleTime({required this.hour, required this.minute})
+    : assert(hour >= 0 && hour <= 23, 'Hour must be between 0 and 23'),
+      assert(minute >= 0 && minute <= 59, 'Minute must be between 0 and 59');
 
   final int hour;
   final int minute;
@@ -69,13 +68,14 @@ class ChargingSchedule extends Equatable {
         (json['enabled'] ?? json['schedule_enabled']) as bool? ?? false;
     final startStr =
         (json['startTime'] ?? json['scheduled_start_time']) as String?;
-    final endStr =
-        (json['endTime'] ?? json['scheduled_end_time']) as String?;
+    final endStr = (json['endTime'] ?? json['scheduled_end_time']) as String?;
 
-    final ScheduleTime? start =
-        startStr != null ? ScheduleTime.parse(startStr) : null;
-    final ScheduleTime? end =
-        endStr != null ? ScheduleTime.parse(endStr) : null;
+    final ScheduleTime? start = startStr != null
+        ? ScheduleTime.parse(startStr)
+        : null;
+    final ScheduleTime? end = endStr != null
+        ? ScheduleTime.parse(endStr)
+        : null;
 
     final daysList =
         (json['daysOfWeek'] ?? json['scheduled_days']) as List<dynamic>?;

@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/network/api_exception.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/vehicle_repository.dart';
@@ -76,12 +78,16 @@ class VehiclesController extends AsyncNotifier<List<VehicleSummary>> {
   /// Internal auto-selection and stale-selection synchronization.
   void _handleAutoSelection(List<VehicleSummary> vehicles) {
     final selectedId = ref.read(selectedVehicleProvider);
-    final associatedVehicles =
-        vehicles.where((v) => v.associationStatus == AssociationStatus.associated).toList();
+    final associatedVehicles = vehicles
+        .where((v) => v.associationStatus == AssociationStatus.associated)
+        .toList();
 
     // 1. If exactly one ASSOCIATED vehicle and nothing is currently selected -> auto-select it.
-    if ((selectedId == null || selectedId.isEmpty) && associatedVehicles.length == 1) {
-      ref.read(selectedVehicleProvider.notifier).select(associatedVehicles.first.vehicleId);
+    if ((selectedId == null || selectedId.isEmpty) &&
+        associatedVehicles.length == 1) {
+      ref
+          .read(selectedVehicleProvider.notifier)
+          .select(associatedVehicles.first.vehicleId);
       return;
     }
 
@@ -98,8 +104,8 @@ class VehiclesController extends AsyncNotifier<List<VehicleSummary>> {
 /// Provider for [VehiclesController].
 final vehiclesControllerProvider =
     AsyncNotifierProvider<VehiclesController, List<VehicleSummary>>(
-  VehiclesController.new,
-);
+      VehiclesController.new,
+    );
 
 /// Derived provider exposing the full [VehicleSummary] object of the currently selected vehicle.
 final currentVehicleProvider = Provider<VehicleSummary?>((ref) {

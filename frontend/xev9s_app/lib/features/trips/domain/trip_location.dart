@@ -2,11 +2,7 @@ import 'package:equatable/equatable.dart';
 
 /// Geographic coordinates with an optional human-readable description.
 class TripLocation extends Equatable {
-  const TripLocation({
-    this.latitude,
-    this.longitude,
-    this.description,
-  });
+  const TripLocation({this.latitude, this.longitude, this.description});
 
   final double? latitude;
   final double? longitude;

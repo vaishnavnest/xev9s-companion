@@ -1,6 +1,7 @@
 import 'dart:async';
-import 'package:equatable/equatable.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/auth_interceptor.dart';
@@ -12,53 +13,9 @@ import '../../vehicles/domain/association_status.dart';
 import '../../vehicles/selected_vehicle_provider.dart';
 import '../data/auth_repository.dart';
 import '../domain/user_summary.dart';
+import 'auth_state.dart';
 
-/// Reason why the user is unauthenticated.
-enum UnauthenticatedReason {
-  none,
-  sessionExpired,
-}
-
-/// Sealed state representation for user authentication lifecycle.
-sealed class AuthState extends Equatable {
-  const AuthState();
-
-  @override
-  List<Object?> get props => [];
-}
-
-/// Initial state while the app checks for existing session tokens and profile.
-class AuthUnknown extends AuthState {
-  const AuthUnknown();
-}
-
-/// User is actively authenticated with a valid profile.
-class AuthAuthenticated extends AuthState {
-  const AuthAuthenticated(this.user);
-  final UserSummary user;
-
-  @override
-  List<Object?> get props => [user];
-}
-
-/// User is not signed in.
-class AuthUnauthenticated extends AuthState {
-  const AuthUnauthenticated([this.reason = UnauthenticatedReason.none]);
-  final UnauthenticatedReason reason;
-
-  @override
-  List<Object?> get props => [reason];
-}
-
-/// Startup check failed due to network / transient server error.
-/// User is NOT logged out. UI shows retry.
-class AuthStartupFailed extends AuthState {
-  const AuthStartupFailed(this.error);
-  final AppError error;
-
-  @override
-  List<Object?> get props => [error];
-}
+export 'auth_state.dart';
 
 /// Controller managing global authentication state and user session.
 class AuthController extends Notifier<AuthState> {
@@ -105,7 +62,9 @@ class AuthController extends Notifier<AuthState> {
         await _tokenStorage.clearTokens();
         if (ref.mounted) {
           await ref.read(selectedVehicleProvider.notifier).clear();
-          state = const AuthUnauthenticated(UnauthenticatedReason.sessionExpired);
+          state = const AuthUnauthenticated(
+            UnauthenticatedReason.sessionExpired,
+          );
         }
       } else {
         // Network error, timeout, or 5xx: DO NOT log out.
@@ -125,12 +84,11 @@ class AuthController extends Notifier<AuthState> {
       try {
         final selectedId = ref.read(selectedVehicleProvider);
         if (selectedId == null || selectedId.isEmpty) {
-          final vehicles =
-              await ref.read(vehicleRepositoryProvider).listVehicles();
+          final vehicles = await ref
+              .read(vehicleRepositoryProvider)
+              .listVehicles();
           final associated = vehicles
-              .where(
-                (v) => v.associationStatus == AssociationStatus.associated,
-              )
+              .where((v) => v.associationStatus == AssociationStatus.associated)
               .toList();
           if (associated.length == 1 && ref.mounted) {
             await ref
@@ -212,5 +170,6 @@ class AuthController extends Notifier<AuthState> {
 }
 
 /// Provider for [AuthController].
-final authControllerProvider =
-    NotifierProvider<AuthController, AuthState>(AuthController.new);
+final authControllerProvider = NotifierProvider<AuthController, AuthState>(
+  AuthController.new,
+);

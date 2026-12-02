@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/vehicles/domain/realtime_event.dart';
 import '../../features/vehicles/selected_vehicle_provider.dart';
@@ -40,11 +41,12 @@ final realtimeEventsProvider = StreamProvider<RealtimeEvent>((ref) {
 });
 
 /// Stream of realtime connection states (e.g. connected, reconnecting, disconnected).
-final realtimeConnectionStateProvider =
-    StreamProvider<RealtimeConnectionState>((ref) {
-  final service = ref.watch(realtimeServiceProvider);
-  return service.connectionState;
-});
+final realtimeConnectionStateProvider = StreamProvider<RealtimeConnectionState>(
+  (ref) {
+    final service = ref.watch(realtimeServiceProvider);
+    return service.connectionState;
+  },
+);
 
 /// Stream emitting signals whenever downstream providers must re-sync via REST.
 final realtimeResyncProvider = StreamProvider<void>((ref) {

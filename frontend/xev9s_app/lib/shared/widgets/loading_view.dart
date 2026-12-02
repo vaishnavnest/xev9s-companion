@@ -1,10 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 class LoadingView extends StatelessWidget {
-  const LoadingView({
-    super.key,
-    this.message,
-  });
+  const LoadingView({super.key, this.message});
 
   final String? message;
 

@@ -1,12 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../core/utils/formatters.dart';
 
 class StaleBanner extends StatelessWidget {
-  const StaleBanner({
-    super.key,
-    this.message,
-    this.lastUpdatedAt,
-  });
+  const StaleBanner({super.key, this.message, this.lastUpdatedAt});
 
   final String? message;
   final DateTime? lastUpdatedAt;
@@ -27,11 +24,7 @@ class StaleBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          Icon(
-            Icons.cloud_off_rounded,
-            size: 18,
-            color: Colors.amber.shade900,
-          ),
+          Icon(Icons.cloud_off_rounded, size: 18, color: Colors.amber.shade900),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

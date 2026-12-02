@@ -54,7 +54,11 @@ class AppConstants {
   static const int ongoingTripRefreshSeconds = 15;
 
   /// Available date preset windows for trip filtering (UC-06).
-  static const List<String> tripDatePresets = ['today', 'last_7_days', 'last_30_days'];
+  static const List<String> tripDatePresets = [
+    'today',
+    'last_7_days',
+    'last_30_days',
+  ];
 
   /// Maximum allowed custom date range span in days for analytics & reports (UC-07).
   static const int analyticsMaxCustomRangeDays = 366;

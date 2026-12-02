@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../core/constants/app_constants.dart';
 
 /// Tracks the most recent command IDs announced by [GlobalCommandResultListener]
@@ -26,5 +27,5 @@ class AnnouncedCommandIdsNotifier extends Notifier<List<String>> {
 
 final announcedCommandIdsProvider =
     NotifierProvider<AnnouncedCommandIdsNotifier, List<String>>(
-  AnnouncedCommandIdsNotifier.new,
-);
+      AnnouncedCommandIdsNotifier.new,
+    );

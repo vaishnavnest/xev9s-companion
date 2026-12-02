@@ -1,71 +1,16 @@
 import 'dart:async';
-import 'package:equatable/equatable.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/constants/app_constants.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../vehicles/selected_vehicle_provider.dart';
 import '../../data/command_repository.dart';
-import '../../domain/command.dart';
 import '../../domain/command_status.dart';
 import '../../domain/command_type.dart';
+import 'command_history_state.dart';
 
-/// State representation for paginated command history (UC-05).
-class CommandHistoryState extends Equatable {
-  const CommandHistoryState({
-    this.items = const [],
-    this.page = 1,
-    this.hasMore = false,
-    this.isLoadingMore = false,
-    this.loadMoreError,
-    this.statusFilter,
-    this.typeFilter,
-  });
-
-  final List<Command> items;
-  final int page;
-  final bool hasMore;
-  final bool isLoadingMore;
-  final Object? loadMoreError;
-  final CommandStatus? statusFilter;
-  final CommandType? typeFilter;
-
-  CommandHistoryState copyWith({
-    List<Command>? items,
-    int? page,
-    bool? hasMore,
-    bool? isLoadingMore,
-    Object? loadMoreError,
-    bool clearLoadMoreError = false,
-    CommandStatus? statusFilter,
-    bool clearStatusFilter = false,
-    CommandType? typeFilter,
-    bool clearTypeFilter = false,
-  }) {
-    return CommandHistoryState(
-      items: items ?? this.items,
-      page: page ?? this.page,
-      hasMore: hasMore ?? this.hasMore,
-      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
-      loadMoreError: clearLoadMoreError
-          ? null
-          : (loadMoreError ?? this.loadMoreError),
-      statusFilter:
-          clearStatusFilter ? null : (statusFilter ?? this.statusFilter),
-      typeFilter: clearTypeFilter ? null : (typeFilter ?? this.typeFilter),
-    );
-  }
-
-  @override
-  List<Object?> get props => [
-        items,
-        page,
-        hasMore,
-        isLoadingMore,
-        loadMoreError,
-        statusFilter,
-        typeFilter,
-      ];
-}
+export 'command_history_state.dart';
 
 /// AsyncNotifier managing paginated command history.
 class CommandHistoryNotifier extends AsyncNotifier<CommandHistoryState> {
@@ -148,12 +93,12 @@ class CommandHistoryNotifier extends AsyncNotifier<CommandHistoryState> {
     }
   }
 
-  /// Updates or clears the status filter and reloads from page 1.
-  Future<void> setStatusFilter(CommandStatus? filter) async {
+  Future<void> _applyFilters({
+    CommandStatus? statusFilter,
+    CommandType? typeFilter,
+  }) async {
     final vehicleId = _currentVehicleId;
     if (vehicleId == null || vehicleId.isEmpty) return;
-
-    final currentType = state.hasValue ? state.value?.typeFilter : null;
 
     // ignore: invalid_use_of_internal_member
     state = const AsyncLoading<CommandHistoryState>().copyWithPrevious(state);
@@ -161,8 +106,8 @@ class CommandHistoryNotifier extends AsyncNotifier<CommandHistoryState> {
     try {
       final freshState = await _fetchInitialPage(
         vehicleId,
-        statusFilter: filter,
-        typeFilter: currentType,
+        statusFilter: statusFilter,
+        typeFilter: typeFilter,
       );
       state = AsyncData(freshState);
     } catch (e, st) {
@@ -170,26 +115,16 @@ class CommandHistoryNotifier extends AsyncNotifier<CommandHistoryState> {
     }
   }
 
+  /// Updates or clears the status filter and reloads from page 1.
+  Future<void> setStatusFilter(CommandStatus? filter) {
+    final currentType = state.hasValue ? state.value?.typeFilter : null;
+    return _applyFilters(statusFilter: filter, typeFilter: currentType);
+  }
+
   /// Updates or clears the type filter and reloads from page 1.
-  Future<void> setTypeFilter(CommandType? filter) async {
-    final vehicleId = _currentVehicleId;
-    if (vehicleId == null || vehicleId.isEmpty) return;
-
+  Future<void> setTypeFilter(CommandType? filter) {
     final currentStatus = state.hasValue ? state.value?.statusFilter : null;
-
-    // ignore: invalid_use_of_internal_member
-    state = const AsyncLoading<CommandHistoryState>().copyWithPrevious(state);
-
-    try {
-      final freshState = await _fetchInitialPage(
-        vehicleId,
-        statusFilter: currentStatus,
-        typeFilter: filter,
-      );
-      state = AsyncData(freshState);
-    } catch (e, st) {
-      state = AsyncError(e, st);
-    }
+    return _applyFilters(statusFilter: currentStatus, typeFilter: filter);
   }
 
   /// Appends the next page of commands with de-duplication by commandId.
@@ -206,10 +141,7 @@ class CommandHistoryNotifier extends AsyncNotifier<CommandHistoryState> {
 
     _isFetchingPage = true;
     state = AsyncData(
-      current.copyWith(
-        isLoadingMore: true,
-        clearLoadMoreError: true,
-      ),
+      current.copyWith(isLoadingMore: true, clearLoadMoreError: true),
     );
 
     final nextPage = current.page + 1;
@@ -242,10 +174,7 @@ class CommandHistoryNotifier extends AsyncNotifier<CommandHistoryState> {
       );
     } catch (e) {
       state = AsyncData(
-        current.copyWith(
-          isLoadingMore: false,
-          loadMoreError: e,
-        ),
+        current.copyWith(isLoadingMore: false, loadMoreError: e),
       );
     } finally {
       _isFetchingPage = false;
@@ -259,5 +188,5 @@ class CommandHistoryNotifier extends AsyncNotifier<CommandHistoryState> {
 /// Provider for paginated command history.
 final commandHistoryProvider =
     AsyncNotifierProvider<CommandHistoryNotifier, CommandHistoryState>(
-  CommandHistoryNotifier.new,
-);
+      CommandHistoryNotifier.new,
+    );

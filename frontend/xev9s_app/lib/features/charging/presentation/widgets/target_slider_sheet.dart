@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/validators.dart';
 import '../providers/charging_overview_provider.dart';
+import 'target_slider_controls.dart';
 
 /// Modal bottom sheet or dialog allowing user to adjust their vehicle charging target percentage.
 class TargetSliderSheet extends ConsumerStatefulWidget {
@@ -23,43 +25,14 @@ class TargetSliderSheet extends ConsumerStatefulWidget {
     required int? initialTarget,
     double? currentBatteryPercent,
     bool isVehicleOffline = false,
-  }) {
-    final isDesktop = MediaQuery.of(context).size.width >= 720;
-    if (isDesktop) {
-      return showDialog<void>(
-        context: context,
-        builder: (ctx) => Dialog(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: TargetSliderSheet(
-              initialTarget: initialTarget,
-              currentBatteryPercent: currentBatteryPercent,
-              isVehicleOffline: isVehicleOffline,
-            ),
-          ),
-        ),
-      );
-    } else {
-      return showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        builder: (ctx) => Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: TargetSliderSheet(
-            initialTarget: initialTarget,
-            currentBatteryPercent: currentBatteryPercent,
-            isVehicleOffline: isVehicleOffline,
-          ),
-        ),
-      );
-    }
-  }
+  }) => showTargetSliderModal(
+    context,
+    sheet: TargetSliderSheet(
+      initialTarget: initialTarget,
+      currentBatteryPercent: currentBatteryPercent,
+      isVehicleOffline: isVehicleOffline,
+    ),
+  );
 
   @override
   ConsumerState<TargetSliderSheet> createState() => _TargetSliderSheetState();
@@ -92,7 +65,8 @@ class _TargetSliderSheetState extends ConsumerState<TargetSliderSheet> {
   bool get _hasChanged => _selectedTarget != widget.initialTarget;
 
   bool get _isValid =>
-      Validators.chargingTarget(_selectedTarget) == null && _inlineError == null;
+      Validators.chargingTarget(_selectedTarget) == null &&
+      _inlineError == null;
 
   void _onSliderChanged(double value) {
     final rounded = value.round();
@@ -111,9 +85,7 @@ class _TargetSliderSheetState extends ConsumerState<TargetSliderSheet> {
         _inlineError = 'Please enter a valid number.';
       } else {
         _inlineError = Validators.chargingTarget(parsed);
-        if (_inlineError == null) {
-          _selectedTarget = parsed;
-        }
+        if (_inlineError == null) _selectedTarget = parsed;
       }
       _serverErrorMessage = null;
     });
@@ -131,7 +103,6 @@ class _TargetSliderSheetState extends ConsumerState<TargetSliderSheet> {
       final updated = await ref
           .read(chargingOverviewProvider.notifier)
           .setTarget(_selectedTarget);
-
       if (!mounted) return;
       Navigator.of(context).pop();
 
@@ -149,12 +120,9 @@ class _TargetSliderSheetState extends ConsumerState<TargetSliderSheet> {
       if (!mounted) return;
       setState(() {
         _isSaving = false;
-        if (e is AppError) {
-          _serverErrorMessage =
-              e.message.isNotEmpty ? e.message : e.displayMessage;
-        } else {
-          _serverErrorMessage = e.toString();
-        }
+        _serverErrorMessage = e is AppError
+            ? (e.message.isNotEmpty ? e.message : e.displayMessage)
+            : e.toString();
       });
     }
   }
@@ -162,7 +130,8 @@ class _TargetSliderSheetState extends ConsumerState<TargetSliderSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isBatteryAboveTarget = widget.currentBatteryPercent != null &&
+    final isBatteryAboveTarget =
+        widget.currentBatteryPercent != null &&
         widget.currentBatteryPercent! > _selectedTarget;
 
     return Padding(
@@ -171,103 +140,19 @@ class _TargetSliderSheetState extends ConsumerState<TargetSliderSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Set Charging Target',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Limit charge level to prolong battery longevity and health.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
+          TargetSliderHeader(onClose: () => Navigator.of(context).pop()),
           const SizedBox(height: 24),
-
-          // Server error banner
           if (_serverErrorMessage != null) ...[
-            Container(
-              key: const Key('target_server_error'),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.errorContainer,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.error_outline,
-                    color: theme.colorScheme.onErrorContainer,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _serverErrorMessage!,
-                      style: TextStyle(
-                        color: theme.colorScheme.onErrorContainer,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            TargetServerErrorBanner(message: _serverErrorMessage!),
             const SizedBox(height: 16),
           ],
-
-          // Slider & numeric input
-          Row(
-            children: [
-              Expanded(
-                child: Slider(
-                  key: const Key('target_slider'),
-                  value: _selectedTarget.toDouble().clamp(
-                        AppConstants.chargingTargetMin.toDouble(),
-                        AppConstants.chargingTargetMax.toDouble(),
-                      ),
-                  min: AppConstants.chargingTargetMin.toDouble(),
-                  max: AppConstants.chargingTargetMax.toDouble(),
-                  divisions: (AppConstants.chargingTargetMax -
-                          AppConstants.chargingTargetMin) ~/
-                      AppConstants.chargingTargetStep,
-                  label: '$_selectedTarget%',
-                  onChanged: _isSaving ? null : _onSliderChanged,
-                ),
-              ),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 72,
-                child: TextField(
-                  key: const Key('target_input_field'),
-                  controller: _textController,
-                  keyboardType: TextInputType.number,
-                  enabled: !_isSaving,
-                  textAlign: TextAlign.center,
-                  decoration: const InputDecoration(
-                    suffixText: '%',
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 12,
-                    ),
-                    border: OutlineInputBorder(),
-                  ),
-                  onChanged: _onTextChanged,
-                ),
-              ),
-            ],
+          TargetSliderInputRow(
+            selectedTarget: _selectedTarget,
+            textController: _textController,
+            isSaving: _isSaving,
+            onSliderChanged: _onSliderChanged,
+            onTextChanged: _onTextChanged,
           ),
-
-          // Inline validation error
           if (_inlineError != null) ...[
             const SizedBox(height: 4),
             Text(
@@ -275,34 +160,11 @@ class _TargetSliderSheetState extends ConsumerState<TargetSliderSheet> {
               style: TextStyle(color: theme.colorScheme.error, fontSize: 12),
             ),
           ],
-
-          // Non-blocking warning when target < current battery
           if (isBatteryAboveTarget && _inlineError == null) ...[
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 16,
-                  color: Colors.amber.shade800,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Battery is already above this target',
-                    style: TextStyle(
-                      color: Colors.amber.shade900,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            const TargetAboveBatteryWarning(),
           ],
-
           const SizedBox(height: 24),
-
-          // Save button
           FilledButton(
             key: const Key('target_save_button'),
             style: FilledButton.styleFrom(

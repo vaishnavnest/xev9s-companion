@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/providers.dart';
 import '../domain/vehicle_status.dart';
@@ -24,7 +25,9 @@ class ApiVehicleStatusRepository implements VehicleStatusRepository {
       '/vehicles/$vehicleId/telemetry/latest',
       parse: (json) {
         if (json is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON map for VehicleStatusResponse');
+          throw const FormatException(
+            'Expected JSON map for VehicleStatusResponse',
+          );
         }
         return VehicleStatus.fromJson(json);
       },
@@ -33,7 +36,9 @@ class ApiVehicleStatusRepository implements VehicleStatusRepository {
 }
 
 /// Provider for [VehicleStatusRepository]. Overridable in tests.
-final vehicleStatusRepositoryProvider = Provider<VehicleStatusRepository>((ref) {
+final vehicleStatusRepositoryProvider = Provider<VehicleStatusRepository>((
+  ref,
+) {
   final apiClient = ref.watch(apiClientProvider);
   return ApiVehicleStatusRepository(apiClient: apiClient);
 });

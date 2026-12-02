@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+
 import '../../vehicles/domain/vehicle_status.dart';
 
 /// Historical or active EV charging session record.
@@ -51,8 +52,7 @@ class ChargingSession extends Equatable {
         (json['vehicleId'] ?? json['vehicle_id']) as String? ?? '';
 
     DateTime startedAt;
-    final startStr =
-        (json['startedAt'] ?? json['started_at']) as String?;
+    final startStr = (json['startedAt'] ?? json['started_at']) as String?;
     if (startStr != null) {
       startedAt = DateTime.tryParse(startStr) ?? DateTime.now();
     } else {
@@ -68,23 +68,29 @@ class ChargingSession extends Equatable {
     final duration =
         ((json['durationSeconds'] ?? json['duration_seconds']) as num?)
             ?.toInt();
-    final startBattery = ((json['startBatteryPercent'] ??
-            json['starting_battery_percentage']) as num?)
-        ?.toDouble();
-    final endBattery = ((json['endBatteryPercent'] ??
-            json['ending_battery_percentage']) as num?)
-        ?.toDouble();
-    final target = ((json['targetPercent'] ??
-            json['final_target_percentage'] ??
-            json['target_percentage']) as num?)
-        ?.round();
-    final avgPower = ((json['avgPowerKw'] ??
-            json['average_charging_power_kw'] ??
-            json['charging_power_kw']) as num?)
-        ?.toDouble();
-    final maxPower = ((json['maxPowerKw'] ??
-            json['peak_charging_power_kw']) as num?)
-        ?.toDouble();
+    final startBattery =
+        ((json['startBatteryPercent'] ?? json['starting_battery_percentage'])
+                as num?)
+            ?.toDouble();
+    final endBattery =
+        ((json['endBatteryPercent'] ?? json['ending_battery_percentage'])
+                as num?)
+            ?.toDouble();
+    final target =
+        ((json['targetPercent'] ??
+                    json['final_target_percentage'] ??
+                    json['target_percentage'])
+                as num?)
+            ?.round();
+    final avgPower =
+        ((json['avgPowerKw'] ??
+                    json['average_charging_power_kw'] ??
+                    json['charging_power_kw'])
+                as num?)
+            ?.toDouble();
+    final maxPower =
+        ((json['maxPowerKw'] ?? json['peak_charging_power_kw']) as num?)
+            ?.toDouble();
     final status = ChargingState.fromString(json['status'] as String?);
     final interruptionReason =
         (json['interruptionReason'] ?? json['interruption_reason']) as String?;
@@ -125,17 +131,17 @@ class ChargingSession extends Equatable {
 
   @override
   List<Object?> get props => [
-        sessionId,
-        vehicleId,
-        startedAt,
-        endedAt,
-        durationSeconds,
-        startBatteryPercent,
-        endBatteryPercent,
-        targetPercent,
-        avgPowerKw,
-        maxPowerKw,
-        status,
-        interruptionReason,
-      ];
+    sessionId,
+    vehicleId,
+    startedAt,
+    endedAt,
+    durationSeconds,
+    startBatteryPercent,
+    endBatteryPercent,
+    targetPercent,
+    avgPowerKw,
+    maxPowerKw,
+    status,
+    interruptionReason,
+  ];
 }

@@ -6,10 +6,8 @@ import '../domain/vehicle_location.dart';
 /// Pure Dart view-model providing formatted labels and state derivations
 /// for the vehicle location UI and accessibility semantics.
 class LocationViewModel {
-  LocationViewModel({
-    required this.location,
-    DateTime? now,
-  }) : now = now ?? DateTime.now();
+  LocationViewModel({required this.location, DateTime? now})
+    : now = now ?? DateTime.now();
 
   final VehicleLocation location;
   final DateTime now;

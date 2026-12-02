@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/providers.dart';
 import '../domain/vehicle_location.dart';
@@ -24,7 +25,9 @@ class ApiLocationRepository implements LocationRepository {
       '/vehicles/$vehicleId/location',
       parse: (json) {
         if (json is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON map for VehicleLocationResponse');
+          throw const FormatException(
+            'Expected JSON map for VehicleLocationResponse',
+          );
         }
         return VehicleLocation.fromJson(json);
       },

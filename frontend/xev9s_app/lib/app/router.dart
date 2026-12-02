@@ -2,32 +2,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../features/analytics/presentation/analytics_page.dart';
-import '../features/reports/presentation/reports_page.dart';
 import '../features/auth/application/auth_controller.dart';
 import '../features/auth/presentation/help_support_page.dart';
 import '../features/auth/presentation/legal_document_page.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/register_page.dart';
 import '../features/auth/presentation/splash_page.dart';
-import '../features/charging/presentation/charging_page.dart';
-import '../features/charging/presentation/charging_sessions_page.dart';
-import '../features/charging/presentation/charging_session_detail_page.dart';
-import '../features/controls/presentation/controls_history_page.dart';
-import '../features/controls/presentation/controls_page.dart';
-import '../features/dashboard/presentation/dashboard_page.dart';
-import '../features/location/presentation/location_page.dart';
-import '../features/notifications/presentation/notification_detail_page.dart';
-import '../features/notifications/presentation/notifications_page.dart';
-import '../features/profile/presentation/edit_profile_page.dart';
-import '../features/profile/presentation/preferences_page.dart';
-import '../features/profile/presentation/profile_page.dart';
-import '../features/trips/presentation/trip_detail_page.dart';
-import '../features/trips/presentation/trips_page.dart';
 import '../features/vehicles/presentation/add_vehicle_page.dart';
 import '../features/vehicles/presentation/vehicles_page.dart';
 import '../features/vehicles/selected_vehicle_provider.dart';
 import 'app_shell.dart';
+import 'app_shell_routes.dart';
+import 'router_redirect.dart';
 
 /// Notifier signaling GoRouter to re-evaluate route redirection.
 class RouterRefreshNotifier extends ChangeNotifier {
@@ -56,218 +42,29 @@ GoRouter createAppRouter({
     navigatorKey: rootKey,
     initialLocation: initialLocation,
     refreshListenable: refreshListenable,
-    redirect: (BuildContext context, GoRouterState state) {
-      final authState = getAuthState();
-      final selectedVehicleId = getSelectedVehicleId();
-      final loc = state.matchedLocation;
-
-      // 1. Unknown or startup failure -> route to /splash
-      if (authState is AuthUnknown || authState is AuthStartupFailed) {
-        return loc == '/splash' ? null : '/splash';
-      }
-
-      // 2. Unauthenticated -> allow /login, /register, /terms, /privacy, and /help, otherwise force /login
-      if (authState is AuthUnauthenticated) {
-        final isAuthRoute = loc == '/login' ||
-            loc == '/register' ||
-            loc == '/terms' ||
-            loc == '/privacy' ||
-            loc == '/help';
-        return isAuthRoute ? null : '/login';
-      }
-
-      // 3. Authenticated
-      if (authState is AuthAuthenticated) {
-        final hasVehicle = selectedVehicleId != null && selectedVehicleId.isNotEmpty;
-        final isOnAuthOrSplash =
-            loc == '/login' || loc == '/register' || loc == '/splash' || loc == '/';
-
-        if (isOnAuthOrSplash) {
-          return hasVehicle ? '/home' : '/vehicles';
-        }
-
-        // If authenticated without a selected vehicle, force /vehicles
-        // (except when already on /vehicles, /vehicles/add, /profile, or public info routes)
-        if (!hasVehicle) {
-          final isAllowedWithoutVehicle = loc == '/vehicles' ||
-              loc == '/vehicles/add' ||
-              loc == '/profile' ||
-              loc.startsWith('/profile/') ||
-              loc == '/terms' ||
-              loc == '/privacy' ||
-              loc == '/help';
-          if (!isAllowedWithoutVehicle) {
-            return '/vehicles';
-          }
-        }
-      }
-
-      return null;
-    },
+    redirect: (_, state) => resolveAppRedirect(
+      authState: getAuthState(),
+      selectedVehicleId: getSelectedVehicleId(),
+      matchedLocation: state.matchedLocation,
+    ),
     routes: [
-      GoRoute(
-        path: '/splash',
-        builder: (context, state) => const SplashPage(),
-      ),
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginPage(),
-      ),
-      GoRoute(
-        path: '/register',
-        builder: (context, state) => const RegisterPage(),
-      ),
-      GoRoute(
-        path: '/terms',
-        builder: (context, state) => const TermsOfServicePage(),
-      ),
-      GoRoute(
-        path: '/privacy',
-        builder: (context, state) => const PrivacyPolicyPage(),
-      ),
-      GoRoute(
-        path: '/help',
-        builder: (context, state) => const HelpSupportPage(),
-      ),
+      GoRoute(path: '/splash', builder: (_, _) => const SplashPage()),
+      GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
+      GoRoute(path: '/register', builder: (_, _) => const RegisterPage()),
+      GoRoute(path: '/terms', builder: (_, _) => const TermsOfServicePage()),
+      GoRoute(path: '/privacy', builder: (_, _) => const PrivacyPolicyPage()),
+      GoRoute(path: '/help', builder: (_, _) => const HelpSupportPage()),
       GoRoute(
         path: '/vehicles',
-        builder: (context, state) => const VehiclesPage(),
+        builder: (_, _) => const VehiclesPage(),
         routes: [
-          GoRoute(
-            path: 'add',
-            builder: (context, state) => const AddVehiclePage(),
-          ),
+          GoRoute(path: 'add', builder: (_, _) => const AddVehiclePage()),
         ],
       ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) {
-          return AppShell(navigationShell: navigationShell);
-        },
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/home',
-                builder: (context, state) => const DashboardPage(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/location',
-                builder: (context, state) => const LocationPage(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/charging',
-                builder: (context, state) => const ChargingPage(),
-                routes: [
-                  GoRoute(
-                    path: 'sessions',
-                    builder: (context, state) => const ChargingSessionsPage(),
-                    routes: [
-                      GoRoute(
-                        path: ':sessionId',
-                        builder: (context, state) {
-                          final sessionId =
-                              state.pathParameters['sessionId'] ?? '';
-                          return ChargingSessionDetailPage(sessionId: sessionId);
-                        },
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/controls',
-                builder: (context, state) => const ControlsPage(),
-                routes: [
-                  GoRoute(
-                    path: 'history',
-                    builder: (context, state) => const ControlsHistoryPage(),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/trips',
-                builder: (context, state) => const TripsPage(),
-                routes: [
-                  GoRoute(
-                    path: ':tripId',
-                    builder: (context, state) {
-                      final tripId = state.pathParameters['tripId'] ?? '';
-                      return TripDetailPage(tripId: tripId);
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/analytics',
-                builder: (context, state) => const AnalyticsPage(),
-                routes: [
-                  GoRoute(
-                    path: 'reports',
-                    builder: (context, state) => const ReportsPage(),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/notifications',
-                builder: (context, state) => const NotificationsPage(),
-                routes: [
-                  GoRoute(
-                    path: ':notificationId',
-                    builder: (context, state) {
-                      final notificationId =
-                          state.pathParameters['notificationId'] ?? '';
-                      return NotificationDetailPage(
-                        notificationId: notificationId,
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/profile',
-                builder: (context, state) => const ProfilePage(),
-                routes: [
-                  GoRoute(
-                    path: 'edit',
-                    builder: (context, state) => const EditProfilePage(),
-                  ),
-                  GoRoute(
-                    path: 'preferences',
-                    builder: (context, state) => const PreferencesPage(),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
+        builder: (_, _, navigationShell) =>
+            AppShell(navigationShell: navigationShell),
+        branches: buildAppShellBranchRoutes(),
       ),
     ],
   );

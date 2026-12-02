@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_response.dart';
@@ -46,12 +47,8 @@ class ApiCommandRepository implements CommandRepository {
   }) async {
     return apiClient.post<Command>(
       '/vehicles/$vehicleId/commands',
-      headers: {
-        'Idempotency-Key': idempotencyKey,
-      },
-      body: {
-        'operation': type.toBackendOperation(),
-      },
+      headers: {'Idempotency-Key': idempotencyKey},
+      body: {'operation': type.toBackendOperation()},
       parse: (json) {
         if (json is! Map<String, dynamic>) {
           throw const FormatException('Expected JSON map for Command');

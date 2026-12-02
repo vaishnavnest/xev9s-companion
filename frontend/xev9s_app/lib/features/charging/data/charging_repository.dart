@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/constants/app_constants.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_response.dart';
@@ -8,6 +8,7 @@ import '../../vehicles/domain/vehicle_status.dart';
 import '../domain/charging_overview.dart';
 import '../domain/charging_schedule.dart';
 import '../domain/charging_session.dart';
+import 'charging_api_mapper.dart';
 
 /// Abstract contract for vehicle charging operations (UC-04).
 abstract class ChargingRepository {
@@ -19,7 +20,9 @@ abstract class ChargingRepository {
 
   /// Saves or updates the recurring charging schedule for [vehicleId].
   Future<ChargingOverview> saveSchedule(
-      String vehicleId, ChargingSchedule schedule);
+    String vehicleId,
+    ChargingSchedule schedule,
+  );
 
   /// Deletes/clears the recurring charging schedule for [vehicleId].
   Future<ChargingOverview> deleteSchedule(String vehicleId);
@@ -51,16 +54,7 @@ class ApiChargingRepository implements ChargingRepository {
     try {
       final overview = await apiClient.get<ChargingOverview>(
         '/vehicles/$vehicleId/charging',
-        parse: (json) {
-          if (json == null) {
-            return const ChargingOverview(state: ChargingState.notConnected);
-          }
-          if (json is! Map<String, dynamic>) {
-            throw const FormatException(
-                'Expected JSON map for ChargingOverview');
-          }
-          return ChargingOverview.fromJson(json);
-        },
+        parse: parseChargingOverviewJson,
       );
       _cachedOverviews[vehicleId] = overview;
       return overview;
@@ -74,118 +68,58 @@ class ApiChargingRepository implements ChargingRepository {
     }
   }
 
-  Map<String, dynamic> _buildPreferencesPayload({
+  Future<ChargingOverview> _putPreferences(
+    String vehicleId, {
     required int targetPercent,
     required ChargingSchedule? schedule,
-    required String timezone,
-    required bool stopChargingAtTarget,
-  }) {
-    final scheduleEnabled = schedule?.enabled ?? false;
-    return {
-      'target_percentage': targetPercent.toDouble(),
-      'schedule_enabled': scheduleEnabled,
-      if (scheduleEnabled && schedule?.startTime != null)
-        'scheduled_start_time': schedule!.startTime!.toApi(),
-      if (scheduleEnabled && schedule?.endTime != null)
-        'scheduled_end_time': schedule!.endTime!.toApi(),
-      'scheduled_days': scheduleEnabled && schedule != null
-          ? schedule.daysOfWeek.map((d) => d.toBackendWeekday()).toList()
-          : <String>[],
-      'timezone': timezone,
-      'stop_charging_at_target': stopChargingAtTarget,
-    };
-  }
-
-  @override
-  Future<ChargingOverview> setTarget(String vehicleId, int targetPercent) async {
+  }) async {
     final current = _cachedOverviews[vehicleId];
-    final body = _buildPreferencesPayload(
+    final body = buildChargingPreferencesPayload(
       targetPercent: targetPercent,
-      schedule: current?.schedule,
+      schedule: schedule,
       timezone: current?.timezone ?? 'UTC',
       stopChargingAtTarget: current?.stopChargingAtTarget ?? true,
     );
-
     final updated = await apiClient.put<ChargingOverview>(
       '/vehicles/$vehicleId/charging/preferences',
       body: body,
-      parse: (json) {
-        if (json is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON map for ChargingOverview');
-        }
-        return ChargingOverview.fromJson(json);
-      },
+      parse: parseChargingOverviewJson,
     );
     _cachedOverviews[vehicleId] = updated;
     return updated;
+  }
+
+  @override
+  Future<ChargingOverview> setTarget(String vehicleId, int targetPercent) {
+    final current = _cachedOverviews[vehicleId];
+    return _putPreferences(
+      vehicleId,
+      targetPercent: targetPercent,
+      schedule: current?.schedule,
+    );
   }
 
   @override
   Future<ChargingOverview> saveSchedule(
     String vehicleId,
     ChargingSchedule schedule,
-  ) async {
+  ) {
     final current = _cachedOverviews[vehicleId];
-    final body = _buildPreferencesPayload(
+    return _putPreferences(
+      vehicleId,
       targetPercent: current?.targetPercent ?? 80,
       schedule: schedule,
-      timezone: current?.timezone ?? 'UTC',
-      stopChargingAtTarget: current?.stopChargingAtTarget ?? true,
     );
-
-    final updated = await apiClient.put<ChargingOverview>(
-      '/vehicles/$vehicleId/charging/preferences',
-      body: body,
-      parse: (json) {
-        if (json is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON map for ChargingOverview');
-        }
-        return ChargingOverview.fromJson(json);
-      },
-    );
-    _cachedOverviews[vehicleId] = updated;
-    return updated;
   }
 
   @override
-  Future<ChargingOverview> deleteSchedule(String vehicleId) async {
+  Future<ChargingOverview> deleteSchedule(String vehicleId) {
     final current = _cachedOverviews[vehicleId];
-    final body = _buildPreferencesPayload(
+    return _putPreferences(
+      vehicleId,
       targetPercent: current?.targetPercent ?? 80,
       schedule: const ChargingSchedule(enabled: false),
-      timezone: current?.timezone ?? 'UTC',
-      stopChargingAtTarget: current?.stopChargingAtTarget ?? true,
     );
-
-    final updated = await apiClient.put<ChargingOverview>(
-      '/vehicles/$vehicleId/charging/preferences',
-      body: body,
-      parse: (json) {
-        if (json is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON map for ChargingOverview');
-        }
-        return ChargingOverview.fromJson(json);
-      },
-    );
-    _cachedOverviews[vehicleId] = updated;
-    return updated;
-  }
-
-  String? _mapStatusToQuery(ChargingState status) {
-    switch (status) {
-      case ChargingState.charging:
-        return 'active';
-      case ChargingState.paused:
-        return 'paused';
-      case ChargingState.completed:
-        return 'completed';
-      case ChargingState.interrupted:
-        return 'interrupted';
-      case ChargingState.connected:
-      case ChargingState.notConnected:
-      case ChargingState.unknown:
-        return null;
-    }
   }
 
   @override
@@ -197,56 +131,27 @@ class ApiChargingRepository implements ChargingRepository {
     DateTime? from,
     DateTime? to,
     String? sort,
-  }) async {
-    final limit = (pageSize ?? AppConstants.sessionsPageSize).clamp(1, 100);
-    final currentPage = (page ?? 1) < 1 ? 1 : (page ?? 1);
-    final offset = (currentPage - 1) * limit;
-
-    final query = <String, dynamic>{
-      'limit': limit,
-      'offset': offset,
-      'page': currentPage,
-      'page_size': limit,
-    };
-
-    if (status != null) {
-      final mappedStatus = _mapStatusToQuery(status);
-      if (mappedStatus != null) {
-        query['status'] = mappedStatus;
-      }
-    }
-    if (from != null) {
-      query['from'] = from.toUtc().toIso8601String();
-    }
-    if (to != null) {
-      query['to'] = to.toUtc().toIso8601String();
-    }
-    if (sort != null && sort.isNotEmpty) {
-      query['sort'] = sort;
-    }
-
+  }) {
+    final query = buildChargingSessionsQuery(
+      page: page,
+      pageSize: pageSize,
+      status: status,
+      from: from,
+      to: to,
+      sort: sort,
+    );
     return apiClient.getPaged<ChargingSession>(
       '/vehicles/$vehicleId/charging/sessions',
       query: query,
-      parseItem: (json) {
-        if (json is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON map for ChargingSession');
-        }
-        return ChargingSession.fromJson(json);
-      },
+      parseItem: parseChargingSessionJson,
     );
   }
 
   @override
-  Future<ChargingSession> getSession(String vehicleId, String sessionId) async {
+  Future<ChargingSession> getSession(String vehicleId, String sessionId) {
     return apiClient.get<ChargingSession>(
       '/vehicles/$vehicleId/charging/sessions/$sessionId',
-      parse: (json) {
-        if (json is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON map for ChargingSession');
-        }
-        return ChargingSession.fromJson(json);
-      },
+      parse: parseChargingSessionJson,
     );
   }
 }

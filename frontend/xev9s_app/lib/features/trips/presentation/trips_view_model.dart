@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/unit_formatter.dart';
 import '../domain/trip.dart';
@@ -134,10 +135,7 @@ class TripsViewModel {
   }
 
   /// Groups a list of trips by local calendar day, preserving order.
-  static List<TripDayGroup> groupTripsByDay(
-    List<Trip> trips, {
-    DateTime? now,
-  }) {
+  static List<TripDayGroup> groupTripsByDay(List<Trip> trips, {DateTime? now}) {
     final groups = <String, List<Trip>>{};
     final order = <String>[];
 
@@ -151,17 +149,16 @@ class TripsViewModel {
     }
 
     return order
-        .map((h) => TripDayGroup(header: h, trips: List.unmodifiable(groups[h]!)))
+        .map(
+          (h) => TripDayGroup(header: h, trips: List.unmodifiable(groups[h]!)),
+        )
         .toList(growable: false);
   }
 }
 
 /// Day-grouped slice of trips for the list view.
 class TripDayGroup {
-  const TripDayGroup({
-    required this.header,
-    required this.trips,
-  });
+  const TripDayGroup({required this.header, required this.trips});
 
   final String header;
   final List<Trip> trips;

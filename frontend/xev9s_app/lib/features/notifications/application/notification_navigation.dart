@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../app/router.dart';
 import '../../vehicles/application/vehicles_controller.dart';
 import '../../vehicles/selected_vehicle_provider.dart';
@@ -14,9 +15,7 @@ final vehicleNameLookupProvider = Provider<Map<String, String>>((ref) {
   final vehiclesAsync = ref.watch(vehiclesControllerProvider);
   final vehicles = vehiclesAsync.asData?.value;
   if (vehicles == null) return const {};
-  return {
-    for (final v in vehicles) v.vehicleId: v.displayName,
-  };
+  return {for (final v in vehicles) v.vehicleId: v.displayName};
 });
 
 /// Returns the display name for [vehicleId], falling back to `'Vehicle'`.
@@ -61,7 +60,8 @@ Future<void> openNotification(
 
   final vehicles = ref.read(vehiclesControllerProvider).asData?.value;
   final isKnownVehicle =
-      vehicles != null && vehicles.any((v) => v.vehicleId == notification.vehicleId);
+      vehicles != null &&
+      vehicles.any((v) => v.vehicleId == notification.vehicleId);
 
   if (!isKnownVehicle) {
     go(detailRoute);
@@ -70,7 +70,9 @@ Future<void> openNotification(
 
   final selectedVehicleId = ref.read(selectedVehicleProvider);
   if (selectedVehicleId != notification.vehicleId) {
-    await ref.read(selectedVehicleProvider.notifier).select(notification.vehicleId);
+    await ref
+        .read(selectedVehicleProvider.notifier)
+        .select(notification.vehicleId);
     final name = lookupVehicleName(
       ref.read(vehicleNameLookupProvider),
       notification.vehicleId,

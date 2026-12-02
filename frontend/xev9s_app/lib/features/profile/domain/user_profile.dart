@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+
 import '../../vehicles/domain/vehicle_summary.dart';
 
 /// Full user profile returned by `GET /users/me` and `PATCH /users/me`.
@@ -49,8 +50,9 @@ class UserProfile extends Equatable {
     }
 
     final rawCreatedAt = (json['createdAt'] ?? json['created_at']) as String?;
-    final createdAt =
-        rawCreatedAt != null ? DateTime.tryParse(rawCreatedAt) : null;
+    final createdAt = rawCreatedAt != null
+        ? DateTime.tryParse(rawCreatedAt)
+        : null;
 
     final rawVehicles = json['vehicles'];
     final vehicles = <VehicleSummary>[];
@@ -76,12 +78,12 @@ class UserProfile extends Equatable {
   }
 
   Map<String, dynamic> toJson() => {
-        'userId': userId,
-        'name': name,
-        'email': email,
-        if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
-        'vehicles': vehicles.map((v) => v.toJson()).toList(),
-      };
+    'userId': userId,
+    'name': name,
+    'email': email,
+    if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
+    'vehicles': vehicles.map((v) => v.toJson()).toList(),
+  };
 
   @override
   List<Object?> get props => [userId, name, email, createdAt, vehicles];

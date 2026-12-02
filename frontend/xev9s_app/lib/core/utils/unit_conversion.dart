@@ -17,4 +17,5 @@ double kwhPer100KmToKwhPer100Miles(double kwhPer100Km) =>
 
 double celsiusToFahrenheit(double celsius) => (celsius * 9.0 / 5.0) + 32.0;
 
-double fahrenheitToCelsius(double fahrenheit) => (fahrenheit - 32.0) * 5.0 / 9.0;
+double fahrenheitToCelsius(double fahrenheit) =>
+    (fahrenheit - 32.0) * 5.0 / 9.0;

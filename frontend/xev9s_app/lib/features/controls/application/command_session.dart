@@ -1,16 +1,11 @@
 import 'package:equatable/equatable.dart';
+
 import '../../../core/network/api_exception.dart';
 import '../domain/command.dart';
 import '../domain/command_type.dart';
 
 /// Execution phases of a remote command within the tracker session.
-enum CommandPhase {
-  idle,
-  submitting,
-  tracking,
-  finished,
-  submitUnconfirmed,
-}
+enum CommandPhase { idle, submitting, tracking, finished, submitUnconfirmed }
 
 /// State tracking an ongoing or recently completed remote vehicle command.
 class CommandSession extends Equatable {
@@ -63,14 +58,14 @@ class CommandSession extends Equatable {
 
   @override
   List<Object?> get props => [
-        command,
-        phase,
-        idempotencyKey,
-        startedAt,
-        error,
-        waitingTooLong,
-        refreshFailed,
-        stoppedWaiting,
-        lastAttemptedType,
-      ];
+    command,
+    phase,
+    idempotencyKey,
+    startedAt,
+    error,
+    waitingTooLong,
+    refreshFailed,
+    stoppedWaiting,
+    lastAttemptedType,
+  ];
 }

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/providers.dart';
 import '../domain/analytics_summary.dart';
@@ -15,16 +16,15 @@ class ApiAnalyticsRepository implements AnalyticsRepository {
   final ApiClient apiClient;
 
   @override
-  Future<AnalyticsSummary> getSummary(
-    String vehicleId,
-    AnalyticsQuery query,
-  ) {
+  Future<AnalyticsSummary> getSummary(String vehicleId, AnalyticsQuery query) {
     return apiClient.get<AnalyticsSummary>(
       '/vehicles/$vehicleId/analytics/summary',
       query: query.toQueryParameters(),
       parse: (json) {
         if (json is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON object for AnalyticsSummary');
+          throw const FormatException(
+            'Expected JSON object for AnalyticsSummary',
+          );
         }
         return AnalyticsSummary.fromJson(json);
       },

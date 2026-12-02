@@ -1,45 +1,31 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../core/realtime/realtime_providers.dart';
 import '../features/notifications/application/unread_count_provider.dart';
 import '../features/notifications/domain/notification_helpers.dart';
 import '../features/profile/application/preferences_provider.dart';
+import 'widgets/app_shell_navigation.dart';
 import 'widgets/xev_app_bar.dart';
 
 class AppShell extends ConsumerWidget {
-  const AppShell({
-    super.key,
-    required this.navigationShell,
-  });
+  const AppShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
-  // The 8 routes correspond to the 8 StatefulShellBranches in router.dart:
-  // 0: /home, 1: /location, 2: /charging, 3: /controls,
-  // 4: /trips, 5: /analytics, 6: /notifications, 7: /profile
-
   String _getScreenTitle(int index) {
-    switch (index) {
-      case 0:
-        return 'Dashboard';
-      case 1:
-        return 'Location';
-      case 2:
-        return 'Charging';
-      case 3:
-        return 'Controls';
-      case 4:
-        return 'Trips';
-      case 5:
-        return 'Driving & Energy';
-      case 6:
-        return 'Notifications';
-      case 7:
-        return 'Profile';
-      default:
-        return 'Dashboard';
-    }
+    return switch (index) {
+      0 => 'Dashboard',
+      1 => 'Location',
+      2 => 'Charging',
+      3 => 'Controls',
+      4 => 'Trips',
+      5 => 'Driving & Energy',
+      6 => 'Notifications',
+      7 => 'Profile',
+      _ => 'Dashboard',
+    };
   }
 
   void _onDestinationSelected(int index) {
@@ -52,33 +38,31 @@ class AppShell extends ConsumerWidget {
   void _showMoreMenu(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.insights_outlined),
-                title: const Text('Driving & Energy'),
-                selected: navigationShell.currentIndex == 5,
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _onDestinationSelected(5);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: const Text('Profile'),
-                selected: navigationShell.currentIndex == 7,
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _onDestinationSelected(7);
-                },
-              ),
-            ],
-          ),
-        );
-      },
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.insights_outlined),
+              title: const Text('Driving & Energy'),
+              selected: navigationShell.currentIndex == 5,
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _onDestinationSelected(5);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: const Text('Profile'),
+              selected: navigationShell.currentIndex == 7,
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _onDestinationSelected(7);
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -102,7 +86,6 @@ class AppShell extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= 720;
-
         final appBar = XevAppBar(
           currentTitle: currentTitle,
           currentIndex: currentIndex,
@@ -116,66 +99,11 @@ class AppShell extends ConsumerWidget {
             appBar: appBar,
             body: Row(
               children: [
-                NavigationRail(
-                  selectedIndex: currentIndex,
+                AppShellNavigationRail(
+                  currentIndex: currentIndex,
+                  badgeLabel: badgeLabel,
+                  notificationsSemantics: notificationsSemantics,
                   onDestinationSelected: _onDestinationSelected,
-                  labelType: NavigationRailLabelType.all,
-                  destinations: [
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.home_outlined),
-                      selectedIcon: Icon(Icons.home),
-                      label: Text('Home'),
-                    ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.location_on_outlined),
-                      selectedIcon: Icon(Icons.location_on),
-                      label: Text('Location'),
-                    ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.bolt_outlined),
-                      selectedIcon: Icon(Icons.bolt),
-                      label: Text('Charging'),
-                    ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.tune_outlined),
-                      selectedIcon: Icon(Icons.tune),
-                      label: Text('Controls'),
-                    ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.route_outlined),
-                      selectedIcon: Icon(Icons.route),
-                      label: Text('Trips'),
-                    ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.insights_outlined),
-                      selectedIcon: Icon(Icons.insights),
-                      label: Text('Driving & Energy'),
-                    ),
-                    NavigationRailDestination(
-                      icon: Semantics(
-                        label: notificationsSemantics,
-                        child: Badge(
-                          isLabelVisible: badgeLabel.isNotEmpty,
-                          label: Text(badgeLabel),
-                          child: const Icon(Icons.notifications_outlined),
-                        ),
-                      ),
-                      selectedIcon: Semantics(
-                        label: notificationsSemantics,
-                        child: Badge(
-                          isLabelVisible: badgeLabel.isNotEmpty,
-                          label: Text(badgeLabel),
-                          child: const Icon(Icons.notifications),
-                        ),
-                      ),
-                      label: const Text('Notifications'),
-                    ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.person_outline),
-                      selectedIcon: Icon(Icons.person),
-                      label: Text('Profile'),
-                    ),
-                  ],
                 ),
                 const VerticalDivider(thickness: 1, width: 1),
                 Expanded(child: navigationShell),
@@ -184,77 +112,16 @@ class AppShell extends ConsumerWidget {
           );
         }
 
-        // Mobile / narrow layout (< 720 px):
-        // 5 primary destinations (Home, Location, Charging, Controls, Trips) + "More" entry (index 5)
-        final navBarIndex = currentIndex < 5 ? currentIndex : 5;
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        final navTopBorder = isDark
-            ? const Color(0xFF00C49F).withValues(alpha: 0.22)
-            : const Color(0xFF007A78).withValues(alpha: 0.14);
-
         return Scaffold(
           appBar: appBar,
           body: navigationShell,
-          bottomNavigationBar: Container(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: navTopBorder)),
-            ),
-            child: NavigationBar(
-            selectedIndex: navBarIndex,
-            onDestinationSelected: (index) {
-              if (index < 5) {
-                _onDestinationSelected(index);
-              } else {
-                _showMoreMenu(context);
-              }
-            },
-            destinations: [
-              const NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home),
-                label: 'Home',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.location_on_outlined),
-                selectedIcon: Icon(Icons.location_on),
-                label: 'Location',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.bolt_outlined),
-                selectedIcon: Icon(Icons.bolt),
-                label: 'Charging',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.tune_outlined),
-                selectedIcon: Icon(Icons.tune),
-                label: 'Controls',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.route_outlined),
-                selectedIcon: Icon(Icons.route),
-                label: 'Trips',
-              ),
-              NavigationDestination(
-                icon: Semantics(
-                  label: unreadCount > 0 ? 'More, $notificationsSemantics' : 'More',
-                  child: Badge(
-                    isLabelVisible: badgeLabel.isNotEmpty,
-                    label: Text(badgeLabel),
-                    child: const Icon(Icons.more_horiz_outlined),
-                  ),
-                ),
-                selectedIcon: Semantics(
-                  label: unreadCount > 0 ? 'More, $notificationsSemantics' : 'More',
-                  child: Badge(
-                    isLabelVisible: badgeLabel.isNotEmpty,
-                    label: Text(badgeLabel),
-                    child: const Icon(Icons.more_horiz),
-                  ),
-                ),
-                label: 'More',
-              ),
-            ],
-            ),
+          bottomNavigationBar: AppShellBottomNavBar(
+            navBarIndex: currentIndex < 5 ? currentIndex : 5,
+            badgeLabel: badgeLabel,
+            unreadCount: unreadCount,
+            notificationsSemantics: notificationsSemantics,
+            onDestinationSelected: _onDestinationSelected,
+            onMoreTap: () => _showMoreMenu(context),
           ),
         );
       },

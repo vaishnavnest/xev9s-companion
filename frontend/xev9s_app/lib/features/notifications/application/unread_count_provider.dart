@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/realtime/realtime_providers.dart';
@@ -54,8 +56,7 @@ class UnreadCountNotifier extends Notifier<int> {
     Future.microtask(reconcile);
 
     // Increment on new unread live notifications (de-duplicated by ID).
-    ref.listen<AsyncValue<RealtimeEvent>>(realtimeEventsProvider,
-        (prev, next) {
+    ref.listen<AsyncValue<RealtimeEvent>>(realtimeEventsProvider, (prev, next) {
       next.whenData(_handleRealtimeEvent);
     });
 
@@ -66,18 +67,21 @@ class UnreadCountNotifier extends Notifier<int> {
 
     // Reconcile on reconnect and manage periodic fallback timer.
     ref.listen<AsyncValue<RealtimeConnectionState>>(
-        realtimeConnectionStateProvider, (prev, next) {
-      final prevState = prev?.asData?.value;
-      final nextState = next.asData?.value;
-      _syncRefreshTimer(realtimeMode, nextState);
-      if (prevState != RealtimeConnectionState.connected &&
-          nextState == RealtimeConnectionState.connected) {
-        reconcile();
-      }
-    });
+      realtimeConnectionStateProvider,
+      (prev, next) {
+        final prevState = prev?.asData?.value;
+        final nextState = next.asData?.value;
+        _syncRefreshTimer(realtimeMode, nextState);
+        if (prevState != RealtimeConnectionState.connected &&
+            nextState == RealtimeConnectionState.connected) {
+          reconcile();
+        }
+      },
+    );
 
-    final initialConnState =
-        ref.read(realtimeServiceProvider).currentConnectionState;
+    final initialConnState = ref
+        .read(realtimeServiceProvider)
+        .currentConnectionState;
     _syncRefreshTimer(realtimeMode, initialConnState);
 
     return 0;
@@ -85,9 +89,7 @@ class UnreadCountNotifier extends Notifier<int> {
 
   void _registerLifecycleListener() {
     try {
-      _lifecycleListener = AppLifecycleListener(
-        onResume: onAppResumed,
-      );
+      _lifecycleListener = AppLifecycleListener(onResume: onAppResumed);
     } catch (_) {
       // WidgetsBinding may not be initialized in pure Dart unit tests.
     }
@@ -107,7 +109,8 @@ class UnreadCountNotifier extends Notifier<int> {
     RealtimeMode mode,
     RealtimeConnectionState? connState,
   ) {
-    final shouldPoll = mode == RealtimeMode.polling ||
+    final shouldPoll =
+        mode == RealtimeMode.polling ||
         connState == null ||
         connState == RealtimeConnectionState.disconnected;
     if (shouldPoll) {

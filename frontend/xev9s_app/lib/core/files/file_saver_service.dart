@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -46,10 +47,7 @@ class PlatformFileSaverService implements FileSaverService {
     if (dotIndex <= 0 || dotIndex == fileName.length - 1) {
       return (fileName, '');
     }
-    return (
-      fileName.substring(0, dotIndex),
-      fileName.substring(dotIndex + 1),
-    );
+    return (fileName.substring(0, dotIndex), fileName.substring(dotIndex + 1));
   }
 }
 

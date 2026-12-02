@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:intl/intl.dart';
+
 import '../../../core/utils/formatters.dart';
 import '../domain/report.dart';
 
@@ -31,26 +32,27 @@ class ReportItemViewModel extends Equatable {
     return ReportItemViewModel(
       report: report,
       title: '${report.reportType.label} Report (${report.format.label})',
-      dateRangeText: '${dateFmt.format(fromLocal)} - ${dateFmt.format(toLocal)}',
+      dateRangeText:
+          '${dateFmt.format(fromLocal)} - ${dateFmt.format(toLocal)}',
       requestedAtText: Formatters.formatDateTime(report.requestedAt),
       completedAtText: Formatters.formatDateTime(report.completedAt),
       statusLabel: report.status.label,
       failureReasonText: report.status == ReportStatus.failed
           ? (report.failureReason?.trim().isNotEmpty == true
-              ? report.failureReason!.trim()
-              : 'Report generation failed.')
+                ? report.failureReason!.trim()
+                : 'Report generation failed.')
           : null,
     );
   }
 
   @override
   List<Object?> get props => [
-        report,
-        title,
-        dateRangeText,
-        requestedAtText,
-        completedAtText,
-        statusLabel,
-        failureReasonText,
-      ];
+    report,
+    title,
+    dateRangeText,
+    requestedAtText,
+    completedAtText,
+    statusLabel,
+    failureReasonText,
+  ];
 }

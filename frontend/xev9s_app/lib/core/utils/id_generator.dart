@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Contract for generating unique identifiers (such as idempotency keys).
