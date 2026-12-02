@@ -88,8 +88,4 @@ enum AppScreen {
 }
 
 /// Visual severity derived from [NotificationType].
-enum NotificationSeverity {
-  warning,
-  success,
-  info,
-}
+enum NotificationSeverity { warning, success, info }

@@ -1,11 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-enum ChipStatusType {
-  info,
-  success,
-  warning,
-  error,
-}
+enum ChipStatusType { info, success, warning, error }
 
 class StatusChip extends StatelessWidget {
   const StatusChip({
@@ -23,22 +18,13 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final (Color bg, Color fg) = switch (type) {
-      ChipStatusType.success => (
-          Colors.green.shade50,
-          Colors.green.shade800,
-        ),
-      ChipStatusType.warning => (
-          Colors.amber.shade50,
-          Colors.amber.shade900,
-        ),
-      ChipStatusType.error => (
-          Colors.red.shade50,
-          Colors.red.shade800,
-        ),
+      ChipStatusType.success => (Colors.green.shade50, Colors.green.shade800),
+      ChipStatusType.warning => (Colors.amber.shade50, Colors.amber.shade900),
+      ChipStatusType.error => (Colors.red.shade50, Colors.red.shade800),
       ChipStatusType.info => (
-          theme.colorScheme.surfaceContainerHighest,
-          theme.colorScheme.onSurfaceVariant,
-        ),
+        theme.colorScheme.surfaceContainerHighest,
+        theme.colorScheme.onSurfaceVariant,
+      ),
     };
 
     return Container(

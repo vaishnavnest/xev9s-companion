@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../vehicles/application/vehicle_status_provider.dart';
 import '../../../vehicles/domain/vehicle_status.dart';
 import '../../domain/charging_schedule.dart';
@@ -32,16 +33,16 @@ class ChargingViewState extends Equatable {
 
   @override
   List<Object?> get props => [
-        state,
-        batteryPercent,
-        powerKw,
-        targetPercent,
-        sessionDurationSeconds,
-        schedule,
-        currentSessionId,
-        isOffline,
-        lastUpdatedAt,
-      ];
+    state,
+    batteryPercent,
+    powerKw,
+    targetPercent,
+    sessionDurationSeconds,
+    schedule,
+    currentSessionId,
+    isOffline,
+    lastUpdatedAt,
+  ];
 }
 
 /// View-model provider ensuring the live fields (state, batteryPercent, powerKw)
@@ -64,15 +65,18 @@ final chargingViewProvider = Provider<AsyncValue<ChargingViewState?>>((ref) {
   }
 
   final status = statusAsync.hasValue ? statusAsync.value : null;
-  final overviewTime = ref.watch(chargingOverviewLastUpdatedProvider) ??
+  final overviewTime =
+      ref.watch(chargingOverviewLastUpdatedProvider) ??
       DateTime.fromMillisecondsSinceEpoch(0);
-  final statusTime = status?.lastUpdatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+  final statusTime =
+      status?.lastUpdatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
 
   // If vehicle status has a strictly newer timestamp, OR overview has no live
   // telemetry (e.g. initial load from GET /vehicles/{id}/charging preferences),
   // use vehicleStatusProvider's live telemetry immediately.
   final hasOverviewLiveTelemetry = overview.batteryPercent != null;
-  final useStatusLive = status != null &&
+  final useStatusLive =
+      status != null &&
       (!hasOverviewLiveTelemetry || statusTime.isAfter(overviewTime));
 
   // Physical domain rule: an actively driving vehicle is disconnected from chargers
@@ -81,23 +85,21 @@ final chargingViewProvider = Provider<AsyncValue<ChargingViewState?>>((ref) {
   final liveState = isDriving
       ? ChargingState.notConnected
       : (useStatusLive
-          ? (status.charging?.state ?? overview.state)
-          : overview.state);
+            ? (status.charging?.state ?? overview.state)
+            : overview.state);
 
   final livePower = isDriving
       ? null
       : (useStatusLive
-          ? (status.charging?.powerKw ?? overview.powerKw)
-          : overview.powerKw);
+            ? (status.charging?.powerKw ?? overview.powerKw)
+            : overview.powerKw);
 
   final liveBattery = useStatusLive
       ? (status.battery?.percent ?? overview.batteryPercent)
       : overview.batteryPercent;
 
-  final liveDuration =
-      isDriving ? null : overview.sessionDurationSeconds;
-  final liveSessionId =
-      isDriving ? null : overview.currentSessionId;
+  final liveDuration = isDriving ? null : overview.sessionDurationSeconds;
+  final liveSessionId = isDriving ? null : overview.currentSessionId;
 
   final isOffline = status?.isOffline ?? false;
 

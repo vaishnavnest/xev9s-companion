@@ -1,12 +1,14 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/realtime/realtime_providers.dart';
 import '../../../vehicles/domain/realtime_event.dart';
-import '../../../vehicles/domain/vehicle_status.dart';
 import '../../../vehicles/selected_vehicle_provider.dart';
 import '../../data/charging_repository.dart';
 import '../../domain/charging_overview.dart';
 import '../../domain/charging_schedule.dart';
+import 'charging_overview_realtime_helper.dart';
 import 'charging_sessions_provider.dart';
 
 /// Notifier tracking the timestamp of the last applied [ChargingOverview] update.
@@ -19,8 +21,8 @@ class ChargingOverviewLastUpdatedNotifier extends Notifier<DateTime?> {
 
 final chargingOverviewLastUpdatedProvider =
     NotifierProvider<ChargingOverviewLastUpdatedNotifier, DateTime?>(
-  ChargingOverviewLastUpdatedNotifier.new,
-);
+      ChargingOverviewLastUpdatedNotifier.new,
+    );
 
 /// Notifier tracking in-flight action state (loading/error) for form operations.
 class ChargingActionStateNotifier extends Notifier<AsyncValue<void>> {
@@ -34,8 +36,8 @@ class ChargingActionStateNotifier extends Notifier<AsyncValue<void>> {
 
 final chargingActionStateProvider =
     NotifierProvider<ChargingActionStateNotifier, AsyncValue<void>>(
-  ChargingActionStateNotifier.new,
-);
+      ChargingActionStateNotifier.new,
+    );
 
 /// AsyncNotifier managing live charging overview for the active vehicle.
 class ChargingOverviewNotifier extends AsyncNotifier<ChargingOverview?> {
@@ -53,24 +55,21 @@ class ChargingOverviewNotifier extends AsyncNotifier<ChargingOverview?> {
       return null;
     }
 
-    // Inbound WebSocket push events
-    ref.listen(realtimeEventsProvider, (previous, next) {
+    ref.listen(realtimeEventsProvider, (_, next) {
       next.whenData((event) {
         final activeId = _currentVehicleId ?? ref.read(selectedVehicleProvider);
-        if (event.vehicleId != activeId) return;
-        _handleRealtimeEvent(event);
+        if (event.vehicleId == activeId) _handleRealtimeEvent(event);
       });
     });
 
-    // Real-time re-sync on reconnection
-    ref.listen(realtimeResyncProvider, (previous, next) {
-      next.whenData((_) {
-        refresh();
-      });
+    ref.listen(realtimeResyncProvider, (_, next) {
+      next.whenData((_) => refresh());
     });
 
     final overview = await _repository!.getOverview(vehicleId);
-    ref.read(chargingOverviewLastUpdatedProvider.notifier).setTimestamp(DateTime.now());
+    ref
+        .read(chargingOverviewLastUpdatedProvider.notifier)
+        .setTimestamp(DateTime.now());
     return overview;
   }
 
@@ -79,13 +78,14 @@ class ChargingOverviewNotifier extends AsyncNotifier<ChargingOverview?> {
     final vehicleId = _currentVehicleId;
     if (vehicleId == null || vehicleId.isEmpty) return;
 
-    // Preserve previous data
     // ignore: invalid_use_of_internal_member
     state = const AsyncLoading<ChargingOverview?>().copyWithPrevious(state);
 
     try {
       final overview = await _repository!.getOverview(vehicleId);
-      ref.read(chargingOverviewLastUpdatedProvider.notifier).setTimestamp(DateTime.now());
+      ref
+          .read(chargingOverviewLastUpdatedProvider.notifier)
+          .setTimestamp(DateTime.now());
       state = AsyncData(overview);
     } catch (e, st) {
       if (state.hasValue && state.value != null) {
@@ -96,8 +96,9 @@ class ChargingOverviewNotifier extends AsyncNotifier<ChargingOverview?> {
     }
   }
 
-  /// Sets charging target percent without optimistic UI update; updates on server response.
-  Future<ChargingOverview> setTarget(int targetPercent) async {
+  Future<ChargingOverview> _runAction(
+    Future<ChargingOverview> Function(String vehicleId) action,
+  ) async {
     final vehicleId = _currentVehicleId;
     if (vehicleId == null || vehicleId.isEmpty) {
       throw StateError('No vehicle selected');
@@ -105,10 +106,11 @@ class ChargingOverviewNotifier extends AsyncNotifier<ChargingOverview?> {
 
     final actionNotifier = ref.read(chargingActionStateProvider.notifier);
     actionNotifier.setLoading();
-
     try {
-      final updated = await _repository!.setTarget(vehicleId, targetPercent);
-      ref.read(chargingOverviewLastUpdatedProvider.notifier).setTimestamp(DateTime.now());
+      final updated = await action(vehicleId);
+      ref
+          .read(chargingOverviewLastUpdatedProvider.notifier)
+          .setTimestamp(DateTime.now());
       state = AsyncData(updated);
       actionNotifier.setData();
       return updated;
@@ -117,150 +119,48 @@ class ChargingOverviewNotifier extends AsyncNotifier<ChargingOverview?> {
       rethrow;
     }
   }
+
+  /// Sets charging target percent without optimistic UI update; updates on server response.
+  Future<ChargingOverview> setTarget(int targetPercent) =>
+      _runAction((id) => _repository!.setTarget(id, targetPercent));
 
   /// Saves or updates the charging schedule without optimistic UI update.
-  Future<ChargingOverview> saveSchedule(ChargingSchedule schedule) async {
-    final vehicleId = _currentVehicleId;
-    if (vehicleId == null || vehicleId.isEmpty) {
-      throw StateError('No vehicle selected');
-    }
-
-    final actionNotifier = ref.read(chargingActionStateProvider.notifier);
-    actionNotifier.setLoading();
-
-    try {
-      final updated = await _repository!.saveSchedule(vehicleId, schedule);
-      ref.read(chargingOverviewLastUpdatedProvider.notifier).setTimestamp(DateTime.now());
-      state = AsyncData(updated);
-      actionNotifier.setData();
-      return updated;
-    } catch (e, st) {
-      actionNotifier.setError(e, st);
-      rethrow;
-    }
-  }
+  Future<ChargingOverview> saveSchedule(ChargingSchedule schedule) =>
+      _runAction((id) => _repository!.saveSchedule(id, schedule));
 
   /// Deletes the charging schedule.
-  Future<ChargingOverview> deleteSchedule() async {
-    final vehicleId = _currentVehicleId;
-    if (vehicleId == null || vehicleId.isEmpty) {
-      throw StateError('No vehicle selected');
-    }
-
-    final actionNotifier = ref.read(chargingActionStateProvider.notifier);
-    actionNotifier.setLoading();
-
-    try {
-      final updated = await _repository!.deleteSchedule(vehicleId);
-      ref.read(chargingOverviewLastUpdatedProvider.notifier).setTimestamp(DateTime.now());
-      state = AsyncData(updated);
-      actionNotifier.setData();
-      return updated;
-    } catch (e, st) {
-      actionNotifier.setError(e, st);
-      rethrow;
-    }
-  }
+  Future<ChargingOverview> deleteSchedule() =>
+      _runAction((id) => _repository!.deleteSchedule(id));
 
   void _handleRealtimeEvent(RealtimeEvent event) {
+    final previous = state.hasValue ? state.value : null;
     if (event.type == RealtimeEventType.chargingUpdated) {
-      if (event.rawData == null) return;
-
       try {
-        final incoming = ChargingOverview.fromJson(event.rawData!);
-        final previous = state.hasValue ? state.value : null;
-
-        // When a charging session finishes or currentSessionId changes, invalidate sessions list
-        if (previous != null) {
-          final sessionFinished = (previous.state == ChargingState.charging ||
-                  previous.state == ChargingState.paused ||
-                  previous.state == ChargingState.connected) &&
-              (incoming.state == ChargingState.completed ||
-                  incoming.state == ChargingState.interrupted ||
-                  incoming.state == ChargingState.notConnected);
-
-          final sessionChanged = incoming.currentSessionId != null &&
-              previous.currentSessionId != null &&
-              incoming.currentSessionId != previous.currentSessionId;
-
-          if (sessionFinished || sessionChanged) {
-            ref.invalidate(chargingSessionsProvider);
-          }
-        }
-
-        // Preserve existing preferences/session fields when partial WebSocket payloads omit them
-        final raw = event.rawData!;
-        final lastUpdated = ref.read(chargingOverviewLastUpdatedProvider);
-        ChargingOverview effective = incoming;
-        if (previous != null) {
-          final isStaleTarget = lastUpdated != null &&
-              event.timestamp.isBefore(lastUpdated) &&
-              previous.targetPercent != null &&
-              incoming.targetPercent != previous.targetPercent;
-
-          final sessionFinished = (previous.state == ChargingState.charging ||
-                  previous.state == ChargingState.paused ||
-                  previous.state == ChargingState.connected) &&
-              (incoming.state == ChargingState.completed ||
-                  incoming.state == ChargingState.interrupted ||
-                  incoming.state == ChargingState.notConnected);
-
-          effective = incoming.copyWith(
-            batteryPercent: incoming.batteryPercent ?? previous.batteryPercent,
-            targetPercent: (isStaleTarget || incoming.targetPercent == null)
-                ? previous.targetPercent
-                : incoming.targetPercent,
-            powerKw: incoming.powerKw ?? previous.powerKw,
-            sessionDurationSeconds:
-                incoming.sessionDurationSeconds ?? previous.sessionDurationSeconds,
-            schedule: incoming.schedule ?? previous.schedule,
-            currentSessionId: sessionFinished
-                ? null
-                : (incoming.currentSessionId ?? previous.currentSessionId),
-            clearCurrentSessionId: sessionFinished,
-            timezone: raw.containsKey('timezone')
-                ? incoming.timezone
-                : previous.timezone,
-            stopChargingAtTarget: raw.containsKey('stop_charging_at_target')
-                ? incoming.stopChargingAtTarget
-                : previous.stopChargingAtTarget,
-          );
-        }
-
+        final merged = mergeRealtimeChargingOverview(
+          event: event,
+          previous: previous,
+          lastUpdated: ref.read(chargingOverviewLastUpdatedProvider),
+        );
+        if (merged == null) return;
+        if (merged.invalidateSessions) ref.invalidate(chargingSessionsProvider);
         ref
             .read(chargingOverviewLastUpdatedProvider.notifier)
             .setTimestamp(event.timestamp);
-        state = AsyncData(effective);
-      } catch (_) {
-        // Parse failures are ignored per spec
-      }
+        state = AsyncData(merged.overview);
+      } catch (_) {}
     } else if (event.type == RealtimeEventType.vehicleStatus) {
-      if (event.rawData == null) return;
       try {
-        final status = event.asVehicleStatus();
-        if (status != null && status.vehicleState == VehicleState.driving) {
-          final previous = state.hasValue ? state.value : null;
-          if (previous != null &&
-              (previous.state == ChargingState.charging ||
-                  previous.state == ChargingState.paused ||
-                  previous.state == ChargingState.connected)) {
-            ref.invalidate(chargingSessionsProvider);
-            state = AsyncData(
-              previous.copyWith(
-                state: ChargingState.notConnected,
-                powerKw: null,
-                sessionDurationSeconds: null,
-                currentSessionId: null,
-              ),
-            );
-            ref
-                .read(chargingOverviewLastUpdatedProvider.notifier)
-                .setTimestamp(event.timestamp);
-          }
-        }
-      } catch (_) {
-        // Ignored
-      }
+        final transitioned = reconcileDrivingTransition(
+          event: event,
+          previous: previous,
+        );
+        if (transitioned == null) return;
+        ref.invalidate(chargingSessionsProvider);
+        state = AsyncData(transitioned);
+        ref
+            .read(chargingOverviewLastUpdatedProvider.notifier)
+            .setTimestamp(event.timestamp);
+      } catch (_) {}
     }
   }
 }
@@ -268,5 +168,5 @@ class ChargingOverviewNotifier extends AsyncNotifier<ChargingOverview?> {
 /// Provider for active vehicle's [ChargingOverview].
 final chargingOverviewProvider =
     AsyncNotifierProvider<ChargingOverviewNotifier, ChargingOverview?>(
-  ChargingOverviewNotifier.new,
-);
+      ChargingOverviewNotifier.new,
+    );

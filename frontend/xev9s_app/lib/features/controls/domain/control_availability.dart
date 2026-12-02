@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+
 import '../../vehicles/domain/vehicle_status.dart';
 import 'command.dart';
 
@@ -34,20 +35,21 @@ class ControlAvailability extends Equatable {
 
   @override
   List<Object?> get props => [
-        canLock,
-        canUnlock,
-        canStartClimate,
-        canStopClimate,
-        disabledReason,
-        lockDisabledReason,
-        climateDisabledReason,
-        drivingHint,
-      ];
+    canLock,
+    canUnlock,
+    canStartClimate,
+    canStopClimate,
+    disabledReason,
+    lockDisabledReason,
+    climateDisabledReason,
+    drivingHint,
+  ];
 }
 
 /// Pure function computing action availability for UC-05 based on vehicle status and active command.
 ControlAvailability availableActions(VehicleStatus status, Command? active) {
-  final isOffline = status.connectivity == VehicleConnectivity.offline ||
+  final isOffline =
+      status.connectivity == VehicleConnectivity.offline ||
       status.vehicleState == VehicleState.offline;
 
   final drivingHint = status.vehicleState == VehicleState.driving

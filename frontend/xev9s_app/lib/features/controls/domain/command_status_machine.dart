@@ -19,8 +19,6 @@ class CommandStatusMachine {
       return current;
     }
 
-    return incoming.copyWith(
-      requestedAt: incoming.requestedAt,
-    );
+    return incoming.copyWith(requestedAt: incoming.requestedAt);
   }
 }

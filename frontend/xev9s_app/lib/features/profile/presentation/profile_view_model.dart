@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+
 import '../../../core/utils/unit_conversion.dart';
 import '../../notifications/domain/notification_enums.dart';
 import '../domain/preferences.dart';
@@ -47,11 +48,8 @@ class ProfileViewModel {
   /// Ordered notification groups for the Preferences screen.
   /// `TRIP_COMPLETED` is grouped under `Vehicle` as `NotificationCategory` has no `Trips`.
   static const List<(NotificationCategory, List<NotificationType>)>
-      notificationGroups = [
-    (
-      NotificationCategory.battery,
-      [NotificationType.lowBattery],
-    ),
+  notificationGroups = [
+    (NotificationCategory.battery, [NotificationType.lowBattery]),
     (
       NotificationCategory.charging,
       [
@@ -62,49 +60,40 @@ class ProfileViewModel {
     ),
     (
       NotificationCategory.vehicle,
-      [
-        NotificationType.vehicleUnlocked,
-        NotificationType.tripCompleted,
-      ],
+      [NotificationType.vehicleUnlocked, NotificationType.tripCompleted],
     ),
     (
       NotificationCategory.remoteOperation,
-      [
-        NotificationType.commandFailed,
-        NotificationType.commandTimedOut,
-      ],
+      [NotificationType.commandFailed, NotificationType.commandTimedOut],
     ),
     (
       NotificationCategory.connectivity,
-      [
-        NotificationType.vehicleOffline,
-        NotificationType.connectivityRestored,
-      ],
+      [NotificationType.vehicleOffline, NotificationType.connectivityRestored],
     ),
   ];
 
   static String groupTitle(NotificationCategory category) => switch (category) {
-        NotificationCategory.battery => 'Battery',
-        NotificationCategory.charging => 'Charging',
-        NotificationCategory.vehicle => 'Vehicle',
-        NotificationCategory.remoteOperation => 'Remote operation',
-        NotificationCategory.connectivity => 'Connectivity',
-        NotificationCategory.unknown => 'Other',
-      };
+    NotificationCategory.battery => 'Battery',
+    NotificationCategory.charging => 'Charging',
+    NotificationCategory.vehicle => 'Vehicle',
+    NotificationCategory.remoteOperation => 'Remote operation',
+    NotificationCategory.connectivity => 'Connectivity',
+    NotificationCategory.unknown => 'Other',
+  };
 
   static String notificationTypeLabel(NotificationType type) => switch (type) {
-        NotificationType.lowBattery => 'Low battery',
-        NotificationType.chargingStarted => 'Charging started',
-        NotificationType.chargingCompleted => 'Charging completed',
-        NotificationType.chargingInterrupted => 'Charging interrupted',
-        NotificationType.vehicleUnlocked => 'Vehicle unlocked',
-        NotificationType.commandFailed => 'Command failed',
-        NotificationType.commandTimedOut => 'Command timed out',
-        NotificationType.vehicleOffline => 'Vehicle offline',
-        NotificationType.connectivityRestored => 'Connectivity restored',
-        NotificationType.tripCompleted => 'Trip completed',
-        NotificationType.unknown => 'Unknown',
-      };
+    NotificationType.lowBattery => 'Low battery',
+    NotificationType.chargingStarted => 'Charging started',
+    NotificationType.chargingCompleted => 'Charging completed',
+    NotificationType.chargingInterrupted => 'Charging interrupted',
+    NotificationType.vehicleUnlocked => 'Vehicle unlocked',
+    NotificationType.commandFailed => 'Command failed',
+    NotificationType.commandTimedOut => 'Command timed out',
+    NotificationType.vehicleOffline => 'Vehicle offline',
+    NotificationType.connectivityRestored => 'Connectivity restored',
+    NotificationType.tripCompleted => 'Trip completed',
+    NotificationType.unknown => 'Unknown',
+  };
 
   static String groupCountLabel(
     Set<NotificationType> enabledTypes,

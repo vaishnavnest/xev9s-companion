@@ -1,6 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:latlong2/latlong.dart';
+
 import '../../../core/realtime/realtime_providers.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../vehicles/application/vehicle_status_provider.dart';
@@ -8,6 +9,7 @@ import '../../vehicles/domain/realtime_event.dart';
 import '../../vehicles/selected_vehicle_provider.dart';
 import '../data/location_repository.dart';
 import '../domain/vehicle_location.dart';
+import 'vehicle_location_event_helper.dart';
 
 /// AsyncNotifier managing the live and last-known position of the active vehicle.
 class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
@@ -33,14 +35,12 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
       return null;
     }
 
-    // Reset state on user logout
     ref.listen(authControllerProvider, (previous, next) {
       if (next is AuthUnauthenticated) {
         state = const AsyncData(null);
       }
     });
 
-    // Listen to inbound real-time push events for the selected vehicle
     ref.listen(realtimeEventsProvider, (previous, next) {
       next.whenData((event) {
         if (event.vehicleId != _currentVehicleId) return;
@@ -48,27 +48,25 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
       });
     });
 
-    // Listen to resync signals from re-connections or polling intervals
     ref.listen(realtimeResyncProvider, (previous, next) {
-      next.whenData((_) {
-        refresh();
-      });
+      next.whenData((_) => refresh());
     });
 
-    // React to connectivity changes from vehicleStatusProvider
     ref.listen(vehicleStatusProvider, (previous, next) {
       final prevStatus = previous?.asData?.value;
       final nextStatus = next.asData?.value;
-      if (nextStatus == null || nextStatus.vehicleId != _currentVehicleId) return;
+      if (nextStatus == null || nextStatus.vehicleId != _currentVehicleId) {
+        return;
+      }
 
       if (nextStatus.isOffline) {
-        // Vehicle went offline: immediately mark current location as not current without waiting
         final current = state.hasValue ? state.value : null;
         if (current != null && current.isCurrent) {
           state = AsyncData(current.copyWith(isCurrent: false));
         }
-      } else if (prevStatus != null && prevStatus.isOffline && !nextStatus.isOffline) {
-        // Vehicle came back online: trigger re-fetch
+      } else if (prevStatus != null &&
+          prevStatus.isOffline &&
+          !nextStatus.isOffline) {
         refresh();
       }
     });
@@ -91,7 +89,6 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
       state = AsyncData(location);
     } catch (e, st) {
       _refreshError = e;
-      // If we have previous good data, preserve it; otherwise propagate error
       if (state.hasValue && state.value != null) {
         state = AsyncData(state.value);
       } else {
@@ -101,80 +98,39 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
   }
 
   void _handleRealtimeEvent(RealtimeEvent event) {
-    if (event.type != RealtimeEventType.vehicleLocation &&
-        event.type != RealtimeEventType.vehicleStatus) {
+    var incoming = parseLocationRealtimeEvent(event);
+    if (incoming == null) return;
+
+    final current = state.hasValue ? state.value : null;
+    if (current == null) {
+      state = AsyncData(incoming);
+      if (incoming.description == null && incoming.hasCoordinates) {
+        _scheduleAddressFetch(incoming.vehicleId);
+      }
       return;
     }
-    if (event.rawData == null) return;
 
-    try {
-      final map = Map<String, dynamic>.from(event.rawData!);
-      if (event.type == RealtimeEventType.vehicleStatus) {
-        if (map['latitude'] is! num || map['longitude'] is! num) {
-          return;
-        }
-        if (!map.containsKey('isCurrent') && !map.containsKey('is_current')) {
-          map['isCurrent'] = true;
-        }
-        if (!map.containsKey('reportedAt') && !map.containsKey('timestamp')) {
-          map['reportedAt'] = event.timestamp.toUtc().toIso8601String();
-        }
+    final currentReported = current.reportedAt;
+    final newReported = incoming.reportedAt;
+    if (currentReported == null ||
+        (newReported != null && newReported.isAfter(currentReported))) {
+      final hadDescription = incoming.description != null;
+      final movedEnough = hasMovedBeyondAddressThreshold(
+        current,
+        incoming,
+        _addressRefreshDistanceMeters,
+      );
+      if (!hadDescription && current.description != null) {
+        incoming = incoming.copyWith(description: current.description);
       }
+      state = AsyncData(incoming);
 
-      if (!map.containsKey('vehicleId') || map['vehicleId'] == null) {
-        map['vehicleId'] = event.vehicleId;
+      if (!hadDescription &&
+          (incoming.description == null || movedEnough) &&
+          incoming.hasCoordinates) {
+        _scheduleAddressFetch(incoming.vehicleId);
       }
-
-      var incoming = VehicleLocation.fromJson(map);
-      if (event.type == RealtimeEventType.vehicleStatus &&
-          !incoming.hasCoordinates) {
-        return;
-      }
-
-      final current = state.hasValue ? state.value : null;
-
-      if (current == null) {
-        state = AsyncData(incoming);
-        if (incoming.description == null && incoming.hasCoordinates) {
-          _scheduleAddressFetch(incoming.vehicleId);
-        }
-      } else {
-        final currentReported = current.reportedAt;
-        final newReported = incoming.reportedAt;
-
-        // Replace state if reportedAt is newer than the current one (or current reportedAt is null)
-        if (currentReported == null ||
-            (newReported != null && newReported.isAfter(currentReported))) {
-          final hadDescription = incoming.description != null;
-          final movedEnough = _hasMovedBeyondThreshold(current, incoming);
-          if (!hadDescription && current.description != null) {
-            incoming = incoming.copyWith(description: current.description);
-          }
-          state = AsyncData(incoming);
-
-          if (!hadDescription &&
-              (incoming.description == null || movedEnough) &&
-              incoming.hasCoordinates) {
-            _scheduleAddressFetch(incoming.vehicleId);
-          }
-        }
-      }
-    } catch (_) {
-      // Parse failures in push events are safely ignored, not thrown
     }
-  }
-
-  bool _hasMovedBeyondThreshold(
-    VehicleLocation previous,
-    VehicleLocation next,
-  ) {
-    if (!previous.hasCoordinates || !next.hasCoordinates) return true;
-    final meters = const Distance().as(
-      LengthUnit.Meter,
-      LatLng(previous.latitude!, previous.longitude!),
-      LatLng(next.latitude!, next.longitude!),
-    );
-    return meters >= _addressRefreshDistanceMeters;
   }
 
   void _scheduleAddressFetch(String vehicleId) {
@@ -212,8 +168,8 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
 /// Automatically resets/reloads when the selected vehicle changes or on logout.
 final vehicleLocationProvider =
     AsyncNotifierProvider<VehicleLocationNotifier, VehicleLocation?>(
-  VehicleLocationNotifier.new,
-);
+      VehicleLocationNotifier.new,
+    );
 
 /// Exposes the last REST refresh error for location if any occurred while data was retained.
 final vehicleLocationRefreshErrorProvider = Provider<Object?>((ref) {

@@ -1,5 +1,9 @@
 import 'package:equatable/equatable.dart';
+
+import 'realtime_event_snapshots.dart';
 import 'vehicle_status.dart';
+
+export 'realtime_event_snapshots.dart';
 
 /// Event names recognized over the WebSocket realtime stream.
 enum RealtimeEventType {
@@ -31,83 +35,6 @@ enum RealtimeEventType {
   }
 }
 
-/// Lightweight snapshot of a charging.updated event payload.
-class ChargingOverviewLite extends Equatable {
-  const ChargingOverviewLite({
-    this.state = ChargingState.unknown,
-    this.powerKw,
-    this.batteryPercent,
-  });
-
-  final ChargingState state;
-  final double? powerKw;
-  final double? batteryPercent;
-
-  factory ChargingOverviewLite.fromJson(Map<String, dynamic> json) {
-    final eventMap = json['event'] is Map<String, dynamic>
-        ? json['event'] as Map<String, dynamic>
-        : null;
-    final sessionMap = json['session'] is Map<String, dynamic>
-        ? json['session'] as Map<String, dynamic>
-        : null;
-
-    final rawState = (json['state'] ??
-            sessionMap?['status'] ??
-            eventMap?['event_type'] ??
-            json['charging_status'])
-        as String?;
-    final power = (json['powerKw'] ??
-            json['charging_power_kw'] ??
-            eventMap?['charging_power_kw'] ??
-            sessionMap?['charging_power_kw']) as num?;
-    final battery = (json['batteryPercent'] ??
-            json['battery_percentage'] ??
-            eventMap?['battery_percentage'] ??
-            sessionMap?['ending_battery_percentage'] ??
-            sessionMap?['starting_battery_percentage']) as num?;
-
-    return ChargingOverviewLite(
-      state: rawState != null
-          ? ChargingState.fromString(rawState)
-          : ChargingState.unknown,
-      powerKw: power?.toDouble(),
-      batteryPercent: battery?.toDouble(),
-    );
-  }
-
-  @override
-  List<Object?> get props => [state, powerKw, batteryPercent];
-}
-
-/// Lightweight snapshot of a connectivity.changed event payload.
-class ConnectivityStatusLite extends Equatable {
-  const ConnectivityStatusLite({
-    this.status = ConnectivityStatus.unknown,
-    this.lastCommunicationAt,
-  });
-
-  final ConnectivityStatus status;
-  final DateTime? lastCommunicationAt;
-
-  factory ConnectivityStatusLite.fromJson(Map<String, dynamic> json) {
-    DateTime? lastComm;
-    final rawTime = json['lastCommunicationAt'] as String?;
-    if (rawTime != null) {
-      lastComm = DateTime.tryParse(rawTime);
-    }
-
-    return ConnectivityStatusLite(
-      status: json['status'] != null
-          ? ConnectivityStatus.fromString(json['status'] as String?)
-          : ConnectivityStatus.unknown,
-      lastCommunicationAt: lastComm,
-    );
-  }
-
-  @override
-  List<Object?> get props => [status, lastCommunicationAt];
-}
-
 /// Inbound push event from the connected vehicle platform realtime service.
 class RealtimeEvent extends Equatable {
   const RealtimeEvent({
@@ -127,18 +54,20 @@ class RealtimeEvent extends Equatable {
         ? json['event'] as String
         : (json['type'] as String?);
     final type = RealtimeEventType.fromString(rawEvent);
-    final vehicleId = (json['vehicleId'] ?? json['vehicle_id']) as String? ?? '';
+    final vehicleId =
+        (json['vehicleId'] ?? json['vehicle_id']) as String? ?? '';
 
     final eventObj = json['event'] is Map<String, dynamic>
         ? json['event'] as Map<String, dynamic>
         : null;
 
     DateTime parsedTime;
-    final rawTimestamp = (json['timestamp'] ??
-            eventObj?['timestamp'] ??
-            json['completed_at'] ??
-            json['requested_at'])
-        as String?;
+    final rawTimestamp =
+        (json['timestamp'] ??
+                eventObj?['timestamp'] ??
+                json['completed_at'] ??
+                json['requested_at'])
+            as String?;
     if (rawTimestamp != null) {
       parsedTime = DateTime.tryParse(rawTimestamp) ?? DateTime.now();
     } else {
@@ -170,10 +99,13 @@ class RealtimeEvent extends Equatable {
     try {
       final map = Map<String, dynamic>.from(rawData!);
       if (!map.containsKey('vehicleId') || map['vehicleId'] == null) {
-        map['vehicleId'] = vehicleId.isNotEmpty ? vehicleId : (map['vehicle_id'] ?? '');
+        map['vehicleId'] = vehicleId.isNotEmpty
+            ? vehicleId
+            : (map['vehicle_id'] ?? '');
       }
       if (!map.containsKey('lastUpdatedAt') || map['lastUpdatedAt'] == null) {
-        map['lastUpdatedAt'] = map['timestamp'] ?? timestamp.toUtc().toIso8601String();
+        map['lastUpdatedAt'] =
+            map['timestamp'] ?? timestamp.toUtc().toIso8601String();
       }
       return VehicleStatus.fromJson(map);
     } catch (_) {

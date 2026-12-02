@@ -86,10 +86,7 @@ class ChargingDisplayHelpers {
       DayOfWeek.fri,
     };
 
-    final weekends = {
-      DayOfWeek.sat,
-      DayOfWeek.sun,
-    };
+    final weekends = {DayOfWeek.sat, DayOfWeek.sun};
 
     String daysStr;
     if (days.containsAll(allDays) && days.length == 7) {

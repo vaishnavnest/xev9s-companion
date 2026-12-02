@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/providers.dart';
 import '../domain/vehicle_summary.dart';
@@ -33,10 +34,14 @@ class ApiVehicleRepository implements VehicleRepository {
         } else if (json is Map<String, dynamic> && json['vehicles'] is List) {
           list = json['vehicles'] as List;
         } else {
-          throw const FormatException('Expected JSON list or {vehicles: [...]} for VehicleList');
+          throw const FormatException(
+            'Expected JSON list or {vehicles: [...]} for VehicleList',
+          );
         }
         return list
-            .map((item) => VehicleSummary.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) => VehicleSummary.fromJson(item as Map<String, dynamic>),
+            )
             .toList();
       },
     );
@@ -66,10 +71,14 @@ class ApiVehicleRepository implements VehicleRepository {
         } else if (json is Map<String, dynamic> && json['vehicles'] is List) {
           list = json['vehicles'] as List;
         } else {
-          throw const FormatException('Expected JSON list or {vehicles: [...]} for VehicleList');
+          throw const FormatException(
+            'Expected JSON list or {vehicles: [...]} for VehicleList',
+          );
         }
         return list
-            .map((item) => VehicleSummary.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) => VehicleSummary.fromJson(item as Map<String, dynamic>),
+            )
             .toList();
       },
     );

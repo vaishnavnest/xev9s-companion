@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+
 import 'api_response.dart';
 import 'error_codes.dart';
 
@@ -130,8 +131,11 @@ class AppError extends Equatable implements Exception {
     );
   }
 
-  factory AppError.unknown(String message,
-      {int? httpStatus, bool retryable = false}) {
+  factory AppError.unknown(
+    String message, {
+    int? httpStatus,
+    bool retryable = false,
+  }) {
     return AppError(
       code: ApiErrorCode.unknown,
       kind: AppErrorKind.api,
@@ -145,7 +149,8 @@ class AppError extends Equatable implements Exception {
     return AppError(
       code: ApiErrorCode.unknown,
       kind: AppErrorKind.noConnection,
-      message: message ??
+      message:
+          message ??
           'No network connection. Please check your internet connectivity.',
       retryable: true,
     );
@@ -156,7 +161,8 @@ class AppError extends Equatable implements Exception {
       code: ApiErrorCode.unknown,
       kind: AppErrorKind.timeout,
       message:
-          message ?? 'Request timed out. Please check your connection and try again.',
+          message ??
+          'Request timed out. Please check your connection and try again.',
       retryable: true,
     );
   }
@@ -177,5 +183,12 @@ class AppError extends Equatable implements Exception {
       'AppError(kind: $kind, code: ${code.wireValue}, httpStatus: $httpStatus, message: $message, retryable: $retryable)';
 
   @override
-  List<Object?> get props => [code, kind, message, details, retryable, httpStatus];
+  List<Object?> get props => [
+    code,
+    kind,
+    message,
+    details,
+    retryable,
+    httpStatus,
+  ];
 }

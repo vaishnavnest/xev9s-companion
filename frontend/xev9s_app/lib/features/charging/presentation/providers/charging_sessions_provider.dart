@@ -1,63 +1,16 @@
 import 'dart:async';
-import 'package:equatable/equatable.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/constants/app_constants.dart';
 import '../../../auth/application/auth_controller.dart';
 import '../../../vehicles/domain/vehicle_status.dart';
 import '../../../vehicles/selected_vehicle_provider.dart';
 import '../../data/charging_repository.dart';
 import '../../domain/charging_session.dart';
+import 'charging_sessions_state.dart';
 
-/// State of the paginated charging sessions list.
-class ChargingSessionsState extends Equatable {
-  const ChargingSessionsState({
-    this.items = const <ChargingSession>[],
-    this.page = 1,
-    this.hasMore = true,
-    this.isLoadingMore = false,
-    this.statusFilter,
-    this.loadMoreError,
-  });
-
-  final List<ChargingSession> items;
-  final int page;
-  final bool hasMore;
-  final bool isLoadingMore;
-  final ChargingState? statusFilter;
-  final Object? loadMoreError;
-
-  ChargingSessionsState copyWith({
-    List<ChargingSession>? items,
-    int? page,
-    bool? hasMore,
-    bool? isLoadingMore,
-    ChargingState? statusFilter,
-    bool clearStatusFilter = false,
-    Object? loadMoreError,
-    bool clearLoadMoreError = false,
-  }) {
-    return ChargingSessionsState(
-      items: items ?? this.items,
-      page: page ?? this.page,
-      hasMore: hasMore ?? this.hasMore,
-      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
-      statusFilter:
-          clearStatusFilter ? null : (statusFilter ?? this.statusFilter),
-      loadMoreError:
-          clearLoadMoreError ? null : (loadMoreError ?? this.loadMoreError),
-    );
-  }
-
-  @override
-  List<Object?> get props => [
-        items,
-        page,
-        hasMore,
-        isLoadingMore,
-        statusFilter,
-        loadMoreError,
-      ];
-}
+export 'charging_sessions_state.dart';
 
 /// AsyncNotifier managing paginated charging sessions history.
 class ChargingSessionsNotifier extends AsyncNotifier<ChargingSessionsState> {
@@ -73,7 +26,9 @@ class ChargingSessionsNotifier extends AsyncNotifier<ChargingSessionsState> {
 
     _currentVehicleId = vehicleId;
 
-    if (authState is! AuthAuthenticated || vehicleId == null || vehicleId.isEmpty) {
+    if (authState is! AuthAuthenticated ||
+        vehicleId == null ||
+        vehicleId.isEmpty) {
       return const ChargingSessionsState(hasMore: false);
     }
 
@@ -117,7 +72,10 @@ class ChargingSessionsNotifier extends AsyncNotifier<ChargingSessionsState> {
     state = const AsyncLoading<ChargingSessionsState>().copyWithPrevious(state);
 
     try {
-      final freshState = await _fetchInitialPage(vehicleId, filter: currentFilter);
+      final freshState = await _fetchInitialPage(
+        vehicleId,
+        filter: currentFilter,
+      );
       state = AsyncData(freshState);
     } catch (e, st) {
       if (state.hasValue && state.value != null) {
@@ -158,10 +116,7 @@ class ChargingSessionsNotifier extends AsyncNotifier<ChargingSessionsState> {
 
     _isFetchingPage = true;
     state = AsyncData(
-      current.copyWith(
-        isLoadingMore: true,
-        clearLoadMoreError: true,
-      ),
+      current.copyWith(isLoadingMore: true, clearLoadMoreError: true),
     );
 
     final nextPage = current.page + 1;
@@ -175,10 +130,12 @@ class ChargingSessionsNotifier extends AsyncNotifier<ChargingSessionsState> {
       );
 
       final existingIds = current.items.map((e) => e.sessionId).toSet();
-      final newUniqueItems =
-          paged.items.where((e) => !existingIds.contains(e.sessionId)).toList();
+      final newUniqueItems = paged.items
+          .where((e) => !existingIds.contains(e.sessionId))
+          .toList();
 
-      final combined = List<ChargingSession>.from(current.items)..addAll(newUniqueItems);
+      final combined = List<ChargingSession>.from(current.items)
+        ..addAll(newUniqueItems);
       final totalPages = paged.pagination?.totalPages ?? nextPage;
       final hasMore = nextPage < totalPages && paged.items.isNotEmpty;
 
@@ -193,10 +150,7 @@ class ChargingSessionsNotifier extends AsyncNotifier<ChargingSessionsState> {
       );
     } catch (e) {
       state = AsyncData(
-        current.copyWith(
-          isLoadingMore: false,
-          loadMoreError: e,
-        ),
+        current.copyWith(isLoadingMore: false, loadMoreError: e),
       );
     } finally {
       _isFetchingPage = false;
@@ -207,5 +161,5 @@ class ChargingSessionsNotifier extends AsyncNotifier<ChargingSessionsState> {
 /// Provider for paginated charging sessions list.
 final chargingSessionsProvider =
     AsyncNotifierProvider<ChargingSessionsNotifier, ChargingSessionsState>(
-  ChargingSessionsNotifier.new,
-);
+      ChargingSessionsNotifier.new,
+    );

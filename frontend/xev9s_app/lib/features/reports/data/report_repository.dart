@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
@@ -84,16 +85,21 @@ class ApiReportRepository implements ReportRepository {
           final pagination = rawPagination is Map<String, dynamic>
               ? Pagination(
                   page: (rawPagination['page'] as num?)?.toInt() ?? (page ?? 1),
-                  pageSize: ((rawPagination['page_size'] ??
-                              rawPagination['pageSize']) as num?)
+                  pageSize:
+                      ((rawPagination['page_size'] ?? rawPagination['pageSize'])
+                              as num?)
                           ?.toInt() ??
                       (pageSize ?? AppConstants.reportsPageSize),
-                  totalItems: ((rawPagination['total_items'] ??
-                              rawPagination['totalItems']) as num?)
+                  totalItems:
+                      ((rawPagination['total_items'] ??
+                                  rawPagination['totalItems'])
+                              as num?)
                           ?.toInt() ??
                       items.length,
-                  totalPages: ((rawPagination['total_pages'] ??
-                              rawPagination['totalPages']) as num?)
+                  totalPages:
+                      ((rawPagination['total_pages'] ??
+                                  rawPagination['totalPages'])
+                              as num?)
                           ?.toInt() ??
                       1,
                 )
@@ -122,8 +128,13 @@ class ApiReportRepository implements ReportRepository {
   Future<DownloadedFile> download(String reportId, {Report? reportHint}) async {
     final response = await apiClient.getBytes('/reports/$reportId/download');
     final rawContentType =
-        response.headerValue('content-type')?.split(';').first.trim().toLowerCase() ??
-            '';
+        response
+            .headerValue('content-type')
+            ?.split(';')
+            .first
+            .trim()
+            .toLowerCase() ??
+        '';
 
     if (reportHint != null && reportHint.format != ReportFormat.unknown) {
       final expected = reportHint.format.expectedMimeType;
@@ -142,7 +153,8 @@ class ApiReportRepository implements ReportRepository {
       contentDisposition: response.headerValue('content-disposition'),
       report: reportHint,
       fallbackReportId: reportId,
-      fallbackFormat: reportHint?.format ??
+      fallbackFormat:
+          reportHint?.format ??
           (mimeType == 'text/csv' ? ReportFormat.csv : ReportFormat.pdf),
     );
 

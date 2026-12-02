@@ -28,10 +28,8 @@ abstract class TokenStorage {
 /// or specific browser security sandboxes. On Web, [SharedPreferences] (window.localStorage)
 /// is used reliably with graceful error recovery.
 class SecureTokenStorage implements TokenStorage {
-  SecureTokenStorage({
-    FlutterSecureStorage? storage,
-    this.prefs,
-  }) : _storage = storage ?? const FlutterSecureStorage();
+  SecureTokenStorage({FlutterSecureStorage? storage, this.prefs})
+    : _storage = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
   final SharedPreferences? prefs;

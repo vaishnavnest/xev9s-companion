@@ -33,8 +33,7 @@ class ControlsViewModel {
       case CommandType.unlock:
         return const ConfirmDialogConfig(
           title: 'Unlock the vehicle?',
-          message:
-              'Anyone nearby will be able to open it. Only unlock if you are with the vehicle.',
+          message: 'Anyone nearby will be able to open it. Only unlock if you are with the vehicle.',
           confirmLabel: 'Unlock',
         );
       case CommandType.startPreconditioning:

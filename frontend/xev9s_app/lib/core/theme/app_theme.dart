@@ -79,16 +79,11 @@ class AppTheme {
           color: Color(0xFF52666B),
         ),
       ),
-      cardTheme: const CardThemeData(
-        elevation: 1,
-        margin: EdgeInsets.all(8),
-      ),
+      cardTheme: const CardThemeData(elevation: 1, margin: EdgeInsets.all(8)),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
     );
@@ -157,10 +152,7 @@ class AppTheme {
           color: Color(0xFF8CA3A8),
         ),
       ),
-      cardTheme: const CardThemeData(
-        elevation: 2,
-        margin: EdgeInsets.all(8),
-      ),
+      cardTheme: const CardThemeData(elevation: 2, margin: EdgeInsets.all(8)),
     );
   }
 }

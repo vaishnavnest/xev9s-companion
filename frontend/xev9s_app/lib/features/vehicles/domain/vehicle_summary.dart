@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+
 import 'association_status.dart';
 import 'vehicle_connectivity.dart';
 
@@ -32,8 +33,12 @@ class VehicleSummary extends Equatable {
     final vehicleId = (json['vehicleId'] ?? json['vehicle_id']) as String?;
     final model = json['model'] as String?;
     final name = (json['name'] ?? model) as String?;
-    final identifier = (json['identifier'] ?? (json.containsKey('vehicle_id') ? json['vehicle_id'] : null)) as String?;
-    final rawStatus = (json['associationStatus'] ?? json['association_status']) as String?;
+    final identifier =
+        (json['identifier'] ??
+                (json.containsKey('vehicle_id') ? json['vehicle_id'] : null))
+            as String?;
+    final rawStatus =
+        (json['associationStatus'] ?? json['association_status']) as String?;
     final rawConnectivity = json['connectivity'] as String?;
 
     if (vehicleId == null || vehicleId.isEmpty) {
@@ -65,21 +70,21 @@ class VehicleSummary extends Equatable {
   }
 
   Map<String, dynamic> toJson() => {
-        'vehicleId': vehicleId,
-        'name': name,
-        'model': model,
-        'identifier': identifier,
-        'associationStatus': associationStatus.wireValue,
-        if (connectivity != null) 'connectivity': connectivity!.wireValue,
-      };
+    'vehicleId': vehicleId,
+    'name': name,
+    'model': model,
+    'identifier': identifier,
+    'associationStatus': associationStatus.wireValue,
+    if (connectivity != null) 'connectivity': connectivity!.wireValue,
+  };
 
   @override
   List<Object?> get props => [
-        vehicleId,
-        name,
-        model,
-        identifier,
-        associationStatus,
-        connectivity,
-      ];
+    vehicleId,
+    name,
+    model,
+    identifier,
+    associationStatus,
+    connectivity,
+  ];
 }

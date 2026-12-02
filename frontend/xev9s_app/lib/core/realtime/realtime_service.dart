@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import '../../features/vehicles/domain/realtime_event.dart';
 
 /// Connection states for realtime telemetry streaming.

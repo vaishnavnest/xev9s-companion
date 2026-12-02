@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/realtime/realtime_providers.dart';
 import '../../controls/application/command_session.dart';
 import '../../controls/application/command_tracker_provider.dart';
@@ -85,7 +87,8 @@ class VehicleStatusNotifier extends AsyncNotifier<VehicleStatus?> {
             final session = _currentVehicleId != null
                 ? ref.read(commandTrackerProvider)[_currentVehicleId!]
                 : null;
-            final isCommandInFlight = session != null &&
+            final isCommandInFlight =
+                session != null &&
                 (session.phase == CommandPhase.submitting ||
                     session.phase == CommandPhase.tracking);
             if (isCommandInFlight) {
@@ -103,7 +106,8 @@ class VehicleStatusNotifier extends AsyncNotifier<VehicleStatus?> {
         final charging = event.asChargingOverview();
         if (charging != null) {
           if (!event.timestamp.isBefore(current.lastUpdatedAt)) {
-            final updatedCharging = current.charging?.copyWith(
+            final updatedCharging =
+                current.charging?.copyWith(
                   state: charging.state,
                   powerKw: charging.powerKw,
                 ) ??
@@ -114,9 +118,8 @@ class VehicleStatusNotifier extends AsyncNotifier<VehicleStatus?> {
 
             var updatedBattery = current.battery;
             if (charging.batteryPercent != null) {
-              updatedBattery = current.battery?.copyWith(
-                    percent: charging.batteryPercent,
-                  ) ??
+              updatedBattery =
+                  current.battery?.copyWith(percent: charging.batteryPercent) ??
                   BatterySummary(percent: charging.batteryPercent);
             }
 
@@ -168,8 +171,8 @@ class VehicleStatusNotifier extends AsyncNotifier<VehicleStatus?> {
 /// Automatically resets/reloads when the selected vehicle changes or on logout.
 final vehicleStatusProvider =
     AsyncNotifierProvider<VehicleStatusNotifier, VehicleStatus?>(
-  VehicleStatusNotifier.new,
-);
+      VehicleStatusNotifier.new,
+    );
 
 /// Exposes the last REST refresh error for the active vehicle, if any occurred while data was retained.
 final vehicleStatusRefreshErrorProvider = Provider<Object?>((ref) {

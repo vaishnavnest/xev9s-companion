@@ -34,7 +34,9 @@ class RoutePoint extends Equatable {
     final ts = rawTs is String ? DateTime.tryParse(rawTs) : null;
 
     final rawSpeed = raw['speed_kmh'] ?? raw['speedKmh'] ?? raw['speed_kph'];
-    final speed = rawSpeed is num && rawSpeed.isFinite ? rawSpeed.toDouble() : null;
+    final speed = rawSpeed is num && rawSpeed.isFinite
+        ? rawSpeed.toDouble()
+        : null;
 
     return RoutePoint(
       latitude: lat,

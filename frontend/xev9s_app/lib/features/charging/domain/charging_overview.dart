@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+
 import '../../vehicles/domain/vehicle_status.dart';
 import 'charging_schedule.dart';
 
@@ -33,39 +34,49 @@ class ChargingOverview extends Equatable {
     final sessionMap = json['session'] is Map<String, dynamic>
         ? json['session'] as Map<String, dynamic>
         : (json['active_session'] is Map<String, dynamic>
-            ? json['active_session'] as Map<String, dynamic>
-            : null);
+              ? json['active_session'] as Map<String, dynamic>
+              : null);
 
-    final isPreferencesPayload = json.containsKey('target_percentage') ||
+    final isPreferencesPayload =
+        json.containsKey('target_percentage') ||
         json.containsKey('schedule_enabled');
 
-    final rawState = (json['state'] ??
-            sessionMap?['status'] ??
-            eventMap?['event_type'] ??
-            (isPreferencesPayload ? 'NOT_CONNECTED' : null))
-        as String?;
+    final rawState =
+        (json['state'] ??
+                sessionMap?['status'] ??
+                eventMap?['event_type'] ??
+                (isPreferencesPayload ? 'NOT_CONNECTED' : null))
+            as String?;
     final state = ChargingState.fromString(rawState);
 
-    final battery = (json['batteryPercent'] ??
-            json['battery_percentage'] ??
-            eventMap?['battery_percentage'] ??
-            sessionMap?['ending_battery_percentage'] ??
-            sessionMap?['starting_battery_percentage']) as num?;
-    final target = (json['targetPercent'] ??
-            json['target_percentage'] ??
-            sessionMap?['final_target_percentage'] ??
-            sessionMap?['target_percentage']) as num?;
-    final power = (json['powerKw'] ??
-            json['charging_power_kw'] ??
-            eventMap?['charging_power_kw'] ??
-            sessionMap?['charging_power_kw']) as num?;
-    final duration = (json['sessionDurationSeconds'] ??
-            sessionMap?['duration_seconds']) as num?;
+    final battery =
+        (json['batteryPercent'] ??
+                json['battery_percentage'] ??
+                eventMap?['battery_percentage'] ??
+                sessionMap?['ending_battery_percentage'] ??
+                sessionMap?['starting_battery_percentage'])
+            as num?;
+    final target =
+        (json['targetPercent'] ??
+                json['target_percentage'] ??
+                sessionMap?['final_target_percentage'] ??
+                sessionMap?['target_percentage'])
+            as num?;
+    final power =
+        (json['powerKw'] ??
+                json['charging_power_kw'] ??
+                eventMap?['charging_power_kw'] ??
+                sessionMap?['charging_power_kw'])
+            as num?;
+    final duration =
+        (json['sessionDurationSeconds'] ?? sessionMap?['duration_seconds'])
+            as num?;
 
     ChargingSchedule? schedule;
     if (json['schedule'] is Map<String, dynamic>) {
-      schedule =
-          ChargingSchedule.fromJson(json['schedule'] as Map<String, dynamic>);
+      schedule = ChargingSchedule.fromJson(
+        json['schedule'] as Map<String, dynamic>,
+      );
     } else if (json.containsKey('schedule_enabled')) {
       schedule = ChargingSchedule.fromJson(json);
     }
@@ -125,21 +136,20 @@ class ChargingOverview extends Equatable {
           ? null
           : (currentSessionId ?? this.currentSessionId),
       timezone: timezone ?? this.timezone,
-      stopChargingAtTarget:
-          stopChargingAtTarget ?? this.stopChargingAtTarget,
+      stopChargingAtTarget: stopChargingAtTarget ?? this.stopChargingAtTarget,
     );
   }
 
   @override
   List<Object?> get props => [
-        state,
-        batteryPercent,
-        targetPercent,
-        powerKw,
-        sessionDurationSeconds,
-        schedule,
-        currentSessionId,
-        timezone,
-        stopChargingAtTarget,
-      ];
+    state,
+    batteryPercent,
+    targetPercent,
+    powerKw,
+    sessionDurationSeconds,
+    schedule,
+    currentSessionId,
+    timezone,
+    stopChargingAtTarget,
+  ];
 }

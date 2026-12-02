@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/utils/validators.dart';
 import '../application/vehicles_controller.dart';
+import 'widgets/add_vehicle_form_fields.dart';
 
 class AddVehiclePage extends ConsumerStatefulWidget {
   const AddVehiclePage({super.key});
@@ -17,7 +19,6 @@ class _AddVehiclePageState extends ConsumerState<AddVehiclePage> {
   final _formKey = GlobalKey<FormState>();
   final _identifierController = TextEditingController();
   final _pairingCodeController = TextEditingController();
-
   final _codeFocusNode = FocusNode();
 
   bool _isLoading = false;
@@ -48,11 +49,18 @@ class _AddVehiclePageState extends ConsumerState<AddVehiclePage> {
   }
 
   bool get _isFormInputValid {
-    final idErr = Validators.required(_identifierController.text, 'Vehicle identifier');
-    final codeErr = Validators.required(_pairingCodeController.text, 'Pairing code') ??
+    final idErr = Validators.required(
+      _identifierController.text,
+      'Vehicle identifier',
+    );
+    final codeErr =
+        Validators.required(_pairingCodeController.text, 'Pairing code') ??
         Validators.digitsOnly(_pairingCodeController.text) ??
-        Validators.exactLength(_pairingCodeController.text, AppConstants.pairingCodeLength,
-            'Pairing code must be exactly ${AppConstants.pairingCodeLength} digits.');
+        Validators.exactLength(
+          _pairingCodeController.text,
+          AppConstants.pairingCodeLength,
+          'Pairing code must be exactly ${AppConstants.pairingCodeLength} digits.',
+        );
     return idErr == null && codeErr == null;
   }
 
@@ -67,15 +75,16 @@ class _AddVehiclePageState extends ConsumerState<AddVehiclePage> {
     });
 
     try {
-      await ref.read(vehiclesControllerProvider.notifier).associate(
+      await ref
+          .read(vehiclesControllerProvider.notifier)
+          .associate(
             identifier: _identifierController.text,
             pairingCode: _pairingCodeController.text,
           );
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vehicle added')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Vehicle added')));
       context.pop();
     } on AppError catch (e) {
       if (!mounted) return;
@@ -89,20 +98,14 @@ class _AddVehiclePageState extends ConsumerState<AddVehiclePage> {
         _bannerError = 'Something went wrong. Please try again.';
       });
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Add Vehicle'),
-      ),
+      appBar: AppBar(title: const Text('Add Vehicle')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -114,117 +117,15 @@ class _AddVehiclePageState extends ConsumerState<AddVehiclePage> {
                 autovalidateMode: _hasUserInteracted
                     ? AutovalidateMode.onUserInteraction
                     : AutovalidateMode.disabled,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Pair Your XEV 9S',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Enter your vehicle identifier and pairing code shown on the in-vehicle display.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-
-                    if (_bannerError != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.error_outline_rounded,
-                                size: 20, color: theme.colorScheme.onErrorContainer),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _bannerError!,
-                                style: TextStyle(
-                                  color: theme.colorScheme.onErrorContainer,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-
-                    // Identifier
-                    TextFormField(
-                      key: const Key('add-vehicle-identifier'),
-                      controller: _identifierController,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: 'Vehicle identifier (VIN)',
-                        hintText: 'e.g. XEV9S-2026-0001',
-                        prefixIcon: const Icon(Icons.pin_outlined),
-                        border: const OutlineInputBorder(),
-                        errorText: _fieldErrors['vehicleIdentifier'] ?? _fieldErrors['identifier'],
-                      ),
-                      validator: (val) =>
-                          Validators.required(val, 'Vehicle identifier'),
-                      onFieldSubmitted: (_) => _codeFocusNode.requestFocus(),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Pairing code
-                    TextFormField(
-                      key: const Key('add-vehicle-code'),
-                      controller: _pairingCodeController,
-                      focusNode: _codeFocusNode,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.done,
-                      maxLength: AppConstants.pairingCodeLength,
-                      decoration: InputDecoration(
-                        labelText: 'Pairing code',
-                        hintText: '6-digit numeric code',
-                        prefixIcon: const Icon(Icons.lock_clock_outlined),
-                        border: const OutlineInputBorder(),
-                        errorText: _fieldErrors['pairingCode'],
-                      ),
-                      validator: (val) {
-                        return Validators.required(val, 'Pairing code') ??
-                            Validators.digitsOnly(val) ??
-                            Validators.exactLength(val, AppConstants.pairingCodeLength,
-                                'Must be exactly ${AppConstants.pairingCodeLength} digits.');
-                      },
-                      onFieldSubmitted: (_) => _submit(),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Submit button
-                    SizedBox(
-                      height: 48,
-                      child: FilledButton(
-                        key: const Key('add-vehicle-submit'),
-                        onPressed: (_isFormInputValid && !_isLoading) ? _submit : null,
-                        child: _isLoading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text('Add Vehicle'),
-                      ),
-                    ),
-                  ],
+                child: AddVehicleFormFields(
+                  identifierController: _identifierController,
+                  pairingCodeController: _pairingCodeController,
+                  codeFocusNode: _codeFocusNode,
+                  bannerError: _bannerError,
+                  fieldErrors: _fieldErrors,
+                  isLoading: _isLoading,
+                  isFormInputValid: _isFormInputValid,
+                  onSubmit: _submit,
                 ),
               ),
             ),

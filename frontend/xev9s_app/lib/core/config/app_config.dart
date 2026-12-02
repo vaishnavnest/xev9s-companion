@@ -76,7 +76,4 @@ class AppConfig {
 }
 
 /// Operational modes for vehicle status and telemetry synchronization.
-enum RealtimeMode {
-  ws,
-  polling,
-}
+enum RealtimeMode { ws, polling }
