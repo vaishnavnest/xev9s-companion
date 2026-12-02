@@ -1,0 +1,16 @@
+import os
+
+from dotenv import load_dotenv
+
+from backend.app.core.command_config import VEHICLE_ONLINE_TIMEOUT_SECONDS
+
+load_dotenv()
+
+CONNECTIVITY_TIMEOUT_SECONDS = VEHICLE_ONLINE_TIMEOUT_SECONDS
+
+CONNECTIVITY_MONITOR_INTERVAL_SECONDS = int(
+    os.getenv("CONNECTIVITY_MONITOR_INTERVAL_SECONDS", "10")
+)
+
+if CONNECTIVITY_MONITOR_INTERVAL_SECONDS <= 0:
+    raise ValueError("CONNECTIVITY_MONITOR_INTERVAL_SECONDS must be positive")

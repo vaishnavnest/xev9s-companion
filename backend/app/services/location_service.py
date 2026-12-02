@@ -8,6 +8,7 @@ from backend.app.core.exceptions import VehicleAccessDeniedError, VehicleNotActi
 from backend.app.repositories.telemetry_repository import TelemetryRepository
 from backend.app.repositories.vehicle_repository import VehicleRepository
 from backend.app.schemas.location import VehicleLocationResponse
+from backend.app.services.connectivity_service import ConnectivityService
 from backend.app.services.geocoding_service import GeocodingService
 
 EARTH_RADIUS_METERS = 6_371_008.8
@@ -55,11 +56,13 @@ class LocationService:
         telemetry_repository: TelemetryRepository,
         online_timeout_seconds: int = VEHICLE_ONLINE_TIMEOUT_SECONDS,
         geocoding_service: GeocodingService | None = None,
+        connectivity_service: ConnectivityService | None = None,
     ) -> None:
         self.vehicle_repository = vehicle_repository
         self.telemetry_repository = telemetry_repository
         self.online_timeout_seconds = online_timeout_seconds
         self.geocoding_service = geocoding_service
+        self.connectivity_service = connectivity_service
         self._geocode_lock = threading.Lock()
         self._vehicle_geocode_cache: dict[str, tuple[float, float, str]] = {}
 
@@ -72,7 +75,7 @@ class LocationService:
             return timestamp.replace(tzinfo=UTC)
         return timestamp.astimezone(UTC)
 
-    def _validate_access(self, user_id: str, vehicle_id: str) -> str:
+    def _validate_access(self, user_id: str, vehicle_id: str) -> tuple[str, dict]:
         """Validate vehicle identity, active status, and user ownership."""
         normalized_id = vehicle_id.strip()
         if not normalized_id:
@@ -87,7 +90,27 @@ class LocationService:
         ):
             raise VehicleAccessDeniedError("You do not have access to this vehicle")
 
-        return normalized_id
+        return normalized_id, vehicle
+
+    def _resolve_connectivity_status(
+        self, vehicle_id: str, vehicle: dict
+    ) -> Literal["online", "offline"]:
+        """Determine connectivity from authoritative record; missing is offline."""
+        conn_doc = (
+            self.connectivity_service.get_vehicle_connectivity(vehicle_id)
+            if self.connectivity_service is not None
+            else vehicle
+        )
+        if (
+            not isinstance(conn_doc, dict)
+            or conn_doc.get("connectivity_status") != "online"
+        ):
+            return "offline"
+        last_comm = self._normalize_datetime(conn_doc.get("last_communication_at"))
+        if last_comm is None:
+            return "offline"
+        age = (datetime.now(UTC) - last_comm).total_seconds()
+        return "online" if 0 <= age <= self.online_timeout_seconds else "offline"
 
     def get_vehicle_location(
         self,
@@ -95,19 +118,11 @@ class LocationService:
         vehicle_id: str,
     ) -> VehicleLocationResponse:
         """Retrieve latest valid location and evaluate freshness."""
-        normalized_id = self._validate_access(user_id, vehicle_id)
+        normalized_id, vehicle = self._validate_access(user_id, vehicle_id)
 
         latest_telemetry = self.telemetry_repository.get_latest_telemetry(normalized_id)
-        connectivity_status: Literal["online", "offline"] = "offline"
-        operating_state = None
-
-        if latest_telemetry is not None:
-            operating_state = latest_telemetry.get("operating_state")
-            tel_timestamp = self._normalize_datetime(latest_telemetry.get("timestamp"))
-            if tel_timestamp is not None:
-                age = (datetime.now(UTC) - tel_timestamp).total_seconds()
-                if 0 <= age <= self.online_timeout_seconds:
-                    connectivity_status = "online"
+        operating_state = latest_telemetry.get("operating_state") if latest_telemetry else None
+        connectivity_status = self._resolve_connectivity_status(normalized_id, vehicle)
 
         latest_loc = self.telemetry_repository.get_latest_valid_location(normalized_id)
         if latest_loc is None:

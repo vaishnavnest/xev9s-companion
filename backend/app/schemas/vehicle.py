@@ -30,6 +30,10 @@ class VehicleResponse(BaseModel):
     model: str
     association_status: Literal["active"]
     associated_at: datetime
+    connectivity_status: Literal["online", "offline"] = "offline"
+    last_communication_at: datetime | None = None
+    seconds_since_last_communication: float | None = None
+    is_stale: bool = True
 
 
 class VehicleListResponse(BaseModel):

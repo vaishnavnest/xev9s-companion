@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 import pytest
+
 from backend.app.core.exceptions import (
     VehicleAccessDeniedError,
     VehicleNotActiveError,
@@ -93,3 +94,39 @@ def test_get_location_invalid_timestamp_in_location_record(mock_repos):
     assert result.is_current is False
     assert result.timestamp is None
     assert result.operating_state is None
+
+
+def test_get_location_missing_connectivity_is_offline_despite_fresh_telemetry(
+    mock_repos,
+):
+    vehicle_repo, telemetry_repo = mock_repos
+    now = datetime.now(UTC)
+    vehicle_repo.get_vehicle_by_id.return_value = {
+        "vehicle_id": "XEV-001",
+        "is_active": True,
+    }
+    vehicle_repo.is_vehicle_associated_with_user.return_value = True
+    telemetry_repo.get_latest_telemetry.return_value = {
+        "vehicle_id": "XEV-001",
+        "timestamp": now,
+        "operating_state": "parked",
+    }
+    telemetry_repo.get_latest_valid_location.return_value = {
+        "vehicle_id": "XEV-001",
+        "latitude": 12.9716,
+        "longitude": 77.5946,
+        "timestamp": now,
+    }
+    conn_service = MagicMock()
+    conn_service.get_vehicle_connectivity.return_value = None
+    service = LocationService(
+        vehicle_repo, telemetry_repo, connectivity_service=conn_service
+    )
+
+    result = service.get_vehicle_location("user-1", "XEV-001")
+
+    assert result.connectivity_status == "offline"
+    assert result.is_current is False
+    assert result.latitude == 12.9716
+    assert result.timestamp == now
+    assert result.operating_state == "parked"
