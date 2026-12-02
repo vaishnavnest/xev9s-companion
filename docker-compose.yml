@@ -55,11 +55,19 @@ services:
       VEHICLE_PAIRING_PEPPER: dev_vehicle_pairing_pepper_secret_min_32_chars
       MQTT_BROKER_HOST: mosquitto
       MQTT_BROKER_PORT: 1884
+      AWS_ENDPOINT_URL: http://localstack:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test # gitleaks:allow
+      AWS_SECRET_ACCESS_KEY: test # gitleaks:allow
+      REPORT_QUEUE_URL: http://localstack:4566/000000000000/xev9s-report-queue
+      REPORT_BUCKET_NAME: xev9s-reports
     depends_on:
       mongodb:
         condition: service_healthy
       mosquitto:
         condition: service_started
+      localstack:
+        condition: service_healthy
     networks:
       - xev9s-network
     healthcheck:

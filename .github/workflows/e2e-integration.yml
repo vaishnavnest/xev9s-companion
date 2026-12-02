@@ -70,15 +70,11 @@ jobs:
 
       - name: Trigger Simulator Driving & Charging Scenarios
         run: |
-          docker exec xev9s-simulator python mqtt_main.py --vehicle-id XEV9S000007 --scenario driving_route --telemetry-interval 1 &
-          SIM_PID=$!
-          sleep 12
-          kill $SIM_PID || true
-
-          docker exec xev9s-simulator python mqtt_main.py --vehicle-id XEV9S000007 --scenario charging_to_target --telemetry-interval 1 &
-          CHG_PID=$!
-          sleep 10
-          kill $CHG_PID || true
+          docker compose stop simulator
+          timeout 15 docker compose run --rm -T --no-deps simulator python mqtt_main.py --vehicle-id XEV9S000007 --scenario DRIVING_ROUTE --telemetry-interval 1 || true
+          timeout 12 docker compose run --rm -T --no-deps simulator python mqtt_main.py --vehicle-id XEV9S000007 --scenario CHARGING_TO_TARGET --telemetry-interval 1 || true
+          docker compose up -d --no-deps simulator
+          sleep 5
 
       - name: Run E2E Integration Tests
         run: |
