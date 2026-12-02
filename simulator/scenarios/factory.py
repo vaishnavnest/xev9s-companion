@@ -38,6 +38,7 @@ def create_scenario_executor(
     remote_operation: RemoteOperation | None = None,
     initial_lock_state: bool | None = None,
     loop_route: bool | None = None,
+    defer_remote_op: bool = False,
 ) -> ScenarioExecutor:
     """Prepare a scenario using the MQTT simulator's vehicle state."""
     manager = ScenarioManager(state)
@@ -94,4 +95,4 @@ def create_scenario_executor(
         loop_route=loop,
     )
     manager.select_scenario(scenario, config)
-    return ScenarioExecutor(manager, sim_engine)
+    return ScenarioExecutor(manager, sim_engine, defer_remote_op=defer_remote_op)

@@ -40,7 +40,16 @@ class TelemetryNotificationEvaluator:
         self._low_battery_disarmed: set[str] = set()
         self._low_battery_in_progress: dict[str, bool] = {}
         self._pending_low_battery: dict[str, TelemetryPayload] = {}
+        self._vehicle_thresholds: dict[str, float] = {}
         self._lock = Lock()
+
+    def set_vehicle_threshold(self, vehicle_id: str, threshold: float | None) -> None:
+        """Set or clear a per-vehicle low-battery alert threshold override."""
+        with self._lock:
+            if threshold is None:
+                self._vehicle_thresholds.pop(vehicle_id, None)
+            elif 0 < threshold < 100:
+                self._vehicle_thresholds[vehicle_id] = float(threshold)
 
     def evaluate(
         self,
@@ -66,7 +75,13 @@ class TelemetryNotificationEvaluator:
         battery = current.battery_percentage
 
         with self._lock:
-            if battery > self.rearm_threshold:
+            threshold = self._vehicle_thresholds.get(vehicle_id, self.low_battery_threshold)
+            rearm = (
+                min(100.0, max(self.rearm_threshold, threshold + 5.0))
+                if vehicle_id in self._vehicle_thresholds
+                else self.rearm_threshold
+            )
+            if battery > rearm:
                 self._low_battery_disarmed.discard(vehicle_id)
                 self._pending_low_battery.pop(vehicle_id, None)
                 if vehicle_id in self._low_battery_in_progress:
@@ -80,9 +95,12 @@ class TelemetryNotificationEvaluator:
                 previous.get("battery_percentage") if previous is not None else None
             )
             crossed_below = (
-                prev_battery is not None
-                and prev_battery > self.low_battery_threshold
-                and battery <= self.low_battery_threshold
+                (prev_battery is None and battery <= threshold)
+                or (
+                    prev_battery is not None
+                    and prev_battery > threshold
+                    and battery <= threshold
+                )
             )
             if not crossed_below:
                 return
@@ -106,7 +124,7 @@ class TelemetryNotificationEvaluator:
                         event_type=NotificationEventType.BATTERY_LOW,
                         message=(
                             f"Battery dropped to {payload.battery_percentage:.0f}% "
-                            f"(below {self.low_battery_threshold:.0f}% threshold)."
+                            f"(below {threshold:.0f}% threshold)."
                         ),
                         dedup_key=(
                             f"battery_low:{vehicle_id}:{payload.timestamp.isoformat()}"

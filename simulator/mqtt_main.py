@@ -128,6 +128,7 @@ def run_mqtt_simulator(
         controller = ScenarioControlHandler(state, engine, charging_tracker)
 
     pending_events: deque[dict] = deque(maxlen=100)
+    pending_scenario_events: deque[dict] = deque(maxlen=50)
     executor = (
         create_scenario_executor(
             state,
@@ -168,9 +169,10 @@ def run_mqtt_simulator(
                         telemetry_fn=generate_telemetry,
                     )
                     pending_events.extend(events)
+                pending_scenario_events.extend(controller.drain_scenario_events())
 
                 if connectivity == ConnectivityStatus.ONLINE:
-                    publish_telemetry_and_events(mqtt_client, telemetry, pending_events)
+                    publish_telemetry_and_events(mqtt_client, telemetry, pending_events, pending_scenario_events or None)
             time.sleep(telemetry_interval)
     except KeyboardInterrupt:
         logger.info("MQTT simulator shutdown requested")

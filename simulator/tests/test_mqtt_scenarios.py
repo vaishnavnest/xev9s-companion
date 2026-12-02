@@ -13,8 +13,10 @@ def test_create_scenario_executor_prepares_driving_state():
 
     assert executor.state is state
     assert executor.manager.selected_scenario == ScenarioType.DRIVING_ROUTE
-    assert state.operating_state == OperatingState.DRIVING
+    assert state.operating_state == OperatingState.PARKED
     assert not state.is_locked
+    executor.start()
+    assert state.operating_state == OperatingState.DRIVING
 
 
 def test_create_scenario_executor_prepares_charging_to_target_state():
@@ -32,8 +34,10 @@ def test_create_scenario_executor_prepares_charging_to_target_state():
     assert executor.manager.config is not None
     assert executor.manager.config.initial_battery_percentage == 62.0
     assert executor.manager.config.charging_target_percentage == 90.0
-    assert state.operating_state == OperatingState.CHARGING
+    assert state.operating_state == OperatingState.PARKED
     assert state.battery_percentage == 62.0
+    executor.start()
+    assert state.operating_state == OperatingState.CHARGING
 
 
 def test_run_mqtt_simulator_publishes_scenario_telemetry():

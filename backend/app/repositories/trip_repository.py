@@ -98,6 +98,14 @@ class TripRepository:
             return_document=ReturnDocument.AFTER,
         )
 
+    def abort_active_trip(self, vehicle_id: str) -> bool:
+        """Discard an ongoing trip without marking it completed."""
+        result = self.collection.delete_one(
+            {"vehicle_id": vehicle_id, "status": TripStatus.ONGOING.value}
+        )
+        deleted = getattr(result, "deleted_count", 0)
+        return bool(deleted > 0) if isinstance(deleted, (int, float)) else False
+
     def list_trips(
         self,
         vehicle_id: str,

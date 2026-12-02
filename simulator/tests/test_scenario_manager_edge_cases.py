@@ -1,5 +1,6 @@
 
 import pytest
+
 from simulator.scenarios.manager import ScenarioManager
 from simulator.scenarios.models import ScenarioConfig, ScenarioType
 from simulator.vehicle.state import VehicleState
@@ -48,7 +49,8 @@ def test_low_battery_threshold_below_one(
         ScenarioType.LOW_BATTERY,
         ScenarioConfig(battery_alert_threshold=0.5),
     )
-
+    assert state.battery_percentage > 0.5
+    manager.start()
     assert state.battery_percentage == 0.0
 
 

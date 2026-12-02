@@ -94,6 +94,11 @@ class MQTTClient:
         """Return this vehicle's scenario control subscription topic."""
         return f"xev9s/vehicles/{self.vehicle_id}/scenarios/control"
 
+    @property
+    def scenario_events_topic(self) -> str:
+        """Return this vehicle's scenario events publication topic."""
+        return f"xev9s/vehicles/{self.vehicle_id}/scenarios/events"
+
     def _on_connect(
         self, client: mqtt.Client, userdata: object, flags: mqtt.ConnectFlags,
         reason_code: mqtt.ReasonCode, properties: mqtt.Properties | None,
