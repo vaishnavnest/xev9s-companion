@@ -4,9 +4,10 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
+from pymongo.database import Database
+
 from analytics import parse_date_range
 from generator import generate_report_bytes
-from pymongo.database import Database
 
 logger = logging.getLogger("report-worker")
 

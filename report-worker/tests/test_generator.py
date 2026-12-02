@@ -1,6 +1,7 @@
 """Unit tests for report-worker PDF and CSV report generation."""
 
 import pytest
+
 from generator import generate_csv_report, generate_pdf_report, generate_report_bytes
 
 

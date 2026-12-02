@@ -15,9 +15,10 @@ from typing import Any
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
-from processor import process_report_job
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
+
+from processor import process_report_job
 
 logging.basicConfig(
     level=logging.INFO,

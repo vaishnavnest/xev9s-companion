@@ -4,8 +4,9 @@ import json
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
-import main as worker_main
 import pytest
+
+import main as worker_main
 from processor import process_report_job
 
 

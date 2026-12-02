@@ -5,16 +5,17 @@ import io
 from datetime import UTC, datetime
 from typing import Any
 
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
 from analytics import (
     compute_charging_summary,
     compute_energy_trend,
     compute_trip_summary,
     format_duration_minutes,
 )
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 
 def _fmt(value: float | None, suffix: str = "") -> str:

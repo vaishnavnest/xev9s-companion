@@ -5,12 +5,13 @@ import io
 from datetime import UTC, datetime
 from typing import Any
 
-from analytics import compute_trip_summary, format_duration_minutes, format_location
-from energy_generator import generate_energy_csv, generate_energy_pdf
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from analytics import compute_trip_summary, format_duration_minutes, format_location
+from energy_generator import generate_energy_csv, generate_energy_pdf
 
 
 def _fmt(value: float | None, suffix: str = "") -> str:
