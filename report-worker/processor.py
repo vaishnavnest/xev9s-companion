@@ -1,12 +1,13 @@
 """Report job processor: reads MongoDB data, generates files, stores to S3 or local PV."""
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from pymongo.database import Database
 
+from analytics import parse_date_range
 from generator import generate_report_bytes
 
 logger = logging.getLogger("report-worker")
@@ -33,46 +34,33 @@ def _update_report_status(
     )
 
 
-def _parse_bound(raw_value: Any, end_of_day: bool = False) -> datetime | None:
-    """Parse ISO date or datetime filter bound into a UTC datetime."""
-    if raw_value is None:
-        return None
-    if isinstance(raw_value, datetime):
-        return raw_value if raw_value.tzinfo else raw_value.replace(tzinfo=UTC)
-    text = str(raw_value).strip()
-    if not text:
-        return None
-    if len(text) == 10:
-        dt = datetime.fromisoformat(text).replace(tzinfo=UTC)
-        return dt + timedelta(days=1) if end_of_day else dt
-    parsed = datetime.fromisoformat(text)
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
-
-
-def _fetch_vehicle_and_trips(
+def _fetch_report_inputs(
     database: Database,
     vehicle_id: str,
-    date_from: Any = None,
-    date_to: Any = None,
-) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Retrieve vehicle record and its completed trips within the optional date range."""
+    report_type: str,
+    start_dt: datetime | None,
+    end_dt: datetime | None,
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Retrieve vehicle record, completed trips, and charging sessions in range."""
     vehicle = database["vehicles"].find_one({"vehicle_id": vehicle_id})
     if vehicle is None:
         raise ValueError(f"Vehicle not found: {vehicle_id}")
 
-    query: dict[str, Any] = {"vehicle_id": vehicle_id, "status": "completed"}
-    start_bound = _parse_bound(date_from, end_of_day=False)
-    end_bound = _parse_bound(date_to, end_of_day=True)
-    if start_bound is not None or end_bound is not None:
-        time_filter: dict[str, Any] = {}
-        if start_bound is not None:
-            time_filter["$gte"] = start_bound
-        if end_bound is not None:
-            time_filter["$lt" if len(str(date_to).strip()) == 10 else "$lte"] = end_bound
-        query["started_at"] = time_filter
+    trip_query: dict[str, Any] = {"vehicle_id": vehicle_id, "status": "completed"}
+    if start_dt is not None and end_dt is not None:
+        trip_query["started_at"] = {"$gte": start_dt, "$lt": end_dt}
+    trips = list(database["trips"].find(trip_query).sort("started_at", 1))
 
-    trips = list(database["trips"].find(query).sort("started_at", -1).limit(500))
-    return vehicle, trips
+    sessions: list[dict[str, Any]] = []
+    if report_type == "energy":
+        session_query: dict[str, Any] = {"vehicle_id": vehicle_id}
+        if start_dt is not None and end_dt is not None:
+            session_query["started_at"] = {"$gte": start_dt, "$lt": end_dt}
+        sessions = list(
+            database["charging_sessions"].find(session_query).sort("started_at", 1)
+        )
+
+    return vehicle, trips, sessions
 
 
 def _persist_report_bytes(
@@ -109,30 +97,45 @@ def process_report_job(
     """Execute a single report generation job and return the relative object key."""
     report_id = payload.get("report_id")
     vehicle_id = payload.get("vehicle_id")
-    report_format = str(payload.get("format", "pdf")).lower().strip()
     report_type = str(payload.get("report_type", "trip")).lower().strip()
+    report_format = str(payload.get("format", "pdf")).lower().strip()
+    from_str = payload.get("from")
+    to_str = payload.get("to")
 
     if not report_id or not vehicle_id:
         raise ValueError("Job payload must include 'report_id' and 'vehicle_id'")
+    if report_type not in {"trip", "energy"}:
+        raise ValueError(f"Unsupported report type: {report_type}")
+    if report_format not in {"pdf", "csv"}:
+        raise ValueError(f"Unsupported report format: {report_format}")
 
-    logger.info(
-        "correlation_id=%s event=report_processing_started vehicle_id=%s type=%s format=%s",
-        report_id,
-        vehicle_id,
-        report_type,
-        report_format,
-    )
+    from_date, to_date, start_dt, end_dt = parse_date_range(from_str, to_str)
+
+    existing = database["reports"].find_one({"report_id": report_id})
+    if (
+        isinstance(existing, dict)
+        and existing.get("status") == "completed"
+        and existing.get("object_key")
+    ):
+        return str(existing["object_key"])
+
     _update_report_status(database, report_id, "processing")
 
     try:
-        vehicle, trips = _fetch_vehicle_and_trips(
-            database,
-            vehicle_id,
-            date_from=payload.get("from"),
-            date_to=payload.get("to"),
+        vehicle, trips, sessions = _fetch_report_inputs(
+            database, vehicle_id, report_type, start_dt, end_dt
         )
-        content, content_type = generate_report_bytes(report_format, vehicle, trips, report_type)
-        object_key = f"reports/{vehicle_id}/{report_id}.{report_format}"
+        content, content_type = generate_report_bytes(
+            report_format,
+            vehicle,
+            trips,
+            report_type=report_type,
+            sessions=sessions,
+            from_date=from_date.isoformat() if from_date else None,
+            to_date=to_date.isoformat() if to_date else None,
+        )
+        file_name = f"{report_id}.{report_format}"
+        object_key = f"reports/{vehicle_id}/{file_name}"
         _persist_report_bytes(object_key, content, content_type, s3_client, bucket_name, local_dir)
 
         _update_report_status(
@@ -144,16 +147,12 @@ def process_report_job(
                 "report_type": report_type,
                 "format": report_format,
                 "object_key": object_key,
-                "download_url": f"/reports/{report_id}/download",
+                "content_type": content_type,
+                "file_name": file_name,
+                "file_size_bytes": len(content),
                 "completed_at": datetime.now(UTC),
                 "failure_reason": None,
             },
-        )
-        logger.info(
-            "correlation_id=%s event=report_completed object_key=%s bytes=%d",
-            report_id,
-            object_key,
-            len(content),
         )
         return object_key
 
@@ -169,9 +168,5 @@ def process_report_job(
                 "failure_reason": str(exc),
             },
         )
-        logger.error(
-            "correlation_id=%s event=report_failed reason=%s",
-            report_id,
-            str(exc),
-        )
+        logger.error("correlation_id=%s event=report_failed reason=%s", report_id, exc)
         raise

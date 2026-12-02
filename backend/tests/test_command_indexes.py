@@ -21,6 +21,7 @@ def test_command_indexes_are_created_centrally():
             "charging_events",
             "trips",
             "notifications",
+            "reports",
         ]
     }
 
