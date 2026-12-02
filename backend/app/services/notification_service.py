@@ -4,7 +4,10 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from backend.app.core.exceptions import NotificationNotFoundError
+from backend.app.core.exceptions import (
+    NotificationNotFoundError,
+    VehicleAccessDeniedError,
+)
 from backend.app.repositories.notification_repository import (
     NotificationRepository,
 )
@@ -128,10 +131,7 @@ class NotificationService:
         self, vehicle_id: str, occurred_at: datetime, dedup_key: str | None = None
     ) -> list[dict[str, Any]]:
         """Entry point for Workflow 10 when vehicle connectivity is restored."""
-        key = (
-            dedup_key
-            or f"connectivity_restored:{vehicle_id}:{occurred_at.isoformat()}"
-        )
+        key = dedup_key or f"connectivity_restored:{vehicle_id}:{occurred_at.isoformat()}"
         return self.notify_vehicle_event(
             vehicle_id=vehicle_id,
             event_type=NotificationEventType.CONNECTIVITY_RESTORED,
@@ -149,11 +149,13 @@ class NotificationService:
         is_read: bool | None = None,
     ) -> NotificationListResponse:
         """Retrieve paginated notifications for the authenticated user."""
-        normalized_vehicle_id = (
-            vehicle_id.strip() if isinstance(vehicle_id, str) else None
-        )
+        normalized_vehicle_id = vehicle_id.strip() if isinstance(vehicle_id, str) else None
         if normalized_vehicle_id == "":
             raise ValueError("Vehicle identifier cannot be empty")
+        if normalized_vehicle_id is not None and not self.vehicle_repository.is_vehicle_associated_with_user(
+            user_id, normalized_vehicle_id
+        ):
+            raise VehicleAccessDeniedError("You do not have access to this vehicle")
 
         items, total_items = self.notification_repository.list_notifications(
             user_id=user_id,
