@@ -123,8 +123,16 @@ jobs:
           }
           run_timed_scenario 15 DRIVING_ROUTE
           run_timed_scenario 12 CHARGING_TO_TARGET
+          SIM_START_TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           docker compose up -d --no-deps simulator
-          sleep 5
+          for i in $(seq 1 15); do
+            if docker compose logs --since "$SIM_START_TS" simulator 2>/dev/null | grep -q "Connected to MQTT broker"; then
+              break
+            fi
+            sleep 1
+          done
+          # Wait one full TELEMETRY_INTERVAL (5s) + buffer so fresh parked/locked telemetry lands in MongoDB
+          sleep 6
 
       - name: Run E2E Integration Tests
         run: |
