@@ -216,8 +216,10 @@ def test_4_trip_history_api(token: str) -> None:
         f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/analytics/summary?period=DAY",
         token=token,
     )
-    assert analytics_code == 200 and "summary" in analytics_body, analytics_body
-    summary = analytics_body["summary"]
+    assert analytics_code == 200 and isinstance(analytics_body, dict), analytics_body
+    data = analytics_body.get("data") if "data" in analytics_body else analytics_body
+    assert isinstance(data, dict) and "summary" in data, analytics_body
+    summary = data["summary"]
     assert "tripCount" in summary, analytics_body
     print(
         f"[PASS] E2E Test 4 (Trips & Analytics API): "

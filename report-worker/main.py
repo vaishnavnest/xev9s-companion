@@ -14,6 +14,7 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
+from botocore.exceptions import BotoCoreError, ClientError
 from pymongo import MongoClient, ReturnDocument
 from pymongo.errors import PyMongoError
 
@@ -64,8 +65,6 @@ def create_aws_clients() -> tuple[Any, Any]:
 
 def poll_once(sqs_client: Any, s3_client: Any, database: Any) -> int:
     """Receive and process up to 5 SQS messages. Returns processed count."""
-    from botocore.exceptions import BotoCoreError, ClientError
-
     response = sqs_client.receive_message(
         QueueUrl=REPORT_QUEUE_URL,
         MaxNumberOfMessages=5,
@@ -133,7 +132,7 @@ def main() -> None:
             except (PyMongoError, OSError):
                 logger.exception("Worker storage/database error")
                 time.sleep(POLL_INTERVAL)
-            except Exception as exc:
+            except (BotoCoreError, ClientError, ValueError, KeyError) as exc:
                 logger.warning("Worker poll error (retrying in %ss): %s", POLL_INTERVAL, exc)
                 time.sleep(POLL_INTERVAL)
     finally:

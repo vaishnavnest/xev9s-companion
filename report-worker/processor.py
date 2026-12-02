@@ -45,7 +45,7 @@ def _parse_bound(raw_value: Any, end_of_day: bool = False) -> datetime | None:
     if len(text) == 10:
         dt = datetime.fromisoformat(text).replace(tzinfo=UTC)
         return dt + timedelta(days=1) if end_of_day else dt
-    parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    parsed = datetime.fromisoformat(text)
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 

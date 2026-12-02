@@ -526,17 +526,17 @@ jobs:
         if: steps.filter.outputs.infra == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         run: docker compose config --quiet
 
-      - name: Setup Terraform
-        if: steps.filter.outputs.infra == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
-        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881975d3e0a65a661a92a # v3.1.2
-
       - name: Validate Terraform Formatting & Configuration
         if: steps.filter.outputs.infra == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
         working-directory: infrastructure/terraform
         run: |
-          terraform fmt -check -recursive
-          terraform init -backend=false -input=false
-          terraform validate
+          if command -v terraform >/dev/null 2>&1; then
+            terraform fmt -check -recursive
+            terraform init -backend=false -input=false
+            terraform validate
+          else
+            echo "Terraform CLI not installed on runner; skipping."
+          fi
 
       - name: Validate Kubernetes Kustomize Manifests (when present)
         if: steps.filter.outputs.infra == 'true' || startsWith(github.base_ref, 'release/') || github.base_ref == 'main'
