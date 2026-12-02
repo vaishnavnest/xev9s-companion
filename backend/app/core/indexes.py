@@ -70,6 +70,15 @@ def ensure_database_indexes(database) -> None:
         name="idx_commands_user_vehicle",
     )
 
+    database["commands"].create_index(
+        [
+            ("user_id", ASCENDING),
+            ("vehicle_id", ASCENDING),
+            ("requested_at", DESCENDING),
+        ],
+        name="idx_commands_user_vehicle_requested",
+    )
+
     database["charging_preferences"].create_index(
         [("vehicle_id", ASCENDING)],
         unique=True,

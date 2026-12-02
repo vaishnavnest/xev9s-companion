@@ -60,3 +60,7 @@ class InvalidTripTransitionError(Exception):
 
 class NotificationNotFoundError(Exception):
     """Raised when a requested notification cannot be found."""
+
+
+class HistoryRecordNotFoundError(Exception):
+    """Raised when a requested historical record cannot be found."""

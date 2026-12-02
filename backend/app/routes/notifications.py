@@ -1,7 +1,10 @@
 from typing import Annotated
 
 from backend.app.core.dependencies import get_current_user
-from backend.app.core.exceptions import NotificationNotFoundError
+from backend.app.core.exceptions import (
+    NotificationNotFoundError,
+    VehicleAccessDeniedError,
+)
 from backend.app.repositories.notification_repository import (
     NotificationRepository,
 )
@@ -33,6 +36,12 @@ def get_notification_service(request: Request) -> NotificationService:
 
 def handle_notification_error(error: Exception) -> None:
     """Translate notification service exceptions into HTTP responses."""
+    if isinstance(error, VehicleAccessDeniedError):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(error),
+        ) from error
+
     if isinstance(error, NotificationNotFoundError):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -67,7 +76,7 @@ def list_notifications(
             vehicle_id=vehicle_id,
             is_read=is_read,
         )
-    except ValueError as error:
+    except (VehicleAccessDeniedError, ValueError) as error:
         handle_notification_error(error)
 
 

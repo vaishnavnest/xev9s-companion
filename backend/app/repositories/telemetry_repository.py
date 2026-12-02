@@ -1,9 +1,33 @@
 from datetime import datetime
 
 from backend.app.models.telemetry import create_telemetry_document
+from backend.app.repositories.history_query_helpers import (
+    build_time_range_filter,
+    normalize_utc_timestamps,
+    paginate_collection,
+    parse_sort_spec,
+)
 from backend.app.schemas.telemetry import TelemetryPayload
+from bson import ObjectId
 from pymongo import DESCENDING
 from pymongo.collection import Collection
+
+ALLOWED_TELEMETRY_SORT_FIELDS = frozenset({
+    "timestamp",
+    "received_at",
+    "battery_percentage",
+    "speed_kph",
+    "odometer_km",
+})
+
+
+def _prepare_telemetry_doc(doc: dict | None) -> dict | None:
+    if doc is None:
+        return None
+    normalized = normalize_utc_timestamps(doc, ("timestamp", "received_at"))
+    if normalized is not None and "_id" in normalized:
+        normalized["record_id"] = str(normalized["_id"])
+    return normalized
 
 
 class TelemetryRepository:
@@ -65,3 +89,33 @@ class TelemetryRepository:
             },
             sort=[("timestamp", DESCENDING)],
         )
+
+    def list_telemetry_history(
+        self,
+        vehicle_id: str,
+        page: int = 1,
+        page_size: int = 20,
+        sort: str = "-timestamp",
+        from_time: datetime | None = None,
+        to_time: datetime | None = None,
+    ) -> tuple[list[dict], int]:
+        """Retrieve paginated, sorted telemetry history for a vehicle."""
+        query: dict = {"vehicle_id": vehicle_id}
+        time_filter = build_time_range_filter(from_time, to_time)
+        if time_filter is not None:
+            query["timestamp"] = time_filter
+
+        sort_field, sort_direction = parse_sort_spec(sort, ALLOWED_TELEMETRY_SORT_FIELDS)
+        docs, total_items = paginate_collection(
+            self.collection, query, None, sort_field, sort_direction, page, page_size
+        )
+        return [_prepare_telemetry_doc(doc) for doc in docs if doc is not None], total_items
+
+    def get_telemetry_by_id(self, vehicle_id: str, record_id: str) -> dict | None:
+        """Retrieve a single telemetry record by MongoDB ObjectId."""
+        if not ObjectId.is_valid(record_id):
+            raise ValueError("Invalid telemetry record identifier")
+        doc = self.collection.find_one(
+            {"_id": ObjectId(record_id), "vehicle_id": vehicle_id}
+        )
+        return _prepare_telemetry_doc(doc)

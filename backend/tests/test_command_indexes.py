@@ -31,7 +31,7 @@ def test_command_indexes_are_created_centrally():
 
     command_collection = collections["commands"]
 
-    assert command_collection.create_index.call_count == 3
+    assert command_collection.create_index.call_count == 4
 
     assert command_collection.create_index.call_args_list == [
         call(
@@ -52,5 +52,13 @@ def test_command_indexes_are_created_centrally():
                 ("vehicle_id", 1),
             ],
             name="idx_commands_user_vehicle",
+        ),
+        call(
+            [
+                ("user_id", 1),
+                ("vehicle_id", 1),
+                ("requested_at", -1),
+            ],
+            name="idx_commands_user_vehicle_requested",
         ),
     ]
