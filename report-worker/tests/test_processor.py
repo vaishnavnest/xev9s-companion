@@ -1,6 +1,7 @@
 """Unit tests for report-worker job processing, SQS polling, and local PV mode."""
 
 import json
+import signal
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
 

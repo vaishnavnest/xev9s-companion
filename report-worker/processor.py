@@ -1,7 +1,7 @@
 """Report job processor: reads MongoDB data, generates files, stores to S3 or local PV."""
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -136,15 +136,6 @@ def process_report_job(
         )
         file_name = f"{report_id}.{report_format}"
         object_key = f"reports/{vehicle_id}/{file_name}"
-
-        s3_client.put_object(
-            Bucket=bucket_name,
-            Key=object_key,
-            Body=content,
-            ContentType=content_type,
-        )
-        content, content_type = generate_report_bytes(report_format, vehicle, trips, report_type)
-        object_key = f"reports/{vehicle_id}/{report_id}.{report_format}"
         _persist_report_bytes(object_key, content, content_type, s3_client, bucket_name, local_dir)
 
         _update_report_status(
