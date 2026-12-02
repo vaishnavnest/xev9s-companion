@@ -12,6 +12,11 @@ from backend.app.repositories.telemetry_repository import (
 )
 from backend.app.repositories.vehicle_repository import VehicleRepository
 from backend.app.schemas.telemetry import TelemetryPayload
+from backend.app.services.connectivity_service import (
+    ConnectivityResult,
+    ConnectivityService,
+    ConnectivityTransition,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -27,11 +32,17 @@ class TelemetryService:
         on_telemetry_ingested: (
             Callable[[dict[str, Any] | None, TelemetryPayload], None] | None
         ) = None,
+        connectivity_service: ConnectivityService | None = None,
+        on_connectivity_restored: (
+            Callable[[ConnectivityResult], None] | None
+        ) = None,
     ):
         self.telemetry_repository = telemetry_repository
         self.vehicle_repository = vehicle_repository
         self.trip_service = trip_service
         self.on_telemetry_ingested = on_telemetry_ingested
+        self.connectivity_service = connectivity_service
+        self.on_connectivity_restored = on_connectivity_restored
 
     def ingest_telemetry(self, telemetry: TelemetryPayload) -> dict:
         """Validate vehicle status and persist incoming telemetry."""
@@ -55,6 +66,37 @@ class TelemetryService:
         )
 
         saved = self.telemetry_repository.save_telemetry(normalized_telemetry)
+
+        if self.connectivity_service is not None:
+            received_at = (
+                saved.get("received_at") if isinstance(saved, dict) else None
+            )
+            if not isinstance(received_at, datetime):
+                raise ValueError(
+                    "Persisted telemetry is missing a valid received_at timestamp"
+                )
+            try:
+                conn_result = self.connectivity_service.process_communication(
+                    vehicle_id, received_at
+                )
+            except Exception:
+                logger.exception(
+                    "Connectivity processing failed for vehicle %s",
+                    vehicle_id,
+                )
+                raise
+            if (
+                self.on_connectivity_restored is not None
+                and conn_result is not None
+                and conn_result.transition == ConnectivityTransition.RESTORED_ONLINE
+            ):
+                try:
+                    self.on_connectivity_restored(conn_result)
+                except Exception:
+                    logger.exception(
+                        "Connectivity restored callback failed for vehicle %s",
+                        vehicle_id,
+                    )
 
         if self.trip_service is not None and hasattr(
             self.trip_service, "process_telemetry"

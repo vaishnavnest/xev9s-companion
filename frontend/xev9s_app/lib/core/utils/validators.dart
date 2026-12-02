@@ -235,4 +235,23 @@ class Validators {
     }
     return null;
   }
+
+  /// Validates user profile display name (required after trimming, <= maxNameLength).
+  static String? profileName(String? value) {
+    final req = required(value, 'Name');
+    if (req != null) return req;
+    return maxLength(value, AppConstants.maxNameLength, fieldName: 'Name');
+  }
+
+  /// Validates low-battery alert threshold percentage against allowed range.
+  static String? lowBatteryThreshold(int? value) {
+    if (value == null) {
+      return 'Low-battery threshold is required.';
+    }
+    if (value < AppConstants.lowBatteryThresholdMin ||
+        value > AppConstants.lowBatteryThresholdMax) {
+      return 'Threshold must be between ${AppConstants.lowBatteryThresholdMin}% and ${AppConstants.lowBatteryThresholdMax}%.';
+    }
+    return null;
+  }
 }

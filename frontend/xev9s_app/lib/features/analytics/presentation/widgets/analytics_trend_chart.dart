@@ -1,11 +1,13 @@
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/utils/unit_formatter.dart';
 import '../../../trips/domain/route_utils.dart';
 import '../../domain/analytics_summary.dart';
 import '../analytics_view_model.dart';
 
 /// Interactive trend chart + accessible table toggle for Driving & Energy (UC-07).
-class AnalyticsTrendChart extends StatefulWidget {
+class AnalyticsTrendChart extends ConsumerStatefulWidget {
   const AnalyticsTrendChart({
     super.key,
     required this.trend,
@@ -18,10 +20,11 @@ class AnalyticsTrendChart extends StatefulWidget {
   final ValueChanged<TripDateRange> onViewDayTrips;
 
   @override
-  State<AnalyticsTrendChart> createState() => _AnalyticsTrendChartState();
+  ConsumerState<AnalyticsTrendChart> createState() =>
+      _AnalyticsTrendChartState();
 }
 
-class _AnalyticsTrendChartState extends State<AnalyticsTrendChart> {
+class _AnalyticsTrendChartState extends ConsumerState<AnalyticsTrendChart> {
   AnalyticsMetricToggle _metric = AnalyticsMetricToggle.energy;
   bool _showTable = false;
   int? _selectedIndex;
@@ -38,10 +41,16 @@ class _AnalyticsTrendChartState extends State<AnalyticsTrendChart> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final pointVms = AnalyticsViewModel.buildTrendPoints(widget.trend, _metric);
+    final formatter = ref.watch(unitFormatterProvider);
+    final pointVms = AnalyticsViewModel.buildTrendPoints(
+      widget.trend,
+      _metric,
+      formatter: formatter,
+    );
     final semanticsSummary = AnalyticsViewModel.buildChartSemanticsSummary(
       widget.trend,
       _metric,
+      formatter: formatter,
     );
 
     final selectedPoint = (_selectedIndex != null &&
@@ -50,6 +59,7 @@ class _AnalyticsTrendChartState extends State<AnalyticsTrendChart> {
         ? AnalyticsViewModel.buildSelectedPoint(
             pointVms[_selectedIndex!].point,
             widget.trend.granularity,
+            formatter: formatter,
           )
         : null;
 
@@ -74,14 +84,18 @@ class _AnalyticsTrendChartState extends State<AnalyticsTrendChart> {
             children: [
               SegmentedButton<AnalyticsMetricToggle>(
                 key: const Key('analytics_metric_toggle'),
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: AnalyticsMetricToggle.energy,
-                    label: Text('Energy (kWh)'),
+                    label: Text(
+                      AnalyticsMetricToggle.energy.labelFor(formatter),
+                    ),
                   ),
                   ButtonSegment(
                     value: AnalyticsMetricToggle.distance,
-                    label: Text('Distance (km)'),
+                    label: Text(
+                      AnalyticsMetricToggle.distance.labelFor(formatter),
+                    ),
                   ),
                 ],
                 selected: {_metric},
@@ -121,7 +135,13 @@ class _AnalyticsTrendChartState extends State<AnalyticsTrendChart> {
                 label: semanticsSummary,
                 child: SizedBox(
                   height: 240,
-                  child: _buildBarChart(context, pointVms, colors, theme),
+                  child: _buildBarChart(
+                    context,
+                    pointVms,
+                    colors,
+                    theme,
+                    formatter,
+                  ),
                 ),
               ),
             if (selectedPoint != null) ...[
@@ -144,6 +164,7 @@ class _AnalyticsTrendChartState extends State<AnalyticsTrendChart> {
     List<AnalyticsTrendPointVm> pointVms,
     ColorScheme colors,
     ThemeData theme,
+    UnitFormatter formatter,
   ) {
     if (pointVms.isEmpty) {
       return Center(
@@ -229,7 +250,7 @@ class _AnalyticsTrendChartState extends State<AnalyticsTrendChart> {
           ),
           leftTitles: AxisTitles(
             axisNameWidget: Text(
-              _metric.unit,
+              _metric.unitFor(formatter),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),

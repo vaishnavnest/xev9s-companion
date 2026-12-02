@@ -76,39 +76,6 @@ class ApiVehicleRepository implements VehicleRepository {
   }
 }
 
-/// Separate repository for updating a vehicle's nickname (`PATCH /vehicles/{id}`)
-/// so existing [VehicleRepository] test mocks remain backwards compatible.
-abstract class VehicleNicknameRepository {
-  Future<VehicleSummary> updateVehicleName(String vehicleId, String name);
-}
-
-class ApiVehicleNicknameRepository implements VehicleNicknameRepository {
-  ApiVehicleNicknameRepository({required this.apiClient});
-
-  final ApiClient apiClient;
-
-  @override
-  Future<VehicleSummary> updateVehicleName(String vehicleId, String name) async {
-    final encodedId = Uri.encodeComponent(vehicleId);
-    return apiClient.patch<VehicleSummary>(
-      '/vehicles/$encodedId',
-      body: {'name': name.trim()},
-      parse: (json) {
-        if (json is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON map for VehicleSummary');
-        }
-        return VehicleSummary.fromJson(json);
-      },
-    );
-  }
-}
-
-final vehicleNicknameRepositoryProvider =
-    Provider<VehicleNicknameRepository>((ref) {
-  final client = ref.watch(apiClientProvider);
-  return ApiVehicleNicknameRepository(apiClient: client);
-});
-
 /// Provider for [VehicleRepository]. Overridable in tests.
 final vehicleRepositoryProvider = Provider<VehicleRepository>((ref) {
   final client = ref.watch(apiClientProvider);

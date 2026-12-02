@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../core/realtime/realtime_providers.dart';
-import '../core/theme/theme_provider.dart';
 import '../features/notifications/application/unread_count_provider.dart';
 import '../features/notifications/domain/notification_helpers.dart';
+import '../features/profile/application/preferences_provider.dart';
 import 'widgets/xev_app_bar.dart';
 
 class AppShell extends ConsumerWidget {
@@ -54,61 +54,28 @@ class AppShell extends ConsumerWidget {
       context: context,
       builder: (ctx) {
         return SafeArea(
-          child: Consumer(
-            builder: (context, ref, _) {
-              final isDark = Theme.of(context).brightness == Brightness.dark;
-
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.insights_outlined),
-                    title: const Text('Driving & Energy'),
-                    selected: navigationShell.currentIndex == 5,
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _onDestinationSelected(5);
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.person_outline),
-                    title: const Text('Profile'),
-                    selected: navigationShell.currentIndex == 7,
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _onDestinationSelected(7);
-                    },
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      child: Icon(
-                        isDark ? Icons.wb_sunny_rounded : Icons.nightlight_round,
-                        key: ValueKey(isDark),
-                        color: isDark
-                            ? const Color(0xFFFBBF24)
-                            : const Color(0xFF0F766E),
-                      ),
-                    ),
-                    title: Text(isDark ? 'Light Theme' : 'Dark Theme'),
-                    subtitle: Text(
-                      isDark ? 'Switch to day mode' : 'Switch to night mode',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    trailing: Switch(
-                      value: isDark,
-                      onChanged: (_) {
-                        ref.read(themeModeProvider.notifier).toggleTheme(context);
-                      },
-                    ),
-                    onTap: () {
-                      ref.read(themeModeProvider.notifier).toggleTheme(context);
-                    },
-                  ),
-                ],
-              );
-            },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.insights_outlined),
+                title: const Text('Driving & Energy'),
+                selected: navigationShell.currentIndex == 5,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _onDestinationSelected(5);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Profile'),
+                selected: navigationShell.currentIndex == 7,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _onDestinationSelected(7);
+                },
+              ),
+            ],
           ),
         );
       },
@@ -118,13 +85,19 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(realtimeCoordinatorProvider);
+    ref.watch(preferencesProvider);
     final unreadCount = ref.watch(unreadCountProvider);
     final badgeLabel = unreadBadgeLabel(unreadCount);
     final notificationsSemantics = unreadCount > 0
         ? 'Notifications, $unreadCount unread'
         : 'Notifications';
     final currentIndex = navigationShell.currentIndex;
-    final currentTitle = _getScreenTitle(currentIndex);
+    final routePath = GoRouterState.of(context).uri.path;
+    final currentTitle = switch (routePath) {
+      '/profile/preferences' => 'Preferences',
+      '/profile/edit' => 'Edit Profile',
+      _ => _getScreenTitle(currentIndex),
+    };
 
     return LayoutBuilder(
       builder: (context, constraints) {

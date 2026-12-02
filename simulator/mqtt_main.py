@@ -79,6 +79,7 @@ def run_mqtt_simulator(
     scenario: ScenarioType | None = None,
     latitude: float = DEFAULT_LATITUDE,
     longitude: float = DEFAULT_LONGITUDE,
+    offline_duration_seconds: int = 35,
 ) -> None:
     """Run the simulator, process commands, and publish telemetry."""
     if not math.isfinite(telemetry_interval) or telemetry_interval <= 0:
@@ -95,16 +96,23 @@ def run_mqtt_simulator(
     charging_tracker = ChargingEventTracker()
     pending_events: deque[dict] = deque(maxlen=100)
     executor = (
-        create_scenario_executor(state, scenario, engine=engine)
+        create_scenario_executor(
+            state,
+            scenario,
+            engine=engine,
+            offline_duration_seconds=offline_duration_seconds,
+        )
         if scenario is not None
         else None
     )
 
+    initial_update = None
+    initial_published = scenario != ScenarioType.CONNECTIVITY_LOSS_RESTORE
     if executor is not None:
-        update = executor.start()
+        initial_update = executor.start()
         pending_events.extend(charging_tracker.evaluate(state, engine))
         logger.info("Started scenario %s for vehicle %s", scenario.value, vehicle_id)
-        logger.info("Initial scenario telemetry: %s", update.telemetry)
+        logger.info("Initial scenario telemetry: %s", initial_update.telemetry)
 
     try:
         mqtt_client.connect()
@@ -113,7 +121,11 @@ def run_mqtt_simulator(
         while True:
             if mqtt_client.is_connected:
                 connectivity = ConnectivityStatus.ONLINE
-                if (
+                if executor is not None and not initial_published and initial_update is not None:
+                    telemetry = initial_update.telemetry
+                    connectivity = initial_update.connectivity
+                    initial_published = True
+                elif (
                     executor is not None
                     and executor.manager.status == ScenarioStatus.RUNNING
                 ):
@@ -127,30 +139,17 @@ def run_mqtt_simulator(
 
                 if connectivity == ConnectivityStatus.ONLINE:
                     try:
-                        mqtt_client.publish(
-                            mqtt_client.telemetry_topic,
-                            json.dumps(telemetry),
-                            qos=0,
-                        )
+                        mqtt_client.publish(mqtt_client.telemetry_topic, json.dumps(telemetry), qos=0)
                     except RuntimeError:
-                        logger.warning(
-                            "Failed to publish telemetry; broker disconnected"
-                        )
+                        logger.warning("Failed to publish telemetry; broker disconnected")
 
                     while pending_events:
                         event = pending_events[0]
                         try:
-                            mqtt_client.publish(
-                                mqtt_client.charging_events_topic,
-                                json.dumps(event),
-                                qos=1,
-                            )
+                            mqtt_client.publish(mqtt_client.charging_events_topic, json.dumps(event), qos=1)
                             pending_events.popleft()
                         except RuntimeError:
-                            logger.warning(
-                                "Failed to publish charging event %s; will retry",
-                                event.get("event_id"),
-                            )
+                            logger.warning("Failed to publish charging event %s; will retry", event.get("event_id"))
                             break
 
             time.sleep(telemetry_interval)
@@ -176,12 +175,14 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     scenario = ScenarioType(args.scenario) if args.scenario else None
+    kwargs = {"latitude": args.lat, "longitude": args.lon}
+    if scenario == ScenarioType.CONNECTIVITY_LOSS_RESTORE:
+        kwargs["offline_duration_seconds"] = args.offline_duration
     run_mqtt_simulator(
         args.vehicle_id,
         args.telemetry_interval,
         scenario,
-        latitude=args.lat,
-        longitude=args.lon,
+        **kwargs,
     )
     return 0
 

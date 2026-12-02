@@ -5,7 +5,6 @@ import '../../features/notifications/application/unread_count_provider.dart';
 import '../../features/notifications/domain/notification_helpers.dart';
 import '../../features/vehicles/application/vehicles_controller.dart';
 import '../../features/vehicles/presentation/vehicle_switcher_sheet.dart';
-import '../../shared/widgets/car_theme_toggle_button.dart';
 import '../../shared/widgets/xev_logo.dart';
 
 /// Premium, responsive application bar for the XEV 9S Companion app.
@@ -55,7 +54,7 @@ class XevAppBar extends ConsumerWidget implements PreferredSizeWidget {
         ? const Color(0xFF030D11)
         : const Color(0xFFF9FBFC);
 
-    final leadingWidth = isWide ? 64.0 : 56.0;
+    final leadingWidth = isWide ? 64.0 : 48.0;
     final leadingWidget = Center(
       child: Tooltip(
         message: 'Go to Dashboard',
@@ -63,8 +62,11 @@ class XevAppBar extends ConsumerWidget implements PreferredSizeWidget {
           onTap: onLogoTap,
           borderRadius: BorderRadius.circular(8),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
-            child: XevAppLogo(height: isWide ? 30 : 26),
+            padding: EdgeInsets.symmetric(
+              horizontal: isWide ? 6.0 : 4.0,
+              vertical: 4.0,
+            ),
+            child: XevAppLogo(height: isWide ? 30 : 24),
           ),
         ),
       ),
@@ -106,8 +108,8 @@ class XevAppBar extends ConsumerWidget implements PreferredSizeWidget {
         currentTitle,
         style: theme.textTheme.titleMedium?.copyWith(
           fontWeight: FontWeight.bold,
-          fontSize: 17,
-          letterSpacing: 0.2,
+          fontSize: 15,
+          letterSpacing: 0.1,
         ),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -120,6 +122,7 @@ class XevAppBar extends ConsumerWidget implements PreferredSizeWidget {
       backgroundColor: appBarBg,
       leading: leadingWidget,
       leadingWidth: leadingWidth,
+      titleSpacing: isWide ? null : 4.0,
       centerTitle: false,
       title: titleWidget,
       bottom: PreferredSize(
@@ -130,32 +133,35 @@ class XevAppBar extends ConsumerWidget implements PreferredSizeWidget {
         ),
       ),
       actions: [
-        if (isWide) const CarThemeToggleButton(),
-        Semantics(
-          label: notificationsSemantics,
-          button: true,
-          child: IconButton(
-            tooltip: 'Notifications',
-            icon: Badge(
-              isLabelVisible: badgeLabel.isNotEmpty,
-              label: Text(badgeLabel),
-              backgroundColor: isNotificationsActive ? AppTheme.accentColor : null,
-              child: Icon(
-                isNotificationsActive
-                    ? Icons.notifications_rounded
-                    : Icons.notifications_outlined,
-                color: isNotificationsActive ? AppTheme.accentColor : null,
-              ),
-            ),
-            onPressed: onNotificationTap,
-          ),
-        ),
         Padding(
-          padding: const EdgeInsets.only(right: 12.0, left: 4.0),
+          padding: EdgeInsets.only(left: 4.0, right: isWide ? 4.0 : 0.0),
           child: _VehicleSwitcherButton(
             vehicleName: currentVehicle?.displayName ?? 'Select vehicle',
             isWide: isWide,
             onPressed: () => showVehicleSwitcher(context),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(right: isWide ? 8.0 : 4.0),
+          child: Semantics(
+            label: notificationsSemantics,
+            button: true,
+            child: IconButton(
+              tooltip: 'Notifications',
+              icon: Badge(
+                isLabelVisible: badgeLabel.isNotEmpty,
+                label: Text(badgeLabel),
+                backgroundColor:
+                    isNotificationsActive ? AppTheme.accentColor : null,
+                child: Icon(
+                  isNotificationsActive
+                      ? Icons.notifications_rounded
+                      : Icons.notifications_outlined,
+                  color: isNotificationsActive ? AppTheme.accentColor : null,
+                ),
+              ),
+              onPressed: onNotificationTap,
+            ),
           ),
         ),
       ],
@@ -199,7 +205,7 @@ class _VehicleSwitcherButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           child: Container(
             constraints: BoxConstraints(
-              maxWidth: isWide ? 220 : 125,
+              maxWidth: isWide ? 220 : 168,
               minHeight: 36,
             ),
             padding: EdgeInsets.symmetric(
@@ -223,10 +229,10 @@ class _VehicleSwitcherButton extends StatelessWidget {
               children: [
                 Icon(
                   Icons.directions_car_rounded,
-                  size: isWide ? 18 : 16,
+                  size: isWide ? 18 : 15,
                   color: accent,
                 ),
-                const SizedBox(width: 6),
+                SizedBox(width: isWide ? 6 : 4),
                 Flexible(
                   child: Text(
                     vehicleName,
@@ -240,10 +246,10 @@ class _VehicleSwitcherButton extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 4),
+                SizedBox(width: isWide ? 4 : 2),
                 Icon(
                   Icons.keyboard_arrow_down_rounded,
-                  size: 16,
+                  size: isWide ? 16 : 15,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ],

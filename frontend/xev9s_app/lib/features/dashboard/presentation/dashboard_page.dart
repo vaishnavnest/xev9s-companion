@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart' hide LockState;
 import '../../../core/config/app_config.dart';
 import '../../../core/realtime/realtime_providers.dart';
 import '../../../core/realtime/realtime_service.dart';
+import '../../../core/utils/unit_formatter.dart';
+import '../../profile/application/preferences_provider.dart';
 import '../../../shared/widgets/async_value_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/stale_banner.dart';
@@ -83,7 +85,13 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               );
             }
 
-            final vm = DashboardViewModel(status: status);
+            final formatter = ref.watch(unitFormatterProvider);
+            final lowBatteryThreshold = ref.watch(lowBatteryThresholdProvider);
+            final vm = DashboardViewModel(
+              status: status,
+              formatter: formatter,
+              lowBatteryThresholdPercent: lowBatteryThreshold,
+            );
             return _DashboardContent(
               vm: vm,
               refreshError: refreshError,

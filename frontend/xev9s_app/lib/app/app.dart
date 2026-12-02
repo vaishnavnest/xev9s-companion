@@ -16,6 +16,7 @@ class App extends ConsumerWidget {
 
     return MaterialApp.router(
       title: 'XEV 9S Companion',
+      debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,

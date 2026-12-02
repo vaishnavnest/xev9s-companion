@@ -5,6 +5,7 @@ import '../../../shared/widgets/async_value_view.dart';
 import '../application/vehicles_controller.dart';
 import '../domain/vehicle_summary.dart';
 import '../selected_vehicle_provider.dart';
+import 'vehicle_switch_handshake.dart';
 
 /// Shows the vehicle switcher as a bottom sheet (width < 720) or a dialog (width >= 720).
 Future<void> showVehicleSwitcher(BuildContext context) async {
@@ -122,9 +123,7 @@ class VehicleSwitcherContent extends ConsumerWidget {
                             );
                             return;
                           }
-                          await ref
-                              .read(selectedVehicleProvider.notifier)
-                              .select(v.vehicleId);
+                          await switchVehicleWithHandshake(context, ref, v);
                           if (context.mounted) {
                             Navigator.of(context).pop();
                           }

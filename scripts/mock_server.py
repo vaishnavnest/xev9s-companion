@@ -1382,24 +1382,6 @@ class MockApiHandler(BaseHTTPRequestHandler):
     def do_PATCH(self):
         path = self.path.split('?')[0]
         body = self._read_body_json()
-        if path.startswith('/vehicles/') or path.startswith('/api/v1/vehicles/'):
-            vid = path.split('/vehicles/')[-1].strip('/')
-            new_name = body.get('name') if isinstance(body, dict) else None
-            if not isinstance(new_name, str) or not new_name.strip():
-                self._send_raw_json(400, {"error": {"code": "VALIDATION_ERROR", "message": "Field 'name' must be a non-empty string"}})
-                return
-            updated_vehicle = None
-            with _state_lock:
-                for veh_list in user_vehicles.values():
-                    for v in veh_list:
-                        if v.get('vehicleId') == vid:
-                            v['name'] = new_name.strip()
-                            updated_vehicle = dict(v)
-            if updated_vehicle is None:
-                self._send_raw_json(404, {"error": {"code": "NOT_FOUND", "message": f"Vehicle {vid} not found"}})
-                return
-            self._send_raw_json(200, updated_vehicle)
-            return
         if path.startswith('/notifications/') or path.startswith('/api/v1/notifications/'):
             notif_id = path.split('/notifications/')[-1].strip('/')
             if not isinstance(body, dict) or not isinstance(body.get('read'), bool):

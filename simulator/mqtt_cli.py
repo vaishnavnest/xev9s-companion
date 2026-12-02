@@ -29,6 +29,7 @@ def create_scenario_executor(
     state: VehicleState,
     scenario: ScenarioType,
     engine: SimulationEngine | None = None,
+    offline_duration_seconds: int = 35,
 ) -> ScenarioExecutor:
     """Prepare a scenario using the MQTT simulator's vehicle state."""
     manager = ScenarioManager(state)
@@ -66,6 +67,10 @@ def create_scenario_executor(
             route=build_route(start_lat, start_lon, loop=loop),
             loop_route=loop,
         )
+    elif scenario == ScenarioType.CONNECTIVITY_LOSS_RESTORE:
+        config = ScenarioConfig(
+            offline_duration_seconds=offline_duration_seconds
+        )
 
     manager.select_scenario(scenario, config)
     return ScenarioExecutor(manager, sim_engine)
@@ -101,8 +106,17 @@ def parse_mqtt_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--lon", type=float, default=DEFAULT_LONGITUDE, help="Initial vehicle longitude"
     )
+    parser.add_argument(
+        "--offline-duration",
+        type=int,
+        default=35,
+        help="Offline duration in seconds for CONNECTIVITY_LOSS_RESTORE",
+    )
 
     args = parser.parse_args(argv)
+
+    if args.offline_duration <= 0:
+        parser.error("Offline duration must be a positive integer")
 
     if not args.vehicle_id.strip() or any(ch in args.vehicle_id for ch in "/+#"):
         parser.error("Vehicle ID is invalid for MQTT topics")

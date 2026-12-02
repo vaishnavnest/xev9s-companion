@@ -88,4 +88,28 @@ class AppConstants {
 
   /// Maximum number of command IDs retained for duplicate banner suppression (UC-08).
   static const int announcedCommandIdsMax = 50;
+
+  /// Minimum allowed low-battery alert threshold percentage (UC-09).
+  static const int lowBatteryThresholdMin = 5;
+
+  /// Maximum allowed low-battery alert threshold percentage (UC-09).
+  static const int lowBatteryThresholdMax = 50;
+
+  /// Slider step size for low-battery alert threshold (UC-09).
+  static const int lowBatteryThresholdStep = 5;
+
+  /// Default low-battery alert threshold percentage (UC-09).
+  static const int lowBatteryThresholdDefault = 20;
+
+  /// Exact international mile to kilometre conversion factor.
+  static const double kmPerMile = 1.609344;
+
+  /// SharedPreferences key for cached distance unit preference (UC-09).
+  static const String prefKeyDistanceUnit = 'pref_distance_unit';
+
+  /// SharedPreferences key for cached temperature unit preference (UC-09).
+  static const String prefKeyTemperatureUnit = 'pref_temperature_unit';
+
+  /// SharedPreferences key for cached low-battery alert threshold (UC-09).
+  static const String prefKeyLowBatteryThreshold = 'pref_low_battery_threshold';
 }

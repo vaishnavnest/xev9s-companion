@@ -29,6 +29,8 @@ def test_get_location_online_vehicle_fresh_gps(mock_repos):
     vehicle_repo.get_vehicle_by_id.return_value = {
         "vehicle_id": "XEV-001",
         "is_active": True,
+        "connectivity_status": "online",
+        "last_communication_at": now - timedelta(seconds=5),
     }
     vehicle_repo.is_vehicle_associated_with_user.return_value = True
 
@@ -62,6 +64,8 @@ def test_get_location_online_vehicle_stale_gps(mock_repos):
     vehicle_repo.get_vehicle_by_id.return_value = {
         "vehicle_id": "XEV-001",
         "is_active": True,
+        "connectivity_status": "online",
+        "last_communication_at": now - timedelta(seconds=5),
     }
     vehicle_repo.is_vehicle_associated_with_user.return_value = True
 
@@ -92,6 +96,8 @@ def test_get_location_offline_vehicle_retains_last_known(mock_repos):
     vehicle_repo.get_vehicle_by_id.return_value = {
         "vehicle_id": "XEV-001",
         "is_active": True,
+        "connectivity_status": "offline",
+        "last_communication_at": last_known_time,
     }
     vehicle_repo.is_vehicle_associated_with_user.return_value = True
 
@@ -123,6 +129,8 @@ def test_get_location_no_gps_history_ever(mock_repos):
     vehicle_repo.get_vehicle_by_id.return_value = {
         "vehicle_id": "XEV-001",
         "is_active": True,
+        "connectivity_status": "online",
+        "last_communication_at": now - timedelta(seconds=5),
     }
     vehicle_repo.is_vehicle_associated_with_user.return_value = True
 

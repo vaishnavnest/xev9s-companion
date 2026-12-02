@@ -17,10 +17,8 @@ class _AddVehiclePageState extends ConsumerState<AddVehiclePage> {
   final _formKey = GlobalKey<FormState>();
   final _identifierController = TextEditingController();
   final _pairingCodeController = TextEditingController();
-  final _nameController = TextEditingController();
 
   final _codeFocusNode = FocusNode();
-  final _nameFocusNode = FocusNode();
 
   bool _isLoading = false;
   String? _bannerError;
@@ -32,7 +30,6 @@ class _AddVehiclePageState extends ConsumerState<AddVehiclePage> {
     super.initState();
     _identifierController.addListener(_onFieldChanged);
     _pairingCodeController.addListener(_onFieldChanged);
-    _nameController.addListener(_onFieldChanged);
   }
 
   void _onFieldChanged() {
@@ -46,9 +43,7 @@ class _AddVehiclePageState extends ConsumerState<AddVehiclePage> {
   void dispose() {
     _identifierController.dispose();
     _pairingCodeController.dispose();
-    _nameController.dispose();
     _codeFocusNode.dispose();
-    _nameFocusNode.dispose();
     super.dispose();
   }
 
@@ -75,9 +70,6 @@ class _AddVehiclePageState extends ConsumerState<AddVehiclePage> {
       await ref.read(vehiclesControllerProvider.notifier).associate(
             identifier: _identifierController.text,
             pairingCode: _pairingCodeController.text,
-            name: _nameController.text.trim().isNotEmpty
-                ? _nameController.text.trim()
-                : null,
           );
 
       if (!mounted) return;
@@ -195,7 +187,7 @@ class _AddVehiclePageState extends ConsumerState<AddVehiclePage> {
                       controller: _pairingCodeController,
                       focusNode: _codeFocusNode,
                       keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.next,
+                      textInputAction: TextInputAction.done,
                       maxLength: AppConstants.pairingCodeLength,
                       decoration: InputDecoration(
                         labelText: 'Pairing code',
@@ -210,21 +202,6 @@ class _AddVehiclePageState extends ConsumerState<AddVehiclePage> {
                             Validators.exactLength(val, AppConstants.pairingCodeLength,
                                 'Must be exactly ${AppConstants.pairingCodeLength} digits.');
                       },
-                      onFieldSubmitted: (_) => _nameFocusNode.requestFocus(),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Optional friendly name
-                    TextFormField(
-                      controller: _nameController,
-                      focusNode: _nameFocusNode,
-                      textInputAction: TextInputAction.done,
-                      decoration: const InputDecoration(
-                        labelText: 'Friendly name (optional)',
-                        hintText: "e.g. Aarav's 9S",
-                        prefixIcon: Icon(Icons.edit_outlined),
-                        border: OutlineInputBorder(),
-                      ),
                       onFieldSubmitted: (_) => _submit(),
                     ),
                     const SizedBox(height: 24),

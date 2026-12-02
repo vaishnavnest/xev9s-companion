@@ -13,18 +13,6 @@ class Formatters {
     return '${value.round()}%';
   }
 
-  /// Formats distance in kilometers, e.g. 14.8 -> "14.8 km".
-  static String formatKm(num? value) {
-    if (value == null) return nullPlaceholder;
-    return '${value.toStringAsFixed(1)} km';
-  }
-
-  /// Formats speed in km/h, e.g. 64.9 -> "65 km/h".
-  static String formatKmh(num? value) {
-    if (value == null) return nullPlaceholder;
-    return '${value.round()} km/h';
-  }
-
   /// Formats energy in kilowatt-hours, e.g. 24.4 -> "24.4 kWh".
   static String formatKwh(num? value) {
     if (value == null) return nullPlaceholder;
@@ -77,9 +65,7 @@ class Formatters {
   }
 
   // Backward compatibility aliases
-  static String formatDistance(double? km) => formatKm(km);
   static String formatBattery(double? percent) => formatPercent(percent);
-  static String formatSpeed(double? speedKmh) => formatKmh(speedKmh);
   static String formatPower(double? powerKw) => formatKw(powerKw);
   static String formatTime(DateTime? dateTime) {
     if (dateTime == null) return nullPlaceholder;

@@ -25,6 +25,7 @@ from backend.app.services.command_timeout_manager import (
     CommandTimeoutManager,
 )
 from backend.app.services.command_validation import ensure_vehicle_online
+from backend.app.services.connectivity_service import ConnectivityService
 
 
 class CommandService:
@@ -37,12 +38,14 @@ class CommandService:
         telemetry_repository: TelemetryRepository,
         publish_command: Callable[[str, dict[str, Any]], None],
         timeout_manager: CommandTimeoutManager | None = None,
+        connectivity_service: ConnectivityService | None = None,
     ) -> None:
         self.command_repository = command_repository
         self.vehicle_repository = vehicle_repository
         self.telemetry_repository = telemetry_repository
         self.publish_command = publish_command
         self.timeout_manager = timeout_manager
+        self.connectivity_service = connectivity_service
 
     def _validate_vehicle_access(
         self,
@@ -76,7 +79,11 @@ class CommandService:
     def _ensure_vehicle_online(self, vehicle_id: str) -> None:
         """Reject vehicles without sufficiently recent telemetry."""
 
-        ensure_vehicle_online(self.telemetry_repository, vehicle_id)
+        ensure_vehicle_online(
+            self.telemetry_repository,
+            vehicle_id,
+            connectivity_service=self.connectivity_service,
+        )
 
     def submit_command(
         self,
