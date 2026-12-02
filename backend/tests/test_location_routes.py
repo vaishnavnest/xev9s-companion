@@ -9,6 +9,7 @@ from backend.app.core.exceptions import (
 )
 from backend.app.routes import location as location_routes
 from backend.app.schemas.location import VehicleLocationResponse
+from backend.app.services.connectivity_service import ConnectivityService
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -132,8 +133,10 @@ def test_get_location_service_fallback():
 
     assert service is not None
     assert service.geocoding_service is not None
+    assert isinstance(service.connectivity_service, ConnectivityService)
     assert second_service is service
     assert second_service.geocoding_service is service.geocoding_service
+    assert second_service.connectivity_service is service.connectivity_service
     assert mock_app.state.location_service is service
 
 

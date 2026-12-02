@@ -3,9 +3,11 @@ from backend.app.core.exceptions import (
     VehicleAccessDeniedError,
     VehicleNotActiveError,
 )
+from backend.app.repositories.connectivity_repository import ConnectivityRepository
 from backend.app.repositories.telemetry_repository import TelemetryRepository
 from backend.app.repositories.vehicle_repository import VehicleRepository
 from backend.app.schemas.location import VehicleLocationResponse
+from backend.app.services.connectivity_service import ConnectivityService
 from backend.app.services.geocoding_service import GeocodingService
 from backend.app.services.location_service import LocationService
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -19,6 +21,9 @@ def get_location_service(request: Request) -> LocationService:
         return request.app.state.location_service
 
     database = request.app.state.database
+    connectivity_service = ConnectivityService(
+        ConnectivityRepository(database["vehicles"])
+    )
     service = LocationService(
         vehicle_repository=VehicleRepository(
             database["vehicles"],
@@ -26,6 +31,7 @@ def get_location_service(request: Request) -> LocationService:
         ),
         telemetry_repository=TelemetryRepository(database["vehicle_telemetry"]),
         geocoding_service=GeocodingService(),
+        connectivity_service=connectivity_service,
     )
     request.app.state.location_service = service
     return service
