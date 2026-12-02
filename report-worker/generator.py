@@ -17,6 +17,8 @@ from energy_generator import generate_energy_csv, generate_energy_pdf
 def _fmt(value: float | None, suffix: str = "") -> str:
     return f"{value}{suffix}" if value is not None else "N/A"
 
+SUPPORTED_REPORT_TYPES = {"trip", "energy"}
+
 
 def _format_trip_rows(trips: list[dict[str, Any]]) -> list[list[str]]:
     """Convert MongoDB trip documents into tabular string rows."""
@@ -39,6 +41,14 @@ def _format_trip_rows(trips: list[dict[str, Any]]) -> list[list[str]]:
     return rows
 
 
+def _compute_totals(trips: list[dict[str, Any]]) -> tuple[float, float, float]:
+    """Return (total_distance_km, total_energy_kwh, kwh_per_100km)."""
+    total_distance = sum(float(t.get("distance_km") or 0.0) for t in trips)
+    total_energy = sum(float(t.get("energy_consumed_kwh") or 0.0) for t in trips)
+    efficiency = (total_energy / total_distance * 100.0) if total_distance > 0 else 0.0
+    return total_distance, total_energy, efficiency
+
+
 def generate_csv_report(
     vehicle: dict[str, Any],
     trips: list[dict[str, Any]],
@@ -46,11 +56,13 @@ def generate_csv_report(
     to_date: str | None = None,
 ) -> bytes:
     """Build a UTF-8 CSV report containing vehicle summary and trip rows."""
+    total_distance, total_energy, efficiency = _compute_totals(trips)
+    title = "Vehicle Energy Report" if report_type == "energy" else "Vehicle Trip Report"
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     summary = compute_trip_summary(trips)
 
-    writer.writerow(["XEV 9S Companion - Vehicle Trip Report"])
+    writer.writerow([f"XEV 9S Companion - {title}"])
     writer.writerow(["Vehicle ID", vehicle.get("vehicle_id", "unknown")])
     writer.writerow(["Model", vehicle.get("model", "XEV 9S")])
     writer.writerow(["Period", f"{from_date or 'N/A'} to {to_date or 'N/A'}"])

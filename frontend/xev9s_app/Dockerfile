@@ -39,7 +39,8 @@ RUN flutter pub get
 COPY . .
 
 # Build argument for API endpoint injection at compile time
-ARG API_BASE_URL=http://localhost:8000
+# API_BASE_URL=/api uses the Nginx reverse-proxy so the same image works in Compose & K8s.
+ARG API_BASE_URL=/api
 ARG WS_BASE_URL=ws://localhost:8000
 
 # Compile Flutter web release bundle
@@ -59,8 +60,15 @@ FROM ghcr.io/nginx/nginx-unprivileged:1.30.8-alpine3.24-slim@sha256:04c98c78c1de
 # Copy compiled Flutter web assets from builder stage
 COPY --from=builder --chown=nginx:nginx /app/build/web /usr/share/nginx/html
 
-# Copy custom nginx configuration (handles SPA routing + healthcheck endpoint)
-COPY --chown=nginx:nginx nginx.conf /etc/nginx/conf.d/default.conf
+# Copy custom nginx template (rendered at startup via envsubst for BACKEND_HOST/PORT)
+COPY --chown=nginx:nginx nginx.conf /etc/nginx/templates/default.conf.template
+
+ENV BACKEND_HOST=backend \
+    BACKEND_PORT=8000
+
+# Upgrade Alpine OS packages (e.g., libcrypto3/libssl3) to patch fixed CVEs, then restore non-root user
+USER root
+RUN apk upgrade --no-cache
 
 # Explicitly declare non-root user so Trivy DS-0002 static check passes.
 # uid 101 (nginx) is pre-created in the nginx-unprivileged base image.
