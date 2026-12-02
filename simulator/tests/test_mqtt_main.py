@@ -2,6 +2,7 @@ import json
 from unittest.mock import MagicMock, patch
 
 import pytest
+
 from simulator import mqtt_main
 
 
@@ -9,12 +10,14 @@ def test_on_mqtt_connected_subscribes_to_command_and_preferences_topics():
     client = MagicMock()
     client.command_topic = "xev9s/vehicles/XEV-001/commands"
     client.charging_preferences_topic = "xev9s/vehicles/XEV-001/charging/preferences"
+    client.scenario_control_topic = "xev9s/vehicles/XEV-001/scenarios/control"
 
     mqtt_main.on_mqtt_connected(client)
 
-    assert client.subscribe.call_count == 2
+    assert client.subscribe.call_count == 3
     client.subscribe.assert_any_call(client.command_topic, qos=1)
     client.subscribe.assert_any_call(client.charging_preferences_topic, qos=1)
+    client.subscribe.assert_any_call(client.scenario_control_topic, qos=1)
 
 
 def test_handle_mqtt_command_publishes_response():
@@ -135,13 +138,17 @@ def test_create_mqtt_simulator_wires_connection_callback():
 
     callback()
 
-    assert mock_client.return_value.subscribe.call_count == 2
+    assert mock_client.return_value.subscribe.call_count == 3
     mock_client.return_value.subscribe.assert_any_call(
         mock_client.return_value.command_topic,
         qos=1,
     )
     mock_client.return_value.subscribe.assert_any_call(
         mock_client.return_value.charging_preferences_topic,
+        qos=1,
+    )
+    mock_client.return_value.subscribe.assert_any_call(
+        mock_client.return_value.scenario_control_topic,
         qos=1,
     )
 

@@ -168,7 +168,7 @@ class ScenarioExecutor:
         )
 
         self._emit(event_type, **details)
-        self.manager.status = ScenarioStatus.COMPLETED
+        self.manager.complete()
 
     def stop(self) -> ScenarioExecutionUpdate:
         """Stop the active scenario safely."""

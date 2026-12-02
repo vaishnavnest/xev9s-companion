@@ -1,4 +1,7 @@
+from datetime import UTC, datetime
+
 import pytest
+
 from simulator.vehicle.simulation_engine import SimulationEngine
 from simulator.vehicle.state import (
     ChargingStatus,
@@ -16,7 +19,8 @@ def test_charging_updates_battery_and_range() -> None:
     )
     engine = SimulationEngine(state)
 
-    engine.advance(3600)
+    # 2026-11-30 17:00 UTC is Monday 22:30 IST (within Monday 22:00-06:00).
+    engine.advance(3600, current_time=datetime(2026, 11, 30, 17, 0, tzinfo=UTC))
 
     assert state.battery_percentage == pytest.approx(62.0)
     assert state.estimated_range_km == pytest.approx(232.5)
@@ -32,7 +36,8 @@ def test_charging_completion_stops_vehicle_charging() -> None:
     )
     engine = SimulationEngine(state)
 
-    engine.advance(3600)
+    # 2026-11-30 17:00 UTC is Monday 22:30 IST (within Monday 22:00-06:00).
+    engine.advance(3600, current_time=datetime(2026, 11, 30, 17, 0, tzinfo=UTC))
 
     assert state.battery_percentage == 100.0
     assert state.operating_state == OperatingState.PARKED
@@ -76,7 +81,8 @@ def test_charging_stops_at_configured_target_percentage() -> None:
         }
     )
 
-    engine.advance(3600)
+    # 2026-11-30 17:00 UTC is Monday 22:30 IST (within Monday 22:00-06:00).
+    engine.advance(3600, current_time=datetime(2026, 11, 30, 17, 0, tzinfo=UTC))
 
     assert state.battery_percentage == 80.0
     assert state.operating_state == OperatingState.PARKED
@@ -101,7 +107,8 @@ def test_charging_ignores_target_when_stop_at_target_disabled() -> None:
         }
     )
 
-    engine.advance(3600)
+    # 2026-11-30 17:00 UTC is Monday 22:30 IST (within Monday 22:00-06:00).
+    engine.advance(3600, current_time=datetime(2026, 11, 30, 17, 0, tzinfo=UTC))
 
     assert state.battery_percentage == pytest.approx(90.0)
     assert state.operating_state == OperatingState.CHARGING

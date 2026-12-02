@@ -2,78 +2,32 @@ import argparse
 import math
 import os
 
-from simulator.scenarios.executor import ScenarioExecutor
-from simulator.scenarios.manager import ScenarioManager
-from simulator.scenarios.models import ScenarioConfig, ScenarioType
-from simulator.scenarios.route import build_route
-from simulator.vehicle.simulation_engine import SimulationEngine
-from simulator.vehicle.state import VehicleState
+from simulator.scenarios.factory import (
+    DEFAULT_LATITUDE,
+    DEFAULT_LONGITUDE,
+    create_scenario_executor,
+    validate_percentage,
+)
+from simulator.scenarios.models import RemoteOperation, ScenarioType
 
-DEFAULT_LATITUDE = 12.9716
-DEFAULT_LONGITUDE = 77.5946
-
-
-def _validate_percentage(value: float, name: str) -> float:
-    """Validate that a percentage value is a finite number between 0 and 100."""
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not math.isfinite(value)
-        or not 0 <= value <= 100
-    ):
-        raise ValueError(f"{name} must be between 0 and 100")
-    return float(value)
+__all__ = [
+    "DEFAULT_LATITUDE",
+    "DEFAULT_LONGITUDE",
+    "create_scenario_executor",
+    "parse_mqtt_args",
+]
 
 
-def create_scenario_executor(
-    state: VehicleState,
-    scenario: ScenarioType,
-    engine: SimulationEngine | None = None,
-    offline_duration_seconds: int = 35,
-) -> ScenarioExecutor:
-    """Prepare a scenario using the MQTT simulator's vehicle state."""
-    manager = ScenarioManager(state)
-    config = ScenarioConfig()
-    sim_engine = engine or SimulationEngine(state)
-
-    if scenario == ScenarioType.CHARGING_TO_TARGET:
-        initial_battery = _validate_percentage(
-            state.battery_percentage,
-            "initial_battery_percentage",
-        )
-        raw_target = (
-            sim_engine.target_percentage
-            if sim_engine.stop_charging_at_target
-            else 100.0
-        )
-        target_battery = _validate_percentage(
-            raw_target,
-            "charging_target_percentage",
-        )
-        config = ScenarioConfig(
-            initial_battery_percentage=initial_battery,
-            charging_target_percentage=target_battery,
-        )
-    elif scenario in (
-        ScenarioType.DRIVING_ROUTE,
-        ScenarioType.COMPLETED_JOURNEY,
-    ):
-        start_lat = state.latitude if state.latitude is not None else DEFAULT_LATITUDE
-        start_lon = (
-            state.longitude if state.longitude is not None else DEFAULT_LONGITUDE
-        )
-        loop = scenario == ScenarioType.DRIVING_ROUTE
-        config = ScenarioConfig(
-            route=build_route(start_lat, start_lon, loop=loop),
-            loop_route=loop,
-        )
-    elif scenario == ScenarioType.CONNECTIVITY_LOSS_RESTORE:
-        config = ScenarioConfig(
-            offline_duration_seconds=offline_duration_seconds
-        )
-
-    manager.select_scenario(scenario, config)
-    return ScenarioExecutor(manager, sim_engine)
+def _parse_lock_state(value: str) -> bool:
+    """Parse initial lock state CLI values."""
+    normalized = value.strip().lower()
+    if normalized in ("locked", "true"):
+        return True
+    if normalized in ("unlocked", "false"):
+        return False
+    raise argparse.ArgumentTypeError(
+        "initial-lock-state must be locked, unlocked, true, or false"
+    )
 
 
 def parse_mqtt_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -96,6 +50,7 @@ def parse_mqtt_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--scenario",
+        type=lambda value: value.strip().upper(),
         choices=[scenario.value for scenario in ScenarioType],
         default=None,
         help="Optional demonstration scenario to execute",
@@ -111,6 +66,43 @@ def parse_mqtt_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=int,
         default=35,
         help="Offline duration in seconds for CONNECTIVITY_LOSS_RESTORE",
+    )
+    parser.add_argument(
+        "--initial-battery",
+        type=float,
+        default=None,
+        help="Initial battery percentage (0-100)",
+    )
+    parser.add_argument(
+        "--charging-target",
+        type=float,
+        default=None,
+        help="Charging target percentage (0-100)",
+    )
+    parser.add_argument(
+        "--battery-threshold",
+        type=float,
+        default=None,
+        help="Low-battery alert threshold percentage (0-100)",
+    )
+    parser.add_argument(
+        "--operation",
+        type=lambda value: value.strip().upper(),
+        choices=[op.value for op in RemoteOperation],
+        default=None,
+        help="Remote operation for remote-operation scenarios",
+    )
+    parser.add_argument(
+        "--initial-lock-state",
+        type=_parse_lock_state,
+        default=None,
+        help="Initial lock state (locked/unlocked/true/false)",
+    )
+    parser.add_argument(
+        "--loop-route",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Whether driving scenarios should loop the route",
     )
 
     args = parser.parse_args(argv)
@@ -133,4 +125,40 @@ def parse_mqtt_args(argv: list[str] | None = None) -> argparse.Namespace:
     if not math.isfinite(args.lon) or not -180 <= args.lon <= 180:
         parser.error("Longitude must be between -180 and 180")
 
+    for attr, name in (
+        ("initial_battery", "--initial-battery"),
+        ("charging_target", "--charging-target"),
+        ("battery_threshold", "--battery-threshold"),
+    ):
+        value = getattr(args, attr)
+        if value is not None:
+            try:
+                setattr(args, attr, validate_percentage(value, name))
+            except ValueError as exc:
+                parser.error(str(exc))
+
     return args
+
+
+def build_run_kwargs(
+    args: argparse.Namespace,
+    scenario: ScenarioType | None,
+) -> dict[str, object]:
+    """Build keyword arguments for run_mqtt_simulator from parsed CLI args."""
+    kwargs: dict[str, object] = {"latitude": args.lat, "longitude": args.lon}
+    if scenario == ScenarioType.CONNECTIVITY_LOSS_RESTORE:
+        kwargs["offline_duration_seconds"] = args.offline_duration
+    optional_map = (
+        ("initial_battery", "initial_battery_percentage"),
+        ("charging_target", "charging_target_percentage"),
+        ("battery_threshold", "battery_alert_threshold"),
+        ("initial_lock_state", "initial_lock_state"),
+        ("loop_route", "loop_route"),
+    )
+    for src, dest in optional_map:
+        val = getattr(args, src, None)
+        if val is not None:
+            kwargs[dest] = val
+    if getattr(args, "operation", None) is not None:
+        kwargs["remote_operation"] = RemoteOperation(args.operation)
+    return kwargs

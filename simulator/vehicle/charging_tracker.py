@@ -12,6 +12,13 @@ class ChargingEventTracker:
     def __init__(self) -> None:
         self.active_session_id: str | None = None
         self._previous_state: OperatingState | None = None
+        self._is_paused: bool = False
+
+    def reset(self) -> None:
+        """Reset tracked session state without emitting false events."""
+        self.active_session_id = None
+        self._previous_state = None
+        self._is_paused = False
 
     @staticmethod
     def _build_event(
@@ -37,17 +44,21 @@ class ChargingEventTracker:
         self,
         state: VehicleState,
         engine: SimulationEngine,
+        current_time: datetime | None = None,
     ) -> list[dict[str, Any]]:
         """Evaluate current state and return any charging events to publish."""
         events: list[dict[str, Any]] = []
         current_state = state.operating_state
-        effective_target = (
-            engine.target_percentage if engine.stop_charging_at_target else 100.0
-        )
+        effective_target = engine.get_effective_target()
 
         if current_state == OperatingState.CHARGING:
+            allowed = engine.is_charging_allowed(current_time)
             if self.active_session_id is None:
+                if not allowed:
+                    self._previous_state = current_state
+                    return events
                 self.active_session_id = f"chg-{uuid4().hex[:12]}"
+                self._is_paused = False
                 events.append(
                     self._build_event(
                         "charging_started",
@@ -57,6 +68,28 @@ class ChargingEventTracker:
                     )
                 )
             elif self._previous_state == OperatingState.INTERRUPTED:
+                self._is_paused = False
+                events.append(
+                    self._build_event(
+                        "resumed",
+                        state,
+                        self.active_session_id,
+                        effective_target,
+                    )
+                )
+            elif not allowed or state.charging_power_kw == 0.0:
+                if not self._is_paused:
+                    self._is_paused = True
+                    events.append(
+                        self._build_event(
+                            "paused",
+                            state,
+                            self.active_session_id,
+                            effective_target,
+                        )
+                    )
+            elif self._is_paused:
+                self._is_paused = False
                 events.append(
                     self._build_event(
                         "resumed",
@@ -107,6 +140,7 @@ class ChargingEventTracker:
                 )
             )
             self.active_session_id = None
+            self._is_paused = False
 
         self._previous_state = current_state
         return events

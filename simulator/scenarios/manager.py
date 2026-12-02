@@ -170,6 +170,10 @@ class ScenarioManager:
 
         self.status = ScenarioStatus.STOPPED
 
+    def complete(self) -> None:
+        """Mark the active scenario as completed."""
+        self.status = ScenarioStatus.COMPLETED
+
     def reset(self) -> VehicleState:
         """Restore the selected scenario's initial vehicle state."""
 
