@@ -2,9 +2,22 @@
 from datetime import datetime
 
 from backend.app.models.command import create_command_document
+from backend.app.repositories.history_query_helpers import (
+    build_time_range_filter,
+    normalize_utc_timestamps,
+    paginate_collection,
+    parse_sort_spec,
+)
 from backend.app.schemas.command import CommandRequest, CommandStatus
 from pymongo import DESCENDING
 from pymongo.collection import Collection
+
+ALLOWED_COMMAND_SORT_FIELDS = frozenset({
+    "requested_at",
+    "completed_at",
+    "status",
+    "operation",
+})
 
 
 class CommandRepository:
@@ -137,3 +150,29 @@ class CommandRepository:
             },
         )
         return result.modified_count == 1
+
+    def list_vehicle_commands(
+        self,
+        vehicle_id: str,
+        user_id: str,
+        page: int = 1,
+        page_size: int = 20,
+        sort: str = "-requested_at",
+        from_time: datetime | None = None,
+        to_time: datetime | None = None,
+    ) -> tuple[list[dict], int]:
+        """Retrieve paginated, filtered command history for a user and vehicle."""
+        query: dict = {"vehicle_id": vehicle_id, "user_id": user_id}
+        time_filter = build_time_range_filter(from_time, to_time)
+        if time_filter is not None:
+            query["requested_at"] = time_filter
+
+        sort_field, sort_direction = parse_sort_spec(sort, ALLOWED_COMMAND_SORT_FIELDS)
+        docs, total_items = paginate_collection(
+            self.collection, query, {"_id": 0}, sort_field, sort_direction, page, page_size
+        )
+        return [
+            normalize_utc_timestamps(doc, ("requested_at", "completed_at"))
+            for doc in docs
+            if doc is not None
+        ], total_items

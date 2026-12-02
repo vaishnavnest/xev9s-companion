@@ -70,6 +70,15 @@ def ensure_database_indexes(database) -> None:
         name="idx_commands_user_vehicle",
     )
 
+    database["commands"].create_index(
+        [
+            ("user_id", ASCENDING),
+            ("vehicle_id", ASCENDING),
+            ("requested_at", DESCENDING),
+        ],
+        name="idx_commands_user_vehicle_requested",
+    )
+
     database["charging_preferences"].create_index(
         [("vehicle_id", ASCENDING)],
         unique=True,
@@ -166,4 +175,18 @@ def ensure_database_indexes(database) -> None:
             ("created_at", DESCENDING),
         ],
         name="idx_notifications_user_vehicle_created",
+    )
+
+    database["reports"].create_index(
+        [("report_id", ASCENDING)], unique=True, name="uq_reports_report_id"
+    )
+
+    database["reports"].create_index(
+        [("user_id", ASCENDING), ("requested_at", DESCENDING)],
+        name="idx_reports_user_requested",
+    )
+
+    database["reports"].create_index(
+        [("user_id", ASCENDING), ("vehicle_id", ASCENDING), ("requested_at", DESCENDING)],
+        name="idx_reports_user_vehicle_requested",
     )

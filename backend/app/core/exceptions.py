@@ -60,3 +60,19 @@ class InvalidTripTransitionError(Exception):
 
 class NotificationNotFoundError(Exception):
     """Raised when a requested notification cannot be found."""
+
+
+class HistoryRecordNotFoundError(Exception):
+    """Raised when a requested historical record cannot be found."""
+
+
+class ReportNotFoundError(Exception):
+    """Raised when a requested report cannot be found."""
+
+
+class ReportNotReadyError(Exception):
+    """Raised when a report download is requested before completion."""
+
+
+class ReportDispatchError(Exception):
+    """Raised when a report job cannot be dispatched to the worker queue."""
