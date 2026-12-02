@@ -4,6 +4,7 @@ import csv
 import io
 from datetime import UTC, datetime
 from typing import Any
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -14,10 +15,8 @@ from analytics import compute_trip_summary, format_duration_minutes, format_loca
 from energy_generator import generate_energy_csv, generate_energy_pdf
 
 
-def _fmt(value: float | None, suffix: str = "") -> str:
+def _fmt(value: Any, suffix: str = "") -> str:
     return f"{value}{suffix}" if value is not None else "N/A"
-
-SUPPORTED_REPORT_TYPES = {"trip", "energy"}
 
 
 def _format_trip_rows(trips: list[dict[str, Any]]) -> list[list[str]]:
@@ -61,6 +60,8 @@ def generate_csv_report(
     writer.writerow(["Total Distance (km)", _fmt(summary["total_distance_km"])])
     writer.writerow(["Total Duration (min)", format_duration_minutes(summary["total_duration_seconds"])])
     writer.writerow(["Average Speed (km/h)", _fmt(summary["average_speed_kmh"])])
+    writer.writerow(["Total Energy (kWh)", _fmt(summary["total_energy_kwh"])])
+    writer.writerow(["Efficiency (kWh/100km)", _fmt(summary["efficiency_kwh_per_100_km"])])
     writer.writerow([])
 
     for row in _format_trip_rows(trips):
@@ -81,21 +82,22 @@ def generate_pdf_report(
     styles = getSampleStyleSheet()
     summary = compute_trip_summary(trips)
 
+    vehicle_id = escape(str(vehicle.get("vehicle_id", "unknown")))
+    model = escape(str(vehicle.get("model", "XEV 9S")))
+    period = escape(f"{from_date or 'N/A'} to {to_date or 'N/A'}")
+
     elements: list[Any] = [
         Paragraph("XEV 9S Companion — Vehicle Trip Report", styles["Title"]),
         Spacer(1, 10),
-        Paragraph(
-            f"<b>Vehicle ID:</b> {vehicle.get('vehicle_id', 'unknown')} | "
-            f"<b>Model:</b> {vehicle.get('model', 'XEV 9S')}",
-            styles["Normal"],
-        ),
-        Paragraph(f"<b>Reporting Period:</b> {from_date or 'N/A'} to {to_date or 'N/A'}", styles["Normal"]),
+        Paragraph(f"<b>Vehicle ID:</b> {vehicle_id} | <b>Model:</b> {model}", styles["Normal"]),
+        Paragraph(f"<b>Reporting Period:</b> {period}", styles["Normal"]),
         Paragraph(f"<b>Generated At:</b> {datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S UTC')}", styles["Normal"]),
         Paragraph(
             f"<b>Completed Trips:</b> {summary['trip_count']} | "
             f"<b>Total Distance:</b> {_fmt(summary['total_distance_km'], ' km')} | "
             f"<b>Duration:</b> {format_duration_minutes(summary['total_duration_seconds'])} min | "
-            f"<b>Avg Speed:</b> {_fmt(summary['average_speed_kmh'], ' km/h')}",
+            f"<b>Avg Speed:</b> {_fmt(summary['average_speed_kmh'], ' km/h')} | "
+            f"<b>Total Energy:</b> {_fmt(summary['total_energy_kwh'], ' kWh')}",
             styles["Normal"],
         ),
         Spacer(1, 14),

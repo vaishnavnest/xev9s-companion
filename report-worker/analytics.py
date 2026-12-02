@@ -1,22 +1,32 @@
 """Analytics and formatting helpers for XEV 9S trip & energy reports."""
 
+import math
 from collections import defaultdict
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 
+def _parse_single_date(raw_val: Any) -> date:
+    """Parse an ISO YYYY-MM-DD string or date object."""
+    if isinstance(raw_val, date) and not isinstance(raw_val, datetime):
+        return raw_val
+    return date.fromisoformat(str(raw_val).strip())
+
+
 def parse_date_range(
-    from_str: str | None,
-    to_str: str | None,
+    from_str: Any,
+    to_str: Any,
 ) -> tuple[date | None, date | None, datetime | None, datetime | None]:
     """Parse ISO YYYY-MM-DD bounds into UTC [start, end) datetime boundaries."""
     if from_str is None and to_str is None:
         return None, None, None, None
     if not from_str or not to_str:
         raise ValueError("Both 'from' and 'to' dates must be provided together")
+    if not isinstance(from_str, str | date) or not isinstance(to_str, str | date):
+        raise TypeError("Date bounds must be ISO YYYY-MM-DD strings")
 
-    from_date = date.fromisoformat(from_str)
-    to_date = date.fromisoformat(to_str)
+    from_date = _parse_single_date(from_str)
+    to_date = _parse_single_date(to_str)
     if from_date > to_date:
         raise ValueError("'from' date cannot be after 'to' date")
 
@@ -25,16 +35,58 @@ def parse_date_range(
     return from_date, to_date, start_dt, end_dt
 
 
-def _sum_valid(values: list[float | int | None], precision: int = 2) -> float | None:
-    valid = [float(v) for v in values if v is not None]
+def _to_finite_float(value: Any) -> float | None:
+    """Convert non-bool numbers/strings to a finite float, or return None."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return None
+    return parsed if math.isfinite(parsed) else None
+
+
+def _sum_valid(values: list[Any], precision: int = 2) -> float | None:
+    """Sum finite numeric values rounded to precision, or return None if empty."""
+    valid = [num for v in values if (num := _to_finite_float(v)) is not None]
     return round(sum(valid), precision) if valid else None
 
 
-def format_duration_minutes(duration_seconds: float | None) -> str:
+def _first_finite(doc: dict[str, Any], *keys: str) -> float | None:
+    """Return the first finite numeric field present (preserving 0.0)."""
+    for key in keys:
+        val = _to_finite_float(doc.get(key))
+        if val is not None:
+            return val
+    return None
+
+
+def _utc_day_key(raw_ts: Any) -> str:
+    """Extract YYYY-MM-DD in UTC from a datetime or ISO-8601 string."""
+    if raw_ts is None:
+        return "unknown"
+    if isinstance(raw_ts, datetime):
+        dt = raw_ts if raw_ts.tzinfo else raw_ts.replace(tzinfo=UTC)
+        return dt.astimezone(UTC).date().isoformat()
+    if isinstance(raw_ts, date):
+        return raw_ts.isoformat()
+    text = str(raw_ts).strip()
+    if not text:
+        return "unknown"
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return text[:10] if len(text) >= 10 else "unknown"
+    dt = parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+    return dt.astimezone(UTC).date().isoformat()
+
+
+def format_duration_minutes(duration_seconds: Any) -> str:
     """Convert duration_seconds to a formatted minutes string."""
-    if duration_seconds is None:
+    parsed = _to_finite_float(duration_seconds)
+    if parsed is None or parsed < 0:
         return "N/A"
-    return f"{float(duration_seconds) / 60.0:.1f}"
+    return f"{parsed / 60.0:.1f}"
 
 
 def format_location(location: dict[str, Any] | None) -> str:
@@ -44,10 +96,10 @@ def format_location(location: dict[str, Any] | None) -> str:
     desc = location.get("description")
     if desc:
         return str(desc)
-    lat = location.get("latitude")
-    lon = location.get("longitude")
+    lat = _to_finite_float(location.get("latitude"))
+    lon = _to_finite_float(location.get("longitude"))
     if lat is not None and lon is not None:
-        return f"{float(lat):.4f}, {float(lon):.4f}"
+        return f"{lat:.4f}, {lon:.4f}"
     return "N/A"
 
 
@@ -65,11 +117,9 @@ def compute_trip_summary(trips: list[dict[str, Any]]) -> dict[str, Any]:
 
     total_distance = _sum_valid([t.get("distance_km") for t in trips])
     durations = [
-        int(t["duration_seconds"])
-        for t in trips
-        if t.get("duration_seconds") is not None
+        d for t in trips if (d := _to_finite_float(t.get("duration_seconds"))) is not None and d >= 0
     ]
-    total_duration = sum(durations) if durations else None
+    total_duration = round(sum(durations), 1) if durations else None
     total_energy = _sum_valid([t.get("energy_consumed_kwh") for t in trips])
 
     avg_speed = None
@@ -94,9 +144,7 @@ def compute_energy_trend(trips: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Group completed trips into daily UTC energy & distance buckets."""
     buckets: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for trip in trips:
-        started = trip.get("started_at")
-        key = str(started)[:10] if started is not None else "unknown"
-        buckets[key].append(trip)
+        buckets[_utc_day_key(trip.get("started_at"))].append(trip)
 
     return [
         {
@@ -122,19 +170,16 @@ def compute_charging_summary(sessions: list[dict[str, Any]]) -> dict[str, Any]:
         }
 
     durations = [
-        float(s["duration_seconds"])
-        for s in sessions
-        if s.get("duration_seconds") is not None
+        d for s in sessions
+        if (d := _to_finite_float(s.get("duration_seconds"))) is not None and d >= 0
     ]
     avg_powers = [
-        float(s.get("average_charging_power_kw") or s["charging_power_kw"])
-        for s in sessions
-        if (s.get("average_charging_power_kw") or s.get("charging_power_kw")) is not None
+        p for s in sessions
+        if (p := _first_finite(s, "average_charging_power_kw", "charging_power_kw")) is not None
     ]
     peak_powers = [
-        float(s.get("peak_charging_power_kw") or s["charging_power_kw"])
-        for s in sessions
-        if (s.get("peak_charging_power_kw") or s.get("charging_power_kw")) is not None
+        p for s in sessions
+        if (p := _first_finite(s, "peak_charging_power_kw", "charging_power_kw")) is not None
     ]
 
     return {

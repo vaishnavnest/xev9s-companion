@@ -4,6 +4,7 @@ import csv
 import io
 from datetime import UTC, datetime
 from typing import Any
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -18,8 +19,16 @@ from analytics import (
 )
 
 
-def _fmt(value: float | None, suffix: str = "") -> str:
+def _fmt(value: Any, suffix: str = "") -> str:
     return f"{value}{suffix}" if value is not None else "N/A"
+
+
+def _first_present(doc: dict[str, Any], *keys: str) -> Any:
+    """Return the first non-None value for keys (preserving 0.0)."""
+    for key in keys:
+        if (val := doc.get(key)) is not None:
+            return val
+    return None
 
 
 def _session_rows(sessions: list[dict[str, Any]]) -> list[list[str]]:
@@ -28,8 +37,8 @@ def _session_rows(sessions: list[dict[str, Any]]) -> list[list[str]]:
         "Duration (min)", "Avg kW", "Peak kW",
     ]]
     for s in sessions:
-        avg_kw = s.get("average_charging_power_kw") or s.get("charging_power_kw")
-        peak_kw = s.get("peak_charging_power_kw") or s.get("charging_power_kw")
+        avg_kw = _first_present(s, "average_charging_power_kw", "charging_power_kw")
+        peak_kw = _first_present(s, "peak_charging_power_kw", "charging_power_kw")
         rows.append([
             str(s.get("session_id", "N/A")),
             str(s.get("started_at", "N/A"))[:19],
@@ -39,6 +48,18 @@ def _session_rows(sessions: list[dict[str, Any]]) -> list[list[str]]:
             format_duration_minutes(s.get("duration_seconds")),
             _fmt(avg_kw),
             _fmt(peak_kw),
+        ])
+    return rows
+
+
+def _trend_rows(trend: list[dict[str, Any]]) -> list[list[str]]:
+    rows = [["Daily Energy Trend", "Trips", "Distance (km)", "Energy (kWh)"]]
+    for pt in trend:
+        rows.append([
+            str(pt["date"]),
+            str(pt["trip_count"]),
+            _fmt(pt["distance_km"]),
+            _fmt(pt["energy_kwh"]),
         ])
     return rows
 
@@ -68,11 +89,8 @@ def generate_energy_csv(
     writer.writerow(["Total Driving Energy (kWh)", _fmt(trip_sum["total_energy_kwh"])])
     writer.writerow(["Efficiency (kWh/100km)", _fmt(trip_sum["efficiency_kwh_per_100_km"])])
     writer.writerow([])
-    writer.writerow(["Daily Energy Trend", "Trips", "Distance (km)", "Energy (kWh)"])
-    for pt in compute_energy_trend(trips):
-        writer.writerow([
-            pt["date"], pt["trip_count"], _fmt(pt["distance_km"]), _fmt(pt["energy_kwh"])
-        ])
+    for row in _trend_rows(compute_energy_trend(trips)):
+        writer.writerow(row)
     writer.writerow([])
     writer.writerow(["Charging Sessions Summary (Recorded Measurements)"])
     writer.writerow(["Session Count", chg_sum["session_count"]])
@@ -84,6 +102,18 @@ def generate_energy_csv(
         writer.writerow(row)
 
     return buffer.getvalue().encode("utf-8")
+
+
+def _styled_table(rows: list[list[str]], font_size: int = 8) -> Table:
+    table = Table(rows, repeatRows=1)
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F2937")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+        ("FONTSIZE", (0, 0), (-1, -1), font_size),
+    ]))
+    return table
 
 
 def generate_energy_pdf(
@@ -99,16 +129,17 @@ def generate_energy_pdf(
     styles = getSampleStyleSheet()
     trip_sum = compute_trip_summary(trips)
     chg_sum = compute_charging_summary(sessions)
+    trend = compute_energy_trend(trips)
+
+    vehicle_id = escape(str(vehicle.get("vehicle_id", "unknown")))
+    model = escape(str(vehicle.get("model", "XEV 9S")))
+    period = escape(f"{from_date or 'N/A'} to {to_date or 'N/A'}")
 
     elements: list[Any] = [
         Paragraph("XEV 9S Companion — Vehicle Energy Report", styles["Title"]),
         Spacer(1, 10),
-        Paragraph(
-            f"<b>Vehicle ID:</b> {vehicle.get('vehicle_id', 'unknown')} | "
-            f"<b>Model:</b> {vehicle.get('model', 'XEV 9S')}",
-            styles["Normal"],
-        ),
-        Paragraph(f"<b>Reporting Period:</b> {from_date or 'N/A'} to {to_date or 'N/A'}", styles["Normal"]),
+        Paragraph(f"<b>Vehicle ID:</b> {vehicle_id} | <b>Model:</b> {model}", styles["Normal"]),
+        Paragraph(f"<b>Reporting Period:</b> {period}", styles["Normal"]),
         Paragraph(f"<b>Generated At:</b> {datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S UTC')}", styles["Normal"]),
         Spacer(1, 10),
         Paragraph(
@@ -124,19 +155,15 @@ def generate_energy_pdf(
             f"{_fmt(chg_sum['peak_power_kw'], ' kW')}",
             styles["Normal"],
         ),
-        Spacer(1, 14),
+        Spacer(1, 12),
     ]
 
+    if trend:
+        elements.append(_styled_table(_trend_rows(trend)))
+        elements.append(Spacer(1, 12))
+
     if sessions:
-        table = Table(_session_rows(sessions), repeatRows=1)
-        table.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F2937")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
-            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-            ("FONTSIZE", (0, 0), (-1, -1), 8),
-        ]))
-        elements.append(table)
+        elements.append(_styled_table(_session_rows(sessions)))
     else:
         elements.append(Paragraph("No charging sessions recorded for this period.", styles["Italic"]))
 
