@@ -237,7 +237,7 @@ def test_ingest_telemetry_attaches_online_connectivity(
     }
     connectivity_service.process_communication.return_value = ConnectivityResult(
         vehicle_id="XEV9S-001",
-        connectivity_status=ConnectivityStatus.ONLINE,
+        status=ConnectivityStatus.ONLINE,
         last_communication_at=now,
         connectivity_changed_at=now,
         transition=ConnectivityTransition.RESTORED_ONLINE,

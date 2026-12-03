@@ -99,11 +99,11 @@ class TelemetryService:
                         "Connectivity restored callback failed for vehicle %s",
                         vehicle_id,
                     )
-            if conn_result is not None:
+            if isinstance(conn_result, ConnectivityResult):
                 saved = {
                     **saved,
-                    "connectivity_status": conn_result.connectivity_status.value,
-                    "is_stale": conn_result.connectivity_status != ConnectivityStatus.ONLINE,
+                    "connectivity_status": conn_result.status.value,
+                    "is_stale": conn_result.status != ConnectivityStatus.ONLINE,
                 }
 
         if self.trip_service is not None and hasattr(
