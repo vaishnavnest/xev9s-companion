@@ -5,24 +5,24 @@ Tests live interactions across MongoDB, Mosquitto MQTT, FastAPI Backend,
 Vehicle Simulator, and Flutter Web (no mocks or static JSON responses).
 """
 
-import base64
-import hashlib
+import argparse
 import json
 import os
-import socket
-import struct
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
+
+from e2e_ws import verify_websocket_live_telemetry
 
 API_BASE_URL = os.getenv("E2E_API_URL", "http://localhost:8000").rstrip("/")
 FRONTEND_URL = os.getenv("E2E_FRONTEND_URL", "http://localhost:8080").rstrip("/")
 VEHICLE_ID = os.getenv("E2E_VEHICLE_ID", "XEV9S000007")
 PAIRING_CODE = os.getenv("E2E_PAIRING_CODE", "E2E-PAIR-CODE-9007")
+TOKEN_FILE = os.getenv("E2E_TOKEN_FILE", "")
 
 
 def _request(
@@ -50,6 +50,16 @@ def _request(
             return err.code, json.loads(raw)
         except json.JSONDecodeError:
             return err.code, raw
+
+
+def _request_bytes(url: str, token: str) -> tuple[int, bytes]:
+    """Perform an authenticated GET request returning (status_code, raw_bytes)."""
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"}, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return resp.status, resp.read()
+    except urllib.error.HTTPError as err:
+        return err.code, err.read()
 
 
 def _wait_until(description: str, timeout_s: int, fn) -> Any:
@@ -241,6 +251,8 @@ def test_4_trip_history_api(token: str) -> None:
     assert isinstance(data, dict) and "summary" in data, analytics_body
     summary = data["summary"]
     assert "tripCount" in summary, analytics_body
+    if os.getenv("E2E_REQUIRE_NONEMPTY_TRIPS") == "1":
+        assert len(trip_body["trips"]) >= 1, f"Expected >= 1 completed trip, got: {trip_body}"
     print(
         f"[PASS] E2E Test 4 (Trips & Analytics API): "
         f"{len(trip_body['trips'])} trip(s), summary tripCount={summary['tripCount']}"
@@ -258,97 +270,111 @@ def test_location_api(token: str) -> None:
     print(f"[PASS] Location API: lat={loc_body.get('latitude')}, lon={loc_body.get('longitude')}")
 
 
-def _ws_send_text(sock: socket.socket, text: str) -> None:
-    """Send a masked RFC 6455 WebSocket text frame."""
-    payload = text.encode("utf-8")
-    mask = os.urandom(4)
-    length = len(payload)
-    header = bytearray([0x81])
-    if length < 126:
-        header.append(0x80 | length)
-    elif length < 65536:
-        header.append(0x80 | 126)
-        header.extend(struct.pack("!H", length))
-    else:
-        header.append(0x80 | 127)
-        header.extend(struct.pack("!Q", length))
-    header.extend(mask)
-    masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
-    sock.sendall(bytes(header) + masked)
+def test_notifications_and_history(token: str) -> None:
+    """Verify notifications listing and unified vehicle history endpoints."""
+    notif_code, notif_body = _request(
+        "GET",
+        f"{API_BASE_URL}/notifications?vehicle_id={VEHICLE_ID}",
+        token=token,
+    )
+    assert notif_code == 200 and isinstance(notif_body.get("notifications"), list), notif_body
+
+    hist_code, hist_body = _request(
+        "GET",
+        f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/history?category=telemetry&page_size=5",
+        token=token,
+    )
+    assert hist_code == 200 and len(hist_body.get("records", [])) >= 1, hist_body
+    print(
+        f"[PASS] Notifications & History API: "
+        f"{len(notif_body['notifications'])} notification(s), {len(hist_body['records'])} telemetry history record(s)"
+    )
 
 
-def _ws_read_text(sock: socket.socket) -> str:
-    """Read a single unmasked server RFC 6455 WebSocket text frame."""
-    first2 = sock.recv(2)
-    if len(first2) < 2:
-        raise EOFError("WebSocket closed before frame header")
-    length = first2[1] & 0x7F
-    if length == 126:
-        length = struct.unpack("!H", sock.recv(2))[0]
-    elif length == 127:
-        length = struct.unpack("!Q", sock.recv(8))[0]
-    data = bytearray()
-    while len(data) < length:
-        chunk = sock.recv(length - len(data))
-        if not chunk:
-            raise EOFError("WebSocket closed mid-frame")
-        data.extend(chunk)
-    return data.decode("utf-8")
+def test_report_generation_and_download(token: str) -> None:
+    """Verify POST /reports -> SQS -> report-worker -> S3 -> GET /reports/{id}/download."""
+    today = date.today().isoformat()
+    create_code, report = _request(
+        "POST",
+        f"{API_BASE_URL}/reports",
+        {
+            "vehicle_id": VEHICLE_ID,
+            "report_type": "trip",
+            "format": "pdf",
+            "from": today,
+            "to": today,
+        },
+        token=token,
+    )
+    assert create_code == 202 and "report_id" in report, f"POST /reports failed ({create_code}): {report}"
+    report_id = report["report_id"]
+
+    def _report_completed():
+        r_code, r_body = _request("GET", f"{API_BASE_URL}/reports/{report_id}", token=token)
+        if r_code != 200:
+            return None
+        status = r_body.get("status")
+        if status == "completed":
+            return r_body
+        if status == "failed":
+            raise AssertionError(f"Report {report_id} failed: {r_body}")
+        return None
+
+    completed = _wait_until(f"report {report_id} completion", 45, _report_completed)
+    dl_code, pdf_bytes = _request_bytes(f"{API_BASE_URL}/reports/{report_id}/download", token)
+    assert dl_code == 200 and pdf_bytes.startswith(b"%PDF-"), f"Invalid PDF download ({dl_code}, {len(pdf_bytes)}B)"
+    print(
+        f"[PASS] AWS Simulation Report E2E: {report_id} -> {completed.get('object_key')} "
+        f"({len(pdf_bytes)} bytes PDF)"
+    )
 
 
-def test_websocket_live_telemetry(token: str) -> None:
-    """Verify real-time WebSocket telemetry stream (/ws/vehicles/{id})."""
-    parsed = urllib.parse.urlparse(API_BASE_URL)
-    host = parsed.hostname or "localhost"
-    port = parsed.port or 8000
-    ws_key = base64.b64encode(os.urandom(16)).decode("ascii")
-    path = f"/ws/vehicles/{VEHICLE_ID}"
+def _wait_connectivity_state(token: str, expected_status: str, expected_event: str, timeout_s: int) -> None:
+    """Wait for vehicle connectivity_status transition and corresponding notification."""
+    def _ready():
+        loc_code, loc_body = _request("GET", f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/location", token=token)
+        if loc_code != 200 or loc_body.get("connectivity_status") != expected_status:
+            return None
+        n_code, n_body = _request("GET", f"{API_BASE_URL}/notifications?vehicle_id={VEHICLE_ID}", token=token)
+        if n_code != 200:
+            return None
+        events = [item.get("event_type") for item in n_body.get("notifications", [])]
+        return loc_body if expected_event in events else None
 
-    with socket.create_connection((host, port), timeout=15) as sock:
-        handshake = (
-            f"GET {path} HTTP/1.1\r\n"
-            f"Host: {host}:{port}\r\n"
-            "Upgrade: websocket\r\n"
-            "Connection: Upgrade\r\n"
-            f"Sec-WebSocket-Key: {ws_key}\r\n"
-            "Sec-WebSocket-Version: 13\r\n\r\n"
-        )
-        sock.sendall(handshake.encode("ascii"))
-        resp_buf = b""
-        while b"\r\n\r\n" not in resp_buf:
-            resp_buf += sock.recv(1024)
-        status_line = resp_buf.split(b"\r\n", 1)[0].decode("ascii")
-        assert "101" in status_line, f"WebSocket handshake failed: {status_line}"
-
-        expected_accept = base64.b64encode(
-            hashlib.sha1(f"{ws_key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11".encode()).digest()
-        ).decode("ascii")
-        assert expected_accept in resp_buf.decode("ascii", errors="ignore")
-
-        _ws_send_text(sock, json.dumps({"token": token}))
-        deadline = time.time() + 15
-        telemetry_msg = None
-        while time.time() < deadline:
-            msg = json.loads(_ws_read_text(sock))
-            if msg.get("vehicle_id") == VEHICLE_ID and "battery_percentage" in msg:
-                telemetry_msg = msg
-                break
-        assert telemetry_msg is not None, "Timed out waiting for WebSocket telemetry frame"
-        print(
-            f"[PASS] WebSocket Live Stream: battery={telemetry_msg['battery_percentage']}%, "
-            f"state={telemetry_msg.get('operating_state')}"
-        )
+    _wait_until(f"connectivity={expected_status} & {expected_event}", timeout_s, _ready)
+    print(f"[PASS] E2E Test 5 (Connectivity): status={expected_status}, event={expected_event}")
 
 
 def main() -> int:
+    """Run full E2E suite or connectivity state assertions."""
+    parser = argparse.ArgumentParser(description="XEV 9S E2E Integration Test Suite")
+    parser.add_argument("--wait-offline", action="store_true", help="Assert vehicle becomes offline")
+    parser.add_argument("--wait-online", action="store_true", help="Assert vehicle recovers online")
+    args = parser.parse_args()
+
+    if args.wait_offline or args.wait_online:
+        assert TOKEN_FILE and Path(TOKEN_FILE).is_file(), "E2E_TOKEN_FILE is required for connectivity checks"
+        token = Path(TOKEN_FILE).read_text(encoding="utf-8").strip()
+        if args.wait_offline:
+            _wait_connectivity_state(token, "offline", "connectivity_lost", 50)
+        if args.wait_online:
+            _wait_connectivity_state(token, "online", "connectivity_restored", 30)
+        return 0
+
     test_health_endpoints()
     token = authenticate_and_associate()
+    if TOKEN_FILE:
+        Path(TOKEN_FILE).write_text(token, encoding="utf-8")
+
     telemetry = test_1_telemetry_dashboard(token)
     test_2_remote_command(token, telemetry)
     test_3_charging_preferences_and_history(token)
     test_4_trip_history_api(token)
     test_location_api(token)
-    test_websocket_live_telemetry(token)
+    test_notifications_and_history(token)
+    if os.getenv("E2E_TEST_REPORTS") == "1":
+        test_report_generation_and_download(token)
+    verify_websocket_live_telemetry(API_BASE_URL, VEHICLE_ID, token)
     print("\nAll E2E Integration Tests (HTTP + MQTT + WebSocket) PASSED!")
     return 0
 
