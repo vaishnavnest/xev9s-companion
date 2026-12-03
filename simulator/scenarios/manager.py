@@ -94,7 +94,7 @@ class ScenarioManager:
                     "Low-battery scenario requires a positive threshold"
                 )
 
-            battery = min(battery, max(0.0, threshold - 1.0))
+            battery = max(battery, min(100.0, threshold + 6.0))
 
         baseline_battery = self._baseline_state.battery_percentage
         baseline_range = self._baseline_state.estimated_range_km
@@ -119,16 +119,7 @@ class ScenarioManager:
             ScenarioType.DRIVING_ROUTE,
             ScenarioType.COMPLETED_JOURNEY,
         ):
-            state.operating_state = OperatingState.DRIVING
             state.is_locked = False
-
-        elif scenario in (
-            ScenarioType.CHARGING_TO_TARGET,
-            ScenarioType.CHARGING_INTERRUPTION,
-        ):
-            state.operating_state = OperatingState.CHARGING
-            state.charging_status = ChargingStatus.CHARGING
-            state.charging_power_kw = self.charging_power_kw
 
         elif scenario in (
             ScenarioType.REMOTE_OP_SUCCESS,
@@ -153,6 +144,25 @@ class ScenarioManager:
         if self.status != ScenarioStatus.IDLE:
             raise ValueError("Reset the scenario before starting it again")
 
+        if self.selected_scenario in (
+            ScenarioType.DRIVING_ROUTE,
+            ScenarioType.COMPLETED_JOURNEY,
+        ):
+            self.state.operating_state = OperatingState.DRIVING
+        elif self.selected_scenario in (
+            ScenarioType.CHARGING_TO_TARGET,
+            ScenarioType.CHARGING_INTERRUPTION,
+        ):
+            self.state.operating_state = OperatingState.CHARGING
+            self.state.charging_status = ChargingStatus.CHARGING
+            self.state.charging_power_kw = self.charging_power_kw
+        elif self.selected_scenario == ScenarioType.LOW_BATTERY and self.config is not None:
+            threshold = self.config.battery_alert_threshold
+            self.state.battery_percentage = min(
+                self.state.battery_percentage, max(0.0, threshold - 1.0)
+            )
+
+        self.state.updated_at = datetime.now(UTC)
         self.status = ScenarioStatus.RUNNING
 
     def stop(self) -> None:

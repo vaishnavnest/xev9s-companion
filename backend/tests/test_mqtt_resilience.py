@@ -55,4 +55,4 @@ def test_reconnection_restores_subscriptions(monkeypatch):
     assert sub.is_connected is False
     sub._on_connect(client, None, MagicMock(), reason, None)
     assert sub.is_connected is True
-    assert client.subscribe.call_count == 4
+    assert client.subscribe.call_count == 6

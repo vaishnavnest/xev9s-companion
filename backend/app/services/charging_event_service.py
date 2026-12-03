@@ -96,3 +96,14 @@ class ChargingEventService:
             raise ValueError("Unsupported charging event type")
 
         return handler(event, active_session, session)
+
+    def cancel_active_session(
+        self,
+        vehicle_id: str,
+        session_id: str | None = None,
+    ) -> dict | None:
+        """Cancel an active charging session for a vehicle."""
+        return self.session_repository.cancel_active_session(
+            vehicle_id,
+            session_id=session_id,
+        )

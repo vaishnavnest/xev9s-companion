@@ -29,6 +29,7 @@ class ScenarioExecutor:
         self,
         manager: ScenarioManager,
         engine: SimulationEngine,
+        defer_remote_op: bool = False,
     ) -> None:
         if engine.state is not manager.state:
             raise ValueError("Scenario manager and engine must share state")
@@ -40,6 +41,7 @@ class ScenarioExecutor:
         self.connectivity = ConnectivityStatus.ONLINE
         self._elapsed_seconds = 0.0
         self._pending_events: list[ScenarioEvent] = []
+        self._defer_remote_op = defer_remote_op
 
         self.handlers = ScenarioExecutionHandlers(
             manager,
@@ -113,7 +115,10 @@ class ScenarioExecutor:
             ScenarioType.REMOTE_OP_SUCCESS,
             ScenarioType.REMOTE_OP_FAILURE,
         ):
-            self._run_remote_operation(scenario == ScenarioType.REMOTE_OP_SUCCESS)
+            if not self._defer_remote_op:
+                self._run_remote_operation(scenario == ScenarioType.REMOTE_OP_SUCCESS)
+            else:
+                self.manager.complete()
 
         elif (
             scenario == ScenarioType.CHARGING_TO_TARGET

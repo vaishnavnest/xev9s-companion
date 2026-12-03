@@ -35,6 +35,10 @@ class TripService:
         """Process incoming vehicle telemetry for trip tracking."""
         return self.lifecycle.process_telemetry(telemetry)
 
+    def abort_active_trip(self, vehicle_id: str) -> bool:
+        """Abort any ongoing trip for the given vehicle."""
+        return self.lifecycle.abort_active_trip(vehicle_id)
+
     def _validate_vehicle_access(self, user_id: str, vehicle_id: str) -> str:
         """Validate vehicle identity and user association."""
         normalized_id = vehicle_id.strip()

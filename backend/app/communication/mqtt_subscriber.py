@@ -12,6 +12,10 @@ from backend.app.communication.mqtt_charging_handler import (
     MQTTChargingHandler,
 )
 from backend.app.communication.mqtt_command_handler import MQTTCommandHandler
+from backend.app.communication.mqtt_scenario_handler import (
+    SCENARIO_EVENTS_TOPIC,
+    MQTTScenarioHandler,
+)
 from backend.app.core.exceptions import MQTTUnavailableError, VehicleNotActiveError
 from backend.app.schemas.telemetry import TelemetryPayload
 from backend.app.services.telemetry_service import TelemetryService
@@ -34,11 +38,13 @@ class MQTTSubscriber:
         on_connect_callback: Callable[[], None] | None = None,
         on_telemetry: Callable[[dict[str, Any]], None] | None = None,
         charging_handler: MQTTChargingHandler | None = None,
+        scenario_handler: MQTTScenarioHandler | None = None,
     ) -> None:
         self.telemetry_service = telemetry_service
         self.on_connect_callback = on_connect_callback
         self.on_telemetry = on_telemetry
         self.charging_handler = charging_handler
+        self.scenario_handler = scenario_handler
         self.command_handler: MQTTCommandHandler | None = None
         self.host = os.getenv("MQTT_BROKER_HOST", "127.0.0.1")
         self.port = int(os.getenv("MQTT_BROKER_PORT", "1884"))
@@ -85,7 +91,7 @@ class MQTTSubscriber:
             logger.error("MQTT connection rejected: %s", reason_code)
             return
 
-        for topic in (TELEMETRY_TOPIC, CHARGING_EVENTS_TOPIC):
+        for topic in (TELEMETRY_TOPIC, CHARGING_EVENTS_TOPIC, SCENARIO_EVENTS_TOPIC):
             result, _ = client.subscribe(topic, qos=0)
             if result != mqtt.MQTT_ERR_SUCCESS:
                 logger.error("Failed to subscribe to %s", topic)
@@ -131,6 +137,9 @@ class MQTTSubscriber:
         elif message.topic.endswith("/charging/events"):
             if self.charging_handler is not None:
                 self.charging_handler.handle_message(message.topic, message.payload)
+        elif message.topic.endswith("/scenarios/events"):
+            if self.scenario_handler is not None:
+                self.scenario_handler.handle_message(message.topic, message.payload)
         else:
             self._handle_telemetry(message)
 

@@ -3,6 +3,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from backend.app.communication.mqtt_command_handler import MQTTCommandHandler
+from backend.app.communication.mqtt_scenario_handler import MQTTScenarioHandler
 from backend.app.communication.mqtt_subscriber import MQTTSubscriber
 from backend.app.communication.websocket_manager import WebSocketManager
 from backend.app.communication.websocket_notifications import (
@@ -108,14 +109,12 @@ async def lifespan(app: FastAPI):
             database, on_charging=notif_cbs["charging"]
         )
 
+        scenario_handler = MQTTScenarioHandler(trip_service, charging_event_service, None, vehicle_repository, telemetry_evaluator)
         mqtt_subscriber = MQTTSubscriber(
-            telemetry_service,
-            on_telemetry=notify_websocket_clients,
-            charging_handler=charging_handler,
+            telemetry_service, on_telemetry=notify_websocket_clients,
+            charging_handler=charging_handler, scenario_handler=scenario_handler,
         )
-        command_handler = MQTTCommandHandler(
-            mqtt_subscriber.client, command_response_service.handle_response
-        )
+        command_handler = MQTTCommandHandler(mqtt_subscriber.client, command_response_service.handle_response)
         mqtt_subscriber.command_handler = command_handler
 
         command_service = CommandService(
@@ -123,6 +122,7 @@ async def lifespan(app: FastAPI):
             command_handler.publish_command, timeout_manager,
             connectivity_service=connectivity_service,
         )
+        scenario_handler.command_service = command_service
         geocoding_service = GeocodingService()
         location_service = LocationService(
             vehicle_repository, telemetry_repository,
