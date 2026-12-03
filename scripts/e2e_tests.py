@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import UTC, datetime
 from typing import Any
 
 API_BASE_URL = os.getenv("E2E_API_URL", "http://localhost:8000").rstrip("/")
@@ -125,20 +126,39 @@ def authenticate_and_associate() -> str:
     return token
 
 
+def _parse_utc(raw: Any) -> datetime | None:
+    """Parse an ISO-8601 timestamp string into a UTC-aware datetime."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.strip())
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
 def test_1_telemetry_dashboard(token: str) -> dict[str, Any]:
-    """Verify live simulator telemetry reaches Backend API."""
+    """Verify live simulator telemetry reaches Backend API (ignoring stale DB records)."""
+    started_at = datetime.now(UTC)
+
     def _has_telemetry():
         code, body = _request(
             "GET",
             f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/telemetry/latest",
             token=token,
         )
-        return body if code == 200 and "battery_percentage" in body else None
+        if code != 200 or "battery_percentage" not in body:
+            return None
+        ts = _parse_utc(body.get("timestamp"))
+        if ts is None or ts < started_at:
+            return None
+        return body
 
-    telemetry = _wait_until("live simulator telemetry", 30, _has_telemetry)
+    telemetry = _wait_until("fresh live simulator telemetry", 30, _has_telemetry)
     print(
         f"[PASS] E2E Test 1 (Telemetry/Dashboard): "
-        f"battery={telemetry['battery_percentage']}%, state={telemetry.get('operating_state')}"
+        f"battery={telemetry['battery_percentage']}%, state={telemetry.get('operating_state')}, "
+        f"is_locked={telemetry.get('is_locked')}"
     )
     return telemetry
 
