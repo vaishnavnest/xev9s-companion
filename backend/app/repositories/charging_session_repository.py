@@ -121,6 +121,31 @@ class ChargingSessionRepository:
         )
         return _normalize_session_timestamps(doc)
 
+    def cancel_active_session(self, vehicle_id: str, session_id: str | None = None) -> dict | None:
+        """Cancel an active or paused charging session without completing it."""
+        query: dict = {
+            "vehicle_id": vehicle_id,
+            "status": {"$in": [ChargingSessionStatus.ACTIVE.value, ChargingSessionStatus.PAUSED.value]},
+        }
+        if session_id is not None:
+            query["session_id"] = session_id
+        now = datetime.now(UTC)
+        doc = self.collection.find_one_and_update(
+            query,
+            {
+                "$set": {
+                    "status": ChargingSessionStatus.CANCELLED.value,
+                    "ended_at": now,
+                    "charging_power_kw": 0.0,
+                    "interruption_reason": "Scenario aborted",
+                    "updated_at": now,
+                }
+            },
+            return_document=ReturnDocument.AFTER,
+            projection={"_id": 0},
+        )
+        return _normalize_session_timestamps(doc)
+
     def get_session_history(
         self,
         vehicle_id: str,

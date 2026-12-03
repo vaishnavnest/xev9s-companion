@@ -101,8 +101,18 @@ def publish_telemetry_and_events(
     mqtt_client: MQTTClient,
     telemetry: object,
     pending_events: object,
+    pending_scenario_events: object | None = None,
 ) -> None:
-    """Publish telemetry and flush queued charging events while connected."""
+    """Publish scenario events, telemetry, and queued charging events."""
+    while pending_scenario_events:
+        event = pending_scenario_events[0]
+        try:
+            mqtt_client.publish(mqtt_client.scenario_events_topic, json.dumps(event), qos=1)
+            pending_scenario_events.popleft()
+        except RuntimeError:
+            logger.warning("Failed to publish scenario event; will retry")
+            break
+
     try:
         mqtt_client.publish(mqtt_client.telemetry_topic, json.dumps(telemetry), qos=0)
     except RuntimeError:

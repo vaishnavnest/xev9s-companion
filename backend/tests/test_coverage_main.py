@@ -32,7 +32,12 @@ async def test_lifespan_websocket_callbacks_execution():
         captured["command_cb"] = cb
         return MagicMock()
 
-    def fake_mqtt_subscriber(_service, on_telemetry=None, charging_handler=None):
+    def fake_mqtt_subscriber(
+        _service,
+        on_telemetry=None,
+        charging_handler=None,
+        scenario_handler=None,
+    ):
         captured["telemetry_cb"] = on_telemetry
         return mock_sub
 

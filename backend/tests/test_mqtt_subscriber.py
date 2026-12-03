@@ -70,9 +70,10 @@ def test_successful_connection_subscribes(setup):
 
     subscriber._on_connect(client, None, MagicMock(), reason, None)
 
-    assert client.subscribe.call_count == 2
+    assert client.subscribe.call_count == 3
     client.subscribe.assert_any_call(TELEMETRY_TOPIC, qos=0)
     client.subscribe.assert_any_call(CHARGING_EVENTS_TOPIC, qos=0)
+    client.subscribe.assert_any_call("xev9s/vehicles/+/scenarios/events", qos=0)
     assert subscriber.is_connected
 
 
