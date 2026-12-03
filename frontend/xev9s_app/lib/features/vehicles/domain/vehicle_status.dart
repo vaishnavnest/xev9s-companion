@@ -149,6 +149,9 @@ class VehicleStatus extends Equatable {
     return newer.copyWith(
       name: newer.name ?? name,
       model: newer.model ?? model,
+      connectivity: newer.connectivity == ConnectivityStatus.unknown
+          ? connectivity
+          : newer.connectivity,
     );
   }
 

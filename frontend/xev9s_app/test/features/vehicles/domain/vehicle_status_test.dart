@@ -206,6 +206,19 @@ void main() {
         expect(status.connectivity, ConnectivityStatus.unknown);
         expect(status.isStale, isFalse);
       });
+
+      test('merge preserves known connectivity when incoming connectivity is unknown', () {
+        final current = VehicleStatus.fromJson(completeJson);
+        final incoming = VehicleStatus.fromJson({
+          'vehicle_id': 'veh_9S0001',
+          'operating_state': 'driving',
+          'timestamp': '2026-11-18T10:35:00Z',
+        });
+
+        final merged = current.merge(incoming);
+        expect(merged.connectivity, ConnectivityStatus.online);
+        expect(merged.vehicleState, VehicleState.driving);
+      });
     });
   });
 }

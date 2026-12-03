@@ -29,6 +29,8 @@ def telemetry_record():
         "charging_power_kw": 0.0,
         "cabin_preconditioning_active": False,
         "received_at": timestamp,
+        "connectivity_status": "online",
+        "is_stale": False,
     }
 
 
@@ -61,6 +63,8 @@ def test_get_latest_telemetry(api, telemetry_record):
     assert response.status_code == 200
     assert response.json()["vehicle_id"] == "XEV-DEMO-001"
     assert response.json()["battery_percentage"] == 80.0
+    assert response.json()["connectivity_status"] == "online"
+    assert response.json()["is_stale"] is False
     assert "_id" not in response.json()
 
 
