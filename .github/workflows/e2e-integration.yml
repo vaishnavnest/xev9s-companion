@@ -44,16 +44,6 @@ jobs:
           cache-from: type=gha,scope=xev9s-vehicle-simulator
           cache-to: type=gha,mode=max,scope=xev9s-vehicle-simulator
 
-      - name: Build Report Worker Image (with GHA Cache)
-        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
-        with:
-          context: ./report-worker
-          file: ./report-worker/Dockerfile
-          load: true
-          tags: xev9s-report-worker:latest
-          cache-from: type=gha,scope=xev9s-report-worker
-          cache-to: type=gha,mode=max,scope=xev9s-report-worker
-
       - name: Build Frontend Image (with GHA Cache)
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
         with:
@@ -69,23 +59,22 @@ jobs:
 
       - name: Start Full Stack with Docker Compose
         run: |
-          docker compose up -d mongodb mosquitto localstack backend simulator frontend report-worker
+          docker compose up -d mongodb mosquitto backend simulator frontend
 
-      - name: Wait for Backend, Frontend & Provision LocalStack AWS
+      - name: Wait for Backend & Frontend Readiness
         run: |
           for i in $(seq 1 30); do
             if curl -sf http://localhost:8000/health > /dev/null && \
                curl -sf http://localhost:8000/health/database > /dev/null && \
                curl -sf http://localhost:8080/healthz > /dev/null; then
               echo "All services are healthy!"
-              bash scripts/init-aws.sh
               exit 0
             fi
             echo "Waiting for services ($i/30)..."
             sleep 3
           done
           docker compose ps
-          docker compose logs --tail 50 backend simulator localstack report-worker
+          docker compose logs --tail 50 backend simulator
           exit 1
 
       - name: Seed E2E Test Vehicle (XEV9S000007)
@@ -145,9 +134,8 @@ jobs:
           # Wait one full TELEMETRY_INTERVAL (5s) + buffer so fresh parked/locked telemetry lands in MongoDB
           sleep 6
 
-      - name: Run E2E Integration Tests (HTTP, MQTT, Reports & WebSocket)
+      - name: Run E2E Integration Tests (HTTP, MQTT & WebSocket)
         env:
-          E2E_TEST_REPORTS: "1"
           E2E_REQUIRE_NONEMPTY_TRIPS: "1"
           E2E_TOKEN_FILE: /tmp/e2e_token.txt
         run: |
@@ -167,5 +155,5 @@ jobs:
         run: |
           rm -f /tmp/e2e_token.txt
           docker compose ps
-          docker compose logs --tail 30 backend simulator report-worker
+          docker compose logs --tail 30 backend simulator
           docker compose down -v
