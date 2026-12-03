@@ -77,6 +77,8 @@ class TelemetryResponse(BaseModel):
     charging_power_kw: float
     cabin_preconditioning_active: bool
     received_at: datetime
+    connectivity_status: Literal["online", "offline"] = "offline"
+    is_stale: bool = True
 
 
 class TelemetryHistoryResponse(BaseModel):

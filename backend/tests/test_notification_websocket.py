@@ -1,14 +1,14 @@
 import asyncio
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from backend.app.communication.websocket_manager import WebSocketManager
-from types import SimpleNamespace
-
 from backend.app.communication.websocket_notifications import (
     create_command_notification_callback,
     create_connectivity_notification_callback,
+    create_telemetry_notification_callback,
     create_user_notification_callback,
 )
 
@@ -139,3 +139,54 @@ async def test_create_connectivity_notification_callback_builds_envelope():
         "status": "offline",
         "lastCommunicationAt": last_comm.isoformat(),
     }
+
+
+@pytest.mark.anyio
+async def test_create_telemetry_notification_callback_populates_connectivity():
+    manager = MagicMock()
+    manager.broadcast = AsyncMock()
+    loop = asyncio.get_running_loop()
+    now = datetime.now(UTC)
+
+    connectivity_service = MagicMock()
+    connectivity_service.get_vehicle_connectivity.return_value = {
+        "connectivity_status": "online",
+        "last_communication_at": now,
+    }
+    notify = create_telemetry_notification_callback(
+        manager, loop, connectivity_service=connectivity_service
+    )
+
+    base_telemetry = {
+        "vehicle_id": "XEV-001",
+        "timestamp": now,
+        "battery_percentage": 80.0,
+        "estimated_range_km": 300.0,
+        "speed_kph": 0.0,
+        "odometer_km": 100.0,
+        "latitude": None,
+        "longitude": None,
+        "operating_state": "parked",
+        "is_locked": True,
+        "charging_status": "disconnected",
+        "charging_power_kw": 0.0,
+        "cabin_preconditioning_active": False,
+        "received_at": now,
+    }
+    notify(base_telemetry)
+    await asyncio.sleep(0.05)
+
+    _, online_msg = manager.broadcast.call_args[0]
+    assert online_msg["connectivity_status"] == "online"
+    assert online_msg["is_stale"] is False
+
+    connectivity_service.get_vehicle_connectivity.return_value = {
+        "connectivity_status": "offline",
+        "last_communication_at": now,
+    }
+    notify(base_telemetry)
+    await asyncio.sleep(0.05)
+
+    _, offline_msg = manager.broadcast.call_args[0]
+    assert offline_msg["connectivity_status"] == "offline"
+    assert offline_msg["is_stale"] is True

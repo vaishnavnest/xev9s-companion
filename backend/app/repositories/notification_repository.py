@@ -5,32 +5,17 @@ from backend.app.models.notification import create_notification_document
 from backend.app.repositories.history_query_helpers import (
     build_time_range_filter,
     normalize_utc_timestamps,
-    parse_sort_spec,
+)
+from backend.app.repositories.notification_query_helpers import (
+    ALLOWED_NOTIFICATION_SORT_FIELDS,
+    parse_notification_sort,
 )
 from backend.app.schemas.notification import NotificationEventType
 from pymongo import ReturnDocument
 from pymongo.collection import Collection
 from pymongo.errors import DuplicateKeyError
 
-ALLOWED_NOTIFICATION_SORT_FIELDS = frozenset({
-    "created_at",
-    "read_at",
-    "event_type",
-})
-
-NOTIFICATION_SORT_ALIASES = {
-    "occurredAt": "created_at",
-    "occurred_at": "created_at",
-    "createdAt": "created_at",
-    "readAt": "read_at",
-    "eventType": "event_type",
-}
-
-
-def _normalize_notification_sort(sort: str) -> str:
-    prefix = "-" if sort.startswith("-") else ""
-    field = sort[1:] if prefix else sort
-    return f"{prefix}{NOTIFICATION_SORT_ALIASES.get(field, field)}"
+__all__ = ["ALLOWED_NOTIFICATION_SORT_FIELDS", "NotificationRepository"]
 
 
 class NotificationRepository:
@@ -96,9 +81,7 @@ class NotificationRepository:
         if time_filter is not None:
             query["created_at"] = time_filter
 
-        sort_field, sort_direction = parse_sort_spec(
-            _normalize_notification_sort(sort), ALLOWED_NOTIFICATION_SORT_FIELDS
-        )
+        sort_field, sort_direction = parse_notification_sort(sort)
         total_items = self.collection.count_documents(query)
         cursor = (
             self.collection.find(query, {"_id": 0})

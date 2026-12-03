@@ -2,35 +2,20 @@
 from datetime import datetime
 
 from backend.app.models.command import create_command_document
+from backend.app.repositories.command_query_helpers import (
+    ALLOWED_COMMAND_SORT_FIELDS,
+    parse_command_sort,
+)
 from backend.app.repositories.history_query_helpers import (
     build_time_range_filter,
     normalize_utc_timestamps,
     paginate_collection,
-    parse_sort_spec,
 )
 from backend.app.schemas.command import CommandRequest, CommandStatus
 from pymongo import DESCENDING
 from pymongo.collection import Collection
 
-ALLOWED_COMMAND_SORT_FIELDS = frozenset({
-    "requested_at",
-    "completed_at",
-    "status",
-    "operation",
-})
-
-COMMAND_SORT_ALIASES = {
-    "requestedAt": "requested_at",
-    "completedAt": "completed_at",
-    "commandType": "operation",
-    "command_type": "operation",
-}
-
-
-def _normalize_command_sort(sort: str) -> str:
-    prefix = "-" if sort.startswith("-") else ""
-    field = sort[1:] if prefix else sort
-    return f"{prefix}{COMMAND_SORT_ALIASES.get(field, field)}"
+__all__ = ["ALLOWED_COMMAND_SORT_FIELDS", "CommandRepository"]
 
 
 class CommandRepository:
@@ -47,7 +32,6 @@ class CommandRepository:
         idempotency_key: str | None = None,
     ) -> dict:
         """Persist a newly submitted command."""
-
         document = create_command_document(
             user_id=user_id,
             vehicle_id=vehicle_id,
@@ -58,19 +42,11 @@ class CommandRepository:
         return document
 
     def get_by_idempotency_key(
-        self,
-        user_id: str,
-        vehicle_id: str,
-        idempotency_key: str,
+        self, user_id: str, vehicle_id: str, idempotency_key: str
     ) -> dict | None:
         """Retrieve an existing command by user, vehicle, and idempotency key."""
-
         doc = self.collection.find_one(
-            {
-                "user_id": user_id,
-                "vehicle_id": vehicle_id,
-                "idempotency_key": idempotency_key,
-            },
+            {"user_id": user_id, "vehicle_id": vehicle_id, "idempotency_key": idempotency_key},
             {"_id": 0},
         )
         return normalize_utc_timestamps(doc, ("requested_at", "completed_at"))
@@ -206,9 +182,7 @@ class CommandRepository:
         if time_filter is not None:
             query["requested_at"] = time_filter
 
-        sort_field, sort_direction = parse_sort_spec(
-            _normalize_command_sort(sort), ALLOWED_COMMAND_SORT_FIELDS
-        )
+        sort_field, sort_direction = parse_command_sort(sort)
         docs, total_items = paginate_collection(
             self.collection, query, {"_id": 0}, sort_field, sort_direction, page, page_size
         )

@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from backend.app.core.exceptions import (
@@ -11,6 +11,7 @@ from backend.app.repositories.telemetry_repository import (
     TelemetryRepository,
 )
 from backend.app.repositories.vehicle_repository import VehicleRepository
+from backend.app.repositories.vehicle_repository_helpers import _extract_connectivity
 from backend.app.schemas.telemetry import TelemetryPayload
 from backend.app.services.connectivity_service import (
     ConnectivityResult,
@@ -138,7 +139,20 @@ class TelemetryService:
         ):
             raise VehicleAccessDeniedError("You do not have access to this vehicle")
 
-        return self.telemetry_repository.get_latest_telemetry(normalized_vehicle_id)
+        telemetry = self.telemetry_repository.get_latest_telemetry(
+            normalized_vehicle_id
+        )
+        if telemetry is None or self.connectivity_service is None:
+            return telemetry
+        conn_doc = self.connectivity_service.get_vehicle_connectivity(
+            normalized_vehicle_id
+        )
+        connectivity = _extract_connectivity(conn_doc or {}, datetime.now(UTC))
+        return {
+            **telemetry,
+            "connectivity_status": connectivity["connectivity_status"],
+            "is_stale": connectivity["is_stale"],
+        }
 
     def get_telemetry_history(
         self,

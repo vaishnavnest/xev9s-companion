@@ -1697,6 +1697,17 @@ components:
           type: string
           format: date-time
           example: '2026-11-24T14:30:01Z'
+        connectivity_status:
+          type: string
+          enum:
+            - online
+            - offline
+          default: offline
+          example: online
+        is_stale:
+          type: boolean
+          default: true
+          example: false
 
     TelemetryHistoryResponse:
       type: object

@@ -1,9 +1,11 @@
 import asyncio
 import logging
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from backend.app.communication.websocket_manager import WebSocketManager
+from backend.app.repositories.vehicle_repository_helpers import _extract_connectivity
 from backend.app.schemas.telemetry import TelemetryResponse
 
 logger = logging.getLogger(__name__)
@@ -60,11 +62,27 @@ def create_command_notification_callback(
 def create_telemetry_notification_callback(
     websocket_manager: WebSocketManager,
     event_loop: asyncio.AbstractEventLoop,
+    connectivity_service: Any = None,
 ) -> Callable[[dict[str, Any]], None]:
     """Create a thread-safe callback for telemetry WebSocket updates."""
 
     def notify(telemetry: dict[str, Any]) -> None:
-        message = TelemetryResponse.model_validate(telemetry).model_dump(mode="json")
+        payload = telemetry
+        if (
+            "connectivity_status" not in telemetry
+            and connectivity_service is not None
+            and "vehicle_id" in telemetry
+        ):
+            conn_doc = connectivity_service.get_vehicle_connectivity(
+                telemetry["vehicle_id"]
+            )
+            connectivity = _extract_connectivity(conn_doc or {}, datetime.now(UTC))
+            payload = {
+                **telemetry,
+                "connectivity_status": connectivity["connectivity_status"],
+                "is_stale": connectivity["is_stale"],
+            }
+        message = TelemetryResponse.model_validate(payload).model_dump(mode="json")
         future = asyncio.run_coroutine_threadsafe(
             websocket_manager.broadcast(message["vehicle_id"], message),
             event_loop,
@@ -140,7 +158,9 @@ def create_connectivity_notification_callback(
             if last_comm is not None and hasattr(last_comm, "isoformat")
             else None
         )
-        raw_status = getattr(result, "connectivity_status", None)
+        raw_status = getattr(result, "connectivity_status", None) or getattr(
+            result, "status", None
+        )
         status_value = (
             raw_status.value if hasattr(raw_status, "value") else str(raw_status)
         )

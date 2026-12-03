@@ -89,11 +89,8 @@ async def lifespan(app: FastAPI):
         )
         connectivity_service, connectivity_monitor, on_connectivity_restored = (
             create_connectivity_runtime(
-                database,
-                notification_service,
-                on_connectivity_changed=create_connectivity_notification_callback(
-                    websocket_manager, event_loop
-                ),
+                database, notification_service,
+                on_connectivity_changed=create_connectivity_notification_callback(websocket_manager, event_loop),
             )
         )
         telemetry_service = TelemetryService(
@@ -111,24 +108,25 @@ async def lifespan(app: FastAPI):
             command_repository, timeout_manager, notif_cbs["command"]
         )
         notify_websocket_clients = create_telemetry_notification_callback(
-            websocket_manager, event_loop
+            websocket_manager, event_loop, connectivity_service=connectivity_service
         )
         charging_event_service, charging_handler = create_charging_runtime(
             database, on_charging=notif_cbs["charging"]
         )
-
-        scenario_handler = MQTTScenarioHandler(trip_service, charging_event_service, None, vehicle_repository, telemetry_evaluator)
+        scenario_handler = MQTTScenarioHandler(
+            trip_service, charging_event_service, None, vehicle_repository, telemetry_evaluator
+        )
         mqtt_subscriber = MQTTSubscriber(
             telemetry_service, on_telemetry=notify_websocket_clients,
             charging_handler=charging_handler, scenario_handler=scenario_handler,
         )
-        command_handler = MQTTCommandHandler(mqtt_subscriber.client, command_response_service.handle_response)
+        command_handler = MQTTCommandHandler(
+            mqtt_subscriber.client, command_response_service.handle_response
+        )
         mqtt_subscriber.command_handler = command_handler
-
         command_service = CommandService(
             command_repository, vehicle_repository, telemetry_repository,
-            command_handler.publish_command, timeout_manager,
-            connectivity_service=connectivity_service,
+            command_handler.publish_command, timeout_manager, connectivity_service=connectivity_service,
         )
         scenario_handler.command_service = command_service
         geocoding_service = GeocodingService()
@@ -174,7 +172,6 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
-
 configure_security_middleware(app)
 for router in (
     auth_router, users_router, vehicles_router, commands_router, telemetry_router,
