@@ -63,3 +63,13 @@ def test_run_mqtt_simulator_survives_disconnect_between_telemetry_and_event():
         qos=1,
     )
     client.disconnect.assert_called_once()
+
+
+def test_two_clients_for_same_vehicle_have_unique_client_ids():
+    first = MQTTClient(vehicle_id="XEV-001")
+    second = MQTTClient(vehicle_id="XEV-001")
+
+    assert first.client_id.startswith("xev9s-simulator-XEV-001-")
+    assert second.client_id.startswith("xev9s-simulator-XEV-001-")
+    assert first.client_id != second.client_id
+    assert first.scenario_control_topic == "xev9s/vehicles/XEV-001/scenarios/control"

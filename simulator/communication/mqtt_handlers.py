@@ -3,19 +3,22 @@ import logging
 
 from simulator.communication.message_handler import MQTTMessageHandler
 from simulator.communication.mqtt_client import MQTTClient
+from simulator.scenarios.control_handler import ScenarioControlHandler
 from simulator.vehicle.simulation_engine import SimulationEngine
 
 logger = logging.getLogger(__name__)
 
 
 def on_mqtt_connected(mqtt_client: MQTTClient) -> None:
-    """Subscribe to command and charging preferences topics after connecting."""
+    """Subscribe to command, preferences, and scenario control topics."""
     mqtt_client.subscribe(mqtt_client.command_topic, qos=1)
     mqtt_client.subscribe(mqtt_client.charging_preferences_topic, qos=1)
+    mqtt_client.subscribe(mqtt_client.scenario_control_topic, qos=1)
     logger.info(
-        "Listening for commands on %s and preferences on %s",
+        "Listening on %s, %s, and %s",
         mqtt_client.command_topic,
         mqtt_client.charging_preferences_topic,
+        mqtt_client.scenario_control_topic,
     )
 
 
@@ -53,13 +56,22 @@ def handle_mqtt_command(
     message_handler: MQTTMessageHandler,
     mqtt_client: MQTTClient,
     engine: SimulationEngine | None = None,
+    scenario_control: ScenarioControlHandler | None = None,
 ) -> None:
-    """Execute an incoming command or charging preferences update."""
+    """Execute an incoming command, preferences update, or scenario control."""
     if (
         engine is not None
         and topic == mqtt_client.charging_preferences_topic
     ):
         handle_charging_preferences(payload, engine)
+        return
+
+    if (
+        scenario_control is not None
+        and topic == getattr(mqtt_client, "scenario_control_topic", None)
+    ):
+        result = scenario_control.handle_message(payload)
+        logger.info("Processed scenario control: %s", result)
         return
 
     if topic != mqtt_client.command_topic:
@@ -83,3 +95,27 @@ def handle_mqtt_command(
         response.get("command_id"),
         response.get("status"),
     )
+
+
+def publish_telemetry_and_events(
+    mqtt_client: MQTTClient,
+    telemetry: object,
+    pending_events: object,
+) -> None:
+    """Publish telemetry and flush queued charging events while connected."""
+    try:
+        mqtt_client.publish(mqtt_client.telemetry_topic, json.dumps(telemetry), qos=0)
+    except RuntimeError:
+        logger.warning("Failed to publish telemetry; broker disconnected")
+
+    while pending_events:
+        event = pending_events[0]
+        try:
+            mqtt_client.publish(mqtt_client.charging_events_topic, json.dumps(event), qos=1)
+            pending_events.popleft()
+        except RuntimeError:
+            logger.warning(
+                "Failed to publish charging event %s; will retry",
+                event.get("event_id"),
+            )
+            break
