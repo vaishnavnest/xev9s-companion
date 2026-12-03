@@ -187,3 +187,68 @@ def test_get_telemetry_history_invalid_limit(
 
     vehicle_repository.is_vehicle_associated_with_user.assert_not_called()
     telemetry_repository.get_telemetry_history.assert_not_called()
+
+
+def test_get_latest_telemetry_attaches_connectivity_from_service(
+    repositories,
+):
+    telemetry_repository, vehicle_repository = repositories
+    connectivity_service = MagicMock()
+    service = TelemetryService(
+        telemetry_repository,
+        vehicle_repository,
+        connectivity_service=connectivity_service,
+    )
+    vehicle_repository.is_vehicle_associated_with_user.return_value = True
+    telemetry_repository.get_latest_telemetry.return_value = {
+        "vehicle_id": "XEV9S-001",
+    }
+    connectivity_service.get_vehicle_connectivity.return_value = {
+        "connectivity_status": "online",
+        "last_communication_at": datetime.now(UTC),
+    }
+
+    result = service.get_latest_telemetry("user-123", "XEV9S-001")
+
+    assert result["connectivity_status"] == "online"
+    assert result["is_stale"] is False
+
+
+def test_ingest_telemetry_attaches_online_connectivity(
+    repositories,
+    valid_telemetry,
+):
+    from backend.app.repositories.connectivity_repository import ConnectivityStatus
+    from backend.app.services.connectivity_service import (
+        ConnectivityResult,
+        ConnectivityTransition,
+    )
+
+    telemetry_repository, vehicle_repository = repositories
+    connectivity_service = MagicMock()
+    now = datetime.now(UTC)
+    vehicle_repository.get_active_vehicle_by_id.return_value = {
+        "vehicle_id": "XEV9S-001",
+        "is_active": True,
+    }
+    telemetry_repository.save_telemetry.return_value = {
+        "vehicle_id": "XEV9S-001",
+        "received_at": now,
+    }
+    connectivity_service.process_communication.return_value = ConnectivityResult(
+        vehicle_id="XEV9S-001",
+        status=ConnectivityStatus.ONLINE,
+        last_communication_at=now,
+        connectivity_changed_at=now,
+        transition=ConnectivityTransition.RESTORED_ONLINE,
+    )
+    service = TelemetryService(
+        telemetry_repository,
+        vehicle_repository,
+        connectivity_service=connectivity_service,
+    )
+
+    result = service.ingest_telemetry(valid_telemetry)
+
+    assert result["connectivity_status"] == "online"
+    assert result["is_stale"] is False

@@ -17,7 +17,8 @@ VehicleStatus parseVehicleStatusFromJson(Map<String, dynamic> json) {
 
   final rawConnectivity =
       (json['connectivity'] ??
-              (json.containsKey('operating_state') ? 'ONLINE' : null))
+              json['connectivity_status'] ??
+              (json.containsKey('operating_state') ? 'UNKNOWN' : null))
           as String?;
   if (rawConnectivity == null) {
     throw const FormatException('Missing required field: connectivity');
@@ -112,6 +113,6 @@ VehicleStatus parseVehicleStatusFromJson(Map<String, dynamic> json) {
     preconditioningState: preconditioningState,
     charging: charging,
     lastUpdatedAt: lastUpdatedAt,
-    isStale: json['isStale'] as bool? ?? false,
+    isStale: (json['isStale'] ?? json['is_stale']) as bool? ?? false,
   );
 }

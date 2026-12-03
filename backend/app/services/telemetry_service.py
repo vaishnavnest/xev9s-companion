@@ -7,6 +7,7 @@ from backend.app.core.exceptions import (
     VehicleAccessDeniedError,
     VehicleNotActiveError,
 )
+from backend.app.repositories.connectivity_repository import ConnectivityStatus
 from backend.app.repositories.telemetry_repository import (
     TelemetryRepository,
 )
@@ -98,6 +99,12 @@ class TelemetryService:
                         "Connectivity restored callback failed for vehicle %s",
                         vehicle_id,
                     )
+            if isinstance(conn_result, ConnectivityResult):
+                saved = {
+                    **saved,
+                    "connectivity_status": conn_result.status.value,
+                    "is_stale": conn_result.status != ConnectivityStatus.ONLINE,
+                }
 
         if self.trip_service is not None and hasattr(
             self.trip_service, "process_telemetry"
@@ -121,32 +128,28 @@ class TelemetryService:
 
         return saved
 
-    def get_latest_telemetry(
-        self,
-        user_id: str,
-        vehicle_id: str,
-    ) -> dict | None:
+    def get_latest_telemetry(self, user_id: str, vehicle_id: str) -> dict | None:
         """Retrieve latest telemetry after verifying vehicle ownership."""
-
         normalized_vehicle_id = vehicle_id.strip()
-
         if not normalized_vehicle_id:
             raise ValueError("Vehicle identifier cannot be empty")
-
         if not self.vehicle_repository.is_vehicle_associated_with_user(
-            user_id,
-            normalized_vehicle_id,
+            user_id, normalized_vehicle_id
         ):
             raise VehicleAccessDeniedError("You do not have access to this vehicle")
+        latest = self.telemetry_repository.get_latest_telemetry(normalized_vehicle_id)
+        if latest is None:
+            return None
+        return self._attach_connectivity(normalized_vehicle_id, latest)
 
-        telemetry = self.telemetry_repository.get_latest_telemetry(
-            normalized_vehicle_id
+    def _attach_connectivity(self, vehicle_id: str, telemetry: dict) -> dict:
+        conn_doc = (
+            self.connectivity_service.get_vehicle_connectivity(vehicle_id)
+            if self.connectivity_service is not None
+            else self.vehicle_repository.get_active_vehicle_by_id(vehicle_id)
         )
-        if telemetry is None or self.connectivity_service is None:
+        if self.connectivity_service is None and not isinstance(conn_doc, dict):
             return telemetry
-        conn_doc = self.connectivity_service.get_vehicle_connectivity(
-            normalized_vehicle_id
-        )
         connectivity = _extract_connectivity(conn_doc or {}, datetime.now(UTC))
         return {
             **telemetry,
@@ -176,14 +179,10 @@ class TelemetryService:
             raise ValueError("Limit must be between 1 and 1000")
 
         if not self.vehicle_repository.is_vehicle_associated_with_user(
-            user_id,
-            normalized_vehicle_id,
+            user_id, normalized_vehicle_id
         ):
             raise VehicleAccessDeniedError("You do not have access to this vehicle")
 
         return self.telemetry_repository.get_telemetry_history(
-            normalized_vehicle_id,
-            start_time,
-            end_time,
-            limit,
+            normalized_vehicle_id, start_time, end_time, limit
         )

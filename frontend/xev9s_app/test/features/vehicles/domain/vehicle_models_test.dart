@@ -118,5 +118,17 @@ void main() {
         throwsA(isA<FormatException>()),
       );
     });
+
+    test('fromJson parses snake_case connectivity_status', () {
+      final vehicle = VehicleSummary.fromJson({
+        'vehicle_id': 'veh_9S0003',
+        'model': 'XEV 9S AWD',
+        'association_status': 'associated',
+        'connectivity_status': 'offline',
+      });
+
+      expect(vehicle.connectivity, VehicleConnectivity.offline);
+      expect(vehicle.isOffline, isTrue);
+    });
   });
 }
