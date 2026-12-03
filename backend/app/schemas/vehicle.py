@@ -12,6 +12,7 @@ class VehicleAssociationRequest(BaseModel):
 
     vehicle_id: str = Field(min_length=1, max_length=64)
     pairing_code: str = Field(min_length=1, max_length=128)
+    name: str | None = Field(default=None, max_length=100)
 
     @field_validator("vehicle_id", "pairing_code")
     @classmethod

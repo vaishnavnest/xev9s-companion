@@ -1,28 +1,19 @@
 import logging
-import math
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from backend.app.core.exceptions import (
-    NotificationNotFoundError,
-    VehicleAccessDeniedError,
-)
 from backend.app.repositories.notification_repository import (
     NotificationRepository,
 )
 from backend.app.repositories.vehicle_repository import VehicleRepository
-from backend.app.schemas.notification import (
-    NotificationEventType,
-    NotificationListResponse,
-    NotificationResponse,
-)
-from backend.app.schemas.trip import Pagination
+from backend.app.schemas.notification import NotificationEventType
+from backend.app.services.notification_query_mixin import NotificationQueryMixin
 
 logger = logging.getLogger(__name__)
 
 
-class NotificationService:
+class NotificationService(NotificationQueryMixin):
     """Coordinate event-to-notification persistence, delivery, and queries."""
 
     def __init__(
@@ -30,10 +21,12 @@ class NotificationService:
         notification_repository: NotificationRepository,
         vehicle_repository: VehicleRepository,
         on_notification_created: Callable[[dict[str, Any]], None] | None = None,
+        user_preferences_repository: Any = None,
     ) -> None:
         self.notification_repository = notification_repository
         self.vehicle_repository = vehicle_repository
         self.on_notification_created = on_notification_created
+        self.user_preferences_repository = user_preferences_repository
 
     def _dispatch_to_users(
         self,
@@ -47,7 +40,12 @@ class NotificationService:
     ) -> list[dict[str, Any]]:
         """Persist notifications per user and broadcast newly created ones."""
         created_docs: list[dict[str, Any]] = []
+        prefs_repo = self.user_preferences_repository
         for user_id in dict.fromkeys(user_ids):
+            if prefs_repo is not None and not prefs_repo.is_event_enabled(
+                user_id, event_type
+            ):
+                continue
             doc, created = self.notification_repository.create_notification(
                 user_id=user_id,
                 vehicle_id=vehicle_id,
@@ -139,58 +137,3 @@ class NotificationService:
             dedup_key=key,
             created_at=occurred_at,
         )
-
-    def list_notifications(
-        self,
-        user_id: str,
-        page: int = 1,
-        page_size: int = 20,
-        vehicle_id: str | None = None,
-        is_read: bool | None = None,
-    ) -> NotificationListResponse:
-        """Retrieve paginated notifications for the authenticated user."""
-        normalized_vehicle_id = vehicle_id.strip() if isinstance(vehicle_id, str) else None
-        if normalized_vehicle_id == "":
-            raise ValueError("Vehicle identifier cannot be empty")
-        if normalized_vehicle_id is not None and not self.vehicle_repository.is_vehicle_associated_with_user(
-            user_id, normalized_vehicle_id
-        ):
-            raise VehicleAccessDeniedError("You do not have access to this vehicle")
-
-        items, total_items = self.notification_repository.list_notifications(
-            user_id=user_id,
-            page=page,
-            page_size=page_size,
-            vehicle_id=normalized_vehicle_id,
-            is_read=is_read,
-        )
-        total_pages = math.ceil(total_items / page_size) if total_items > 0 else 0
-        return NotificationListResponse(
-            notifications=[NotificationResponse.model_validate(item) for item in items],
-            pagination=Pagination(
-                page=page,
-                page_size=page_size,
-                total_items=total_items,
-                total_pages=total_pages,
-            ),
-        )
-
-    def mark_notification_read(
-        self,
-        user_id: str,
-        notification_id: str,
-    ) -> NotificationResponse:
-        """Mark a user-owned notification as read."""
-        normalized_id = notification_id.strip()
-        if not normalized_id:
-            raise ValueError("Notification identifier cannot be empty")
-
-        updated = self.notification_repository.mark_as_read(
-            user_id=user_id,
-            notification_id=normalized_id,
-        )
-        if updated is None:
-            raise NotificationNotFoundError(
-                f"Notification {normalized_id} not found"
-            )
-        return NotificationResponse.model_validate(updated)

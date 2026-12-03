@@ -1,5 +1,8 @@
+from datetime import UTC, datetime
+
 from backend.app.models.user import create_user_document
 from bson import ObjectId
+from pymongo import ReturnDocument
 from pymongo.collection import Collection
 from pymongo.errors import DuplicateKeyError
 
@@ -39,3 +42,19 @@ class UserRepository:
             return None
 
         return self.collection.find_one({"_id": ObjectId(user_id)})
+
+    def update_user_name(self, user_id: str, name: str) -> dict | None:
+        """Update an active user's display name (stored as full_name)."""
+        if not ObjectId.is_valid(user_id):
+            return None
+
+        return self.collection.find_one_and_update(
+            {"_id": ObjectId(user_id), "is_active": True},
+            {
+                "$set": {
+                    "full_name": name.strip(),
+                    "updated_at": datetime.now(UTC),
+                }
+            },
+            return_document=ReturnDocument.AFTER,
+        )

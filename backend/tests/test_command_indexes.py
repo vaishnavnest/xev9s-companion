@@ -22,6 +22,7 @@ def test_command_indexes_are_created_centrally():
             "trips",
             "notifications",
             "reports",
+            "user_preferences",
         ]
     }
 
@@ -32,7 +33,7 @@ def test_command_indexes_are_created_centrally():
 
     command_collection = collections["commands"]
 
-    assert command_collection.create_index.call_count == 4
+    assert command_collection.create_index.call_count == 5
 
     assert command_collection.create_index.call_args_list == [
         call(
@@ -61,5 +62,15 @@ def test_command_indexes_are_created_centrally():
                 ("requested_at", -1),
             ],
             name="idx_commands_user_vehicle_requested",
+        ),
+        call(
+            [
+                ("user_id", 1),
+                ("vehicle_id", 1),
+                ("idempotency_key", 1),
+            ],
+            unique=True,
+            partialFilterExpression={"idempotency_key": {"$type": "string"}},
+            name="uq_commands_user_vehicle_idempotency_key",
         ),
     ]

@@ -91,3 +91,5 @@ class ChargingPreferencesResponse(BaseModel):
     timezone: str
     stop_charging_at_target: bool
     active_session: ChargingSessionResponse | None = None
+    battery_percentage: float | None = None
+    charging_power_kw: float | None = None

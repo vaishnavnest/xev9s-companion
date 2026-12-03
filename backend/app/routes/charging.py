@@ -39,7 +39,7 @@ __all__ = [
 router = APIRouter(prefix="/vehicles/{vehicle_id}/charging", tags=["Charging"])
 
 
-@router.get("", response_model=ChargingPreferencesResponse | None)
+@router.get("", response_model=ChargingPreferencesResponse)
 def get_charging_preferences(
     vehicle_id: str,
     request: Request,

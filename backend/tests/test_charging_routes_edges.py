@@ -22,6 +22,7 @@ def request_context():
         "charging_events": MagicMock(),
         "vehicles": MagicMock(),
         "user_vehicles": MagicMock(),
+        "vehicle_telemetry": MagicMock(),
     })
 
     mqtt_client = MagicMock()

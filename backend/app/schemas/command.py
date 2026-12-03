@@ -1,7 +1,9 @@
 
 from datetime import datetime
 from enum import Enum
+from typing import Any
 
+from backend.app.schemas.trip import Pagination
 from pydantic import BaseModel, ConfigDict
 
 
@@ -41,3 +43,11 @@ class CommandResponse(BaseModel):
     requested_at: datetime
     completed_at: datetime | None = None
     failure_reason: str | None = None
+    resulting_state: dict[str, Any] | None = None
+
+
+class CommandListResponse(BaseModel):
+    """Paginated list of vehicle commands."""
+
+    items: list[CommandResponse]
+    pagination: Pagination

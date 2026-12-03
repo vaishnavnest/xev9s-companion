@@ -1,9 +1,11 @@
+from datetime import datetime
 from unittest.mock import MagicMock
 
 import pytest
 from backend.app.models.user import create_user_document
 from backend.app.repositories.user_repository import UserRepository
 from bson import ObjectId
+from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 
@@ -99,3 +101,23 @@ def test_get_user_by_id_not_found(repo, mock_collection):
     user = repo.get_user_by_id(valid_id)
     assert user is None
     mock_collection.find_one.assert_called_once_with({"_id": ObjectId(valid_id)})
+
+
+def test_update_user_name_success(repo, mock_collection):
+    valid_id = str(ObjectId())
+    updated_doc = {"_id": ObjectId(valid_id), "full_name": "Updated Name"}
+    mock_collection.find_one_and_update.return_value = updated_doc
+
+    result = repo.update_user_name(valid_id, "  Updated Name  ")
+
+    assert result == updated_doc
+    args, kwargs = mock_collection.find_one_and_update.call_args
+    assert args[0] == {"_id": ObjectId(valid_id), "is_active": True}
+    assert args[1]["$set"]["full_name"] == "Updated Name"
+    assert isinstance(args[1]["$set"]["updated_at"], datetime)
+    assert kwargs["return_document"] == ReturnDocument.AFTER
+
+
+def test_update_user_name_invalid_object_id(repo, mock_collection):
+    assert repo.update_user_name("not-an-id", "New Name") is None
+    mock_collection.find_one_and_update.assert_not_called()

@@ -46,17 +46,17 @@ def test_get_vehicle_commands_route_exceptions():
     app.state.command_service = service
 
     with TestClient(app) as client:
-        service.get_commands.side_effect = VehicleAccessDeniedError("Denied")
+        service.list_commands.side_effect = VehicleAccessDeniedError("Denied")
         res1 = client.get("/vehicles/XEV-001/commands")
         assert res1.status_code == 403
         assert res1.json()["detail"] == "Denied"
 
-        service.get_commands.side_effect = VehicleNotActiveError("Not active")
+        service.list_commands.side_effect = VehicleNotActiveError("Not active")
         res2 = client.get("/vehicles/XEV-001/commands")
         assert res2.status_code == 404
         assert res2.json()["detail"] == "Not active"
 
-        service.get_commands.side_effect = ValueError("Invalid parameter")
+        service.list_commands.side_effect = ValueError("Invalid parameter")
         res3 = client.get("/vehicles/XEV-001/commands")
         assert res3.status_code == 400
         assert res3.json()["detail"] == "Invalid parameter"

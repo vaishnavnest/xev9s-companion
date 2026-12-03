@@ -16,9 +16,14 @@ from backend.app.repositories.charging_repository import ChargingRepository
 from backend.app.repositories.charging_session_repository import (
     ChargingSessionRepository,
 )
+from backend.app.repositories.telemetry_repository import TelemetryRepository
 from backend.app.repositories.vehicle_repository import VehicleRepository
 from backend.app.schemas.charging import ChargingPreferencesUpdate
 from backend.app.schemas.charging_session import ChargingSessionStatus
+from backend.app.services.charging_helpers import (
+    build_default_charging_preferences,
+    enrich_charging_overview,
+)
 
 
 class ChargingService:
@@ -32,6 +37,7 @@ class ChargingService:
         vehicle_repository: VehicleRepository,
         mongo_client,
         mqtt_publisher: MQTTChargingPublisher | None = None,
+        telemetry_repository: TelemetryRepository | None = None,
     ):
         self.charging_repository = charging_repository
         self.session_repository = session_repository
@@ -39,40 +45,22 @@ class ChargingService:
         self.vehicle_repository = vehicle_repository
         self.mongo_client = mongo_client
         self.mqtt_publisher = mqtt_publisher
+        self.telemetry_repository = telemetry_repository
 
     def _validate_vehicle(self, vehicle_id: str) -> str:
         """Ensure the vehicle exists and is active."""
-
         normalized_id = vehicle_id.strip()
-
         if not normalized_id:
             raise ValueError("Vehicle identifier cannot be empty")
-
-        vehicle = self.vehicle_repository.get_active_vehicle_by_id(
-            normalized_id
-        )
-
+        vehicle = self.vehicle_repository.get_active_vehicle_by_id(normalized_id)
         if vehicle is None:
-            raise VehicleNotActiveError(
-                "Vehicle is not registered or active"
-            )
-
+            raise VehicleNotActiveError("Vehicle is not registered or active")
         return normalized_id
 
-    def _validate_ownership(
-        self,
-        user_id: str,
-        vehicle_id: str,
-    ) -> None:
+    def _validate_ownership(self, user_id: str, vehicle_id: str) -> None:
         """Ensure the user owns the requested vehicle."""
-
-        if not self.vehicle_repository.is_vehicle_associated_with_user(
-            user_id,
-            vehicle_id,
-        ):
-            raise VehicleAccessDeniedError(
-                "You do not have access to this vehicle"
-            )
+        if not self.vehicle_repository.is_vehicle_associated_with_user(user_id, vehicle_id):
+            raise VehicleAccessDeniedError("You do not have access to this vehicle")
 
     def update_preferences(
         self,
@@ -123,7 +111,7 @@ class ChargingService:
         self,
         user_id: str,
         vehicle_id: str,
-    ) -> dict | None:
+    ) -> dict:
         """Retrieve preferences and active session after checking ownership."""
 
         normalized_id = self._validate_vehicle(vehicle_id)
@@ -131,13 +119,15 @@ class ChargingService:
 
         preferences = self.charging_repository.get_preferences(normalized_id)
         if preferences is None:
-            return None
+            preferences = build_default_charging_preferences(normalized_id)
 
         active_session = self.session_repository.get_active_session(normalized_id)
-        return {
-            **preferences,
-            "active_session": active_session,
-        }
+        latest_telemetry = (
+            self.telemetry_repository.get_latest_telemetry(normalized_id)
+            if self.telemetry_repository is not None
+            else None
+        )
+        return enrich_charging_overview(preferences, active_session, latest_telemetry)
 
     def get_session_history(
         self,
