@@ -12,9 +12,10 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from e2e_ws import verify_websocket_live_telemetry
 
@@ -23,6 +24,7 @@ FRONTEND_URL = os.getenv("E2E_FRONTEND_URL", "http://localhost:8080").rstrip("/"
 VEHICLE_ID = os.getenv("E2E_VEHICLE_ID", "XEV9S000007")
 PAIRING_CODE = os.getenv("E2E_PAIRING_CODE", "E2E-PAIR-CODE-9007")
 TOKEN_FILE = os.getenv("E2E_TOKEN_FILE", "")
+REQUIRE_SCENARIO_DATA = os.getenv("E2E_REQUIRE_NONEMPTY_TRIPS") == "1"
 
 
 def _request(
@@ -77,15 +79,25 @@ def _wait_until(description: str, timeout_s: int, fn) -> Any:
     raise TimeoutError(f"Timed out waiting for: {description} (last_err={last_err})")
 
 
-def _check_health_ready():
-    code, body = _request("GET", f"{API_BASE_URL}/health")
-    return (code, body) if code == 200 else None
+def _parse_utc(raw: Any) -> datetime | None:
+    """Parse an ISO-8601 timestamp string into a UTC-aware datetime."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.strip())
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def test_health_endpoints() -> None:
     """Verify Backend, Database, and optional Frontend Web health endpoints."""
     print("[E2E] Checking Backend & Database health...")
-    code, body = _wait_until("backend /health", 45, _check_health_ready)
+    code, body = _wait_until(
+        "backend /health",
+        30,
+        lambda: (c, b) if (c := (res := _request("GET", f"{API_BASE_URL}/health"))[0]) == 200 and (b := res[1]) else None,
+    )
     assert code == 200 and body
     db_code, db_body = _request("GET", f"{API_BASE_URL}/health/database")
     assert db_code == 200 and db_body.get("database") == "connected", db_body
@@ -100,7 +112,7 @@ def test_health_endpoints() -> None:
 
 def authenticate_and_associate() -> str:
     """Register/login an E2E user and associate the target vehicle."""
-    email = f"e2e-{int(time.time())}@example.com"
+    email = f"e2e-{int(time.time())}-{uuid4().hex[:8]}@example.com"
     password = "E2eTestPassword#2026"  # gitleaks:allow
 
     reg_code, reg_body = _request(
@@ -136,17 +148,6 @@ def authenticate_and_associate() -> str:
     return token
 
 
-def _parse_utc(raw: Any) -> datetime | None:
-    """Parse an ISO-8601 timestamp string into a UTC-aware datetime."""
-    if not isinstance(raw, str) or not raw.strip():
-        return None
-    try:
-        dt = datetime.fromisoformat(raw.strip())
-    except ValueError:
-        return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
-
-
 def test_1_telemetry_dashboard(token: str) -> dict[str, Any]:
     """Verify live simulator telemetry reaches Backend API (ignoring stale DB records)."""
     started_at = datetime.now(UTC)
@@ -157,7 +158,7 @@ def test_1_telemetry_dashboard(token: str) -> dict[str, Any]:
             f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/telemetry/latest",
             token=token,
         )
-        if code != 200 or "battery_percentage" not in body:
+        if code != 200 or not isinstance(body, dict) or "battery_percentage" not in body:
             return None
         ts = _parse_utc(body.get("timestamp"))
         if ts is None or ts < started_at:
@@ -165,6 +166,8 @@ def test_1_telemetry_dashboard(token: str) -> dict[str, Any]:
         return body
 
     telemetry = _wait_until("fresh live simulator telemetry", 30, _has_telemetry)
+    assert isinstance(telemetry.get("is_locked"), bool), telemetry
+    assert telemetry.get("operating_state"), telemetry
     print(
         f"[PASS] E2E Test 1 (Telemetry/Dashboard): "
         f"battery={telemetry['battery_percentage']}%, state={telemetry.get('operating_state')}, "
@@ -184,10 +187,7 @@ def _submit_and_wait_command(token: str, operation: str) -> dict[str, Any]:
     assert code == 202, f"Command submit failed ({code}): {cmd}"
     command_id = cmd["command_id"]
 
-    terminal_item: dict[str, Any] | None = None
-
     def _command_finished():
-        nonlocal terminal_item
         c_code, item = _request(
             "GET",
             f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/commands/{command_id}",
@@ -195,38 +195,44 @@ def _submit_and_wait_command(token: str, operation: str) -> dict[str, Any]:
         )
         if c_code != 200 or not isinstance(item, dict):
             return None
-        if "data" in item and isinstance(item["data"], dict):
-            item = item["data"]
-        status = item.get("status")
-        if status in ("succeeded", "failed", "timed_out"):
-            terminal_item = item
+        if item.get("status") in ("succeeded", "failed", "timed_out"):
             return item
         return None
 
-    _wait_until(f"remote {operation} command execution", 25, _command_finished)
-    assert terminal_item is not None
-    return terminal_item
+    return _wait_until(f"remote {operation} command execution", 25, _command_finished)
 
 
-def test_2_remote_command(token: str, telemetry: dict[str, Any]) -> None:
-    """Submit UNLOCK/LOCK command -> MQTT -> Simulator -> SUCCEEDED."""
-    operation = "unlock" if telemetry.get("is_locked") else "lock"
+def test_2_remote_command(token: str, telemetry: dict[str, Any]) -> bool:
+    """Submit UNLOCK/LOCK command -> MQTT -> Simulator -> SUCCEEDED & telemetry updated.
+
+    Returns True when the executed operation unlocked the vehicle.
+    """
+    initially_locked = bool(telemetry.get("is_locked"))
+    operation = "unlock" if initially_locked else "lock"
+    expected_locked = not initially_locked
+
     completed = _submit_and_wait_command(token, operation)
-
-    if completed.get("status") == "failed":
-        reason = str(completed.get("failure_reason", "")).lower()
-        if "already" in reason:
-            operation = "lock" if operation == "unlock" else "unlock"
-            completed = _submit_and_wait_command(token, operation)
-
     assert completed.get("status") == "succeeded", (
         f"Command {operation} ended with {completed.get('status')}: {completed}"
     )
+
+    def _telemetry_reflected():
+        code, body = _request(
+            "GET",
+            f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/telemetry/latest",
+            token=token,
+        )
+        if code == 200 and isinstance(body, dict) and body.get("is_locked") is expected_locked:
+            return body
+        return None
+
+    _wait_until(f"telemetry is_locked={expected_locked}", 15, _telemetry_reflected)
     print(f"[PASS] E2E Test 2 (Remote Command): {operation} ({completed['command_id']}) -> succeeded")
+    return operation == "unlock"
 
 
 def test_3_charging_preferences_and_history(token: str) -> None:
-    """Update charging target preferences & verify charging history API."""
+    """Update charging target preferences, verify persistence, and check session history."""
     put_code, put_body = _request(
         "PUT",
         f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/charging/preferences",
@@ -239,25 +245,39 @@ def test_3_charging_preferences_and_history(token: str) -> None:
         },
         token=token,
     )
-    assert put_code == 200 and put_body["target_percentage"] == 85.0, put_body
+    assert put_code == 200 and put_body.get("target_percentage") == 85.0, put_body
+
+    get_code, get_body = _request(
+        "GET",
+        f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/charging",
+        token=token,
+    )
+    assert get_code == 200 and get_body.get("target_percentage") == 85.0, get_body
+    assert get_body.get("stop_charging_at_target") is True, get_body
 
     hist_code, hist_body = _request(
         "GET",
         f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/charging/sessions",
         token=token,
     )
-    assert hist_code == 200 and "sessions" in hist_body, hist_body
-    print("[PASS] E2E Test 3 (Charging Preferences & Session History API)")
+    assert hist_code == 200 and isinstance(hist_body.get("sessions"), list), hist_body
+    if REQUIRE_SCENARIO_DATA:
+        sessions = hist_body["sessions"]
+        assert len(sessions) >= 1, f"Expected >= 1 charging session, got: {hist_body}"
+        assert any(s.get("status") == "completed" for s in sessions), (
+            f"Expected a completed charging session, got: {sessions}"
+        )
+    print(f"[PASS] E2E Test 3 (Charging Preferences & {len(hist_body['sessions'])} Session(s))")
 
 
 def test_4_trip_history_api(token: str) -> None:
-    """Verify trip history and analytics summary APIs return valid data."""
+    """Verify trip list, trip detail, and analytics summary APIs return valid data."""
     trip_code, trip_body = _request(
         "GET",
         f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/trips",
         token=token,
     )
-    assert trip_code == 200 and "trips" in trip_body, trip_body
+    assert trip_code == 200 and isinstance(trip_body.get("trips"), list), trip_body
 
     analytics_code, analytics_body = _request(
         "GET",
@@ -265,12 +285,25 @@ def test_4_trip_history_api(token: str) -> None:
         token=token,
     )
     assert analytics_code == 200 and isinstance(analytics_body, dict), analytics_body
-    data = analytics_body.get("data") if "data" in analytics_body else analytics_body
-    assert isinstance(data, dict) and "summary" in data, analytics_body
-    summary = data["summary"]
+    assert analytics_body.get("success") is True, analytics_body
+    summary = analytics_body["data"]["summary"]
     assert "tripCount" in summary, analytics_body
-    if os.getenv("E2E_REQUIRE_NONEMPTY_TRIPS") == "1":
-        assert len(trip_body["trips"]) >= 1, f"Expected >= 1 completed trip, got: {trip_body}"
+
+    if REQUIRE_SCENARIO_DATA:
+        trips = trip_body["trips"]
+        assert len(trips) >= 1, f"Expected >= 1 completed trip, got: {trip_body}"
+        assert summary["tripCount"] >= 1, f"Expected analytics tripCount >= 1, got: {analytics_body}"
+        completed_trip = next((t for t in trips if t.get("status") == "completed"), None)
+        assert completed_trip is not None, f"Expected a completed trip, got: {trips}"
+
+        detail_code, detail_body = _request(
+            "GET",
+            f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/trips/{completed_trip['trip_id']}",
+            token=token,
+        )
+        assert detail_code == 200 and detail_body.get("status") == "completed", detail_body
+        assert len(detail_body.get("route", [])) >= 1, detail_body
+
     print(
         f"[PASS] E2E Test 4 (Trips & Analytics API): "
         f"{len(trip_body['trips'])} trip(s), summary tripCount={summary['tripCount']}"
@@ -278,40 +311,78 @@ def test_4_trip_history_api(token: str) -> None:
 
 
 def test_location_api(token: str) -> None:
-    """Verify latest vehicle location endpoint."""
+    """Verify latest vehicle location and online status."""
     loc_code, loc_body = _request(
         "GET",
         f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/location",
         token=token,
     )
     assert loc_code == 200 and loc_body.get("vehicle_id") == VEHICLE_ID, loc_body
-    print(f"[PASS] Location API: lat={loc_body.get('latitude')}, lon={loc_body.get('longitude')}")
+    assert loc_body.get("connectivity_status") == "online", loc_body
+    assert loc_body.get("is_current") is True, loc_body
+    assert loc_body.get("latitude") is not None and loc_body.get("longitude") is not None, loc_body
+    print(f"[PASS] Location API: lat={loc_body['latitude']}, lon={loc_body['longitude']}")
 
 
-def test_notifications_and_history(token: str) -> None:
-    """Verify notifications listing and unified vehicle history endpoints."""
-    notif_code, notif_body = _request(
-        "GET",
-        f"{API_BASE_URL}/notifications?vehicle_id={VEHICLE_ID}",
-        token=token,
-    )
-    assert notif_code == 200 and isinstance(notif_body.get("notifications"), list), notif_body
+def test_notifications_and_history(token: str, expect_unlock_notification: bool) -> None:
+    """Verify notifications listing, mark-as-read, and unified vehicle history."""
+    if expect_unlock_notification:
+        def _has_unlock_notif():
+            code, body = _request(
+                "GET",
+                f"{API_BASE_URL}/notifications?vehicle_id={VEHICLE_ID}",
+                token=token,
+            )
+            if code != 200 or not isinstance(body, dict):
+                return None
+            items = body.get("notifications", [])
+            if any(item.get("event_type") == "vehicle_unlocked" for item in items):
+                return body
+            return None
 
-    hist_code, hist_body = _request(
+        notif_body = _wait_until("vehicle_unlocked notification", 15, _has_unlock_notif)
+    else:
+        notif_code, notif_body = _request(
+            "GET",
+            f"{API_BASE_URL}/notifications?vehicle_id={VEHICLE_ID}",
+            token=token,
+        )
+        assert notif_code == 200 and isinstance(notif_body.get("notifications"), list), notif_body
+
+    notifications = notif_body["notifications"]
+    if notifications:
+        first_id = notifications[0]["notification_id"]
+        read_code, read_body = _request(
+            "PATCH",
+            f"{API_BASE_URL}/notifications/{first_id}/read",
+            token=token,
+        )
+        assert read_code == 200 and read_body.get("is_read") is True, read_body
+
+    tel_code, tel_body = _request(
         "GET",
         f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/history?category=telemetry&page_size=5",
         token=token,
     )
-    assert hist_code == 200 and len(hist_body.get("records", [])) >= 1, hist_body
+    assert tel_code == 200 and len(tel_body.get("records", [])) >= 1, tel_body
+
+    cmd_code, cmd_body = _request(
+        "GET",
+        f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/history?category=commands&page_size=5",
+        token=token,
+    )
+    assert cmd_code == 200 and len(cmd_body.get("records", [])) >= 1, cmd_body
+
     print(
         f"[PASS] Notifications & History API: "
-        f"{len(notif_body['notifications'])} notification(s), {len(hist_body['records'])} telemetry history record(s)"
+        f"{len(notifications)} notification(s), "
+        f"{len(tel_body['records'])} telemetry & {len(cmd_body['records'])} command history record(s)"
     )
 
 
 def test_report_generation_and_download(token: str) -> None:
     """Verify POST /reports -> SQS -> report-worker -> S3 -> GET /reports/{id}/download."""
-    today = date.today().isoformat()
+    today = datetime.now(UTC).date().isoformat()
     create_code, report = _request(
         "POST",
         f"{API_BASE_URL}/reports",
@@ -394,14 +465,16 @@ def main() -> int:
         Path(TOKEN_FILE).write_text(token, encoding="utf-8")
 
     telemetry = test_1_telemetry_dashboard(token)
-    test_2_remote_command(token, telemetry)
+    unlocked = test_2_remote_command(token, telemetry)
     test_3_charging_preferences_and_history(token)
     test_4_trip_history_api(token)
     test_location_api(token)
-    test_notifications_and_history(token)
+    test_notifications_and_history(token, expect_unlock_notification=unlocked)
     if os.getenv("E2E_TEST_REPORTS") == "1":
         test_report_generation_and_download(token)
-    verify_websocket_live_telemetry(API_BASE_URL, VEHICLE_ID, token)
+    verify_websocket_live_telemetry(API_BASE_URL, VEHICLE_ID, token, label="Backend")
+    if FRONTEND_URL:
+        verify_websocket_live_telemetry(FRONTEND_URL, VEHICLE_ID, token, label="Frontend Nginx /ws/")
     print("\nAll E2E Integration Tests (HTTP + MQTT + WebSocket) PASSED!")
     return 0
 
