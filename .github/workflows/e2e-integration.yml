@@ -57,9 +57,9 @@ jobs:
           cache-from: type=gha,scope=xev9s-flutter-web
           cache-to: type=gha,mode=max,scope=xev9s-flutter-web
 
-      - name: Start Full Stack with Docker Compose
+      - name: Start Core Stack (MongoDB, Mosquitto, Backend, Frontend)
         run: |
-          docker compose up -d mongodb mosquitto backend simulator frontend
+          docker compose up -d mongodb mosquitto backend frontend
 
       - name: Wait for Backend & Frontend Readiness
         run: |
@@ -67,14 +67,14 @@ jobs:
             if curl -sf http://localhost:8000/health > /dev/null && \
                curl -sf http://localhost:8000/health/database > /dev/null && \
                curl -sf http://localhost:8080/healthz > /dev/null; then
-              echo "All services are healthy!"
+              echo "Core services are healthy!"
               exit 0
             fi
             echo "Waiting for services ($i/30)..."
             sleep 3
           done
           docker compose ps
-          docker compose logs --tail 50 backend simulator
+          docker compose logs --tail 100 backend mosquitto frontend
           exit 1
 
       - name: Seed E2E Test Vehicle (XEV9S000007)
@@ -104,43 +104,52 @@ jobs:
           print('Seeded XEV9S000007')
           "
 
-      - name: Trigger Simulator Driving & Charging Scenarios
+      - name: Trigger Simulator Driving & Charging Scenarios & Start Simulator
         run: |
-          docker compose stop simulator
           run_timed_scenario() {
             local seconds="$1"
             local scenario="$2"
-            local rc=0
-            set +e
-            timeout "$seconds" docker compose run --rm -T --no-deps simulator \
-              python mqtt_main.py --vehicle-id XEV9S000007 --scenario "$scenario" --telemetry-interval 1
-            rc=$?
-            set -e
-            if [ "$rc" -ne 0 ] && [ "$rc" -ne 124 ]; then
-              echo "Simulator scenario $scenario failed unexpectedly with exit code $rc"
-              exit "$rc"
+            shift 2
+            local cid
+            cid=$(docker compose run -d --no-deps simulator \
+              python mqtt_main.py --vehicle-id XEV9S000007 --scenario "$scenario" --telemetry-interval 1 "$@")
+            sleep "$seconds"
+            if [ "$(docker inspect -f '{{.State.Running}}' "$cid")" != "true" ]; then
+              docker logs "$cid" || true
+              docker rm -f "$cid" >/dev/null 2>&1 || true
+              echo "Simulator scenario $scenario exited unexpectedly"
+              exit 1
             fi
+            docker rm -f "$cid" >/dev/null
           }
           run_timed_scenario 15 DRIVING_ROUTE
-          run_timed_scenario 12 CHARGING_TO_TARGET
-          SIM_START_TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          run_timed_scenario 15 CHARGING_TO_TARGET --initial-battery 99.98 --charging-target 100
           docker compose up -d --no-deps simulator
-          for i in $(seq 1 15); do
-            if docker compose logs --since "$SIM_START_TS" simulator 2>/dev/null | grep -q "Connected to MQTT broker"; then
-              break
-            fi
-            sleep 1
-          done
-          # Wait one full TELEMETRY_INTERVAL (5s) + buffer so fresh parked/locked telemetry lands in MongoDB
-          sleep 6
 
-      - name: Run E2E Integration Tests
+      - name: Run E2E Integration Tests (HTTP, MQTT & WebSocket)
+        env:
+          E2E_REQUIRE_NONEMPTY_TRIPS: "1"
+          E2E_TOKEN_FILE: /tmp/e2e_token.txt
         run: |
           python3 scripts/e2e_tests.py
 
-      - name: Collect Logs on Failure & Tear Down
-        if: always()
+      - name: Run E2E Test 5 (Connectivity Loss & Recovery)
+        env:
+          E2E_TOKEN_FILE: /tmp/e2e_token.txt
+        run: |
+          docker compose stop -t 2 simulator
+          python3 scripts/e2e_tests.py --wait-offline
+          docker compose start simulator
+          python3 scripts/e2e_tests.py --wait-online
+
+      - name: Collect Logs on Failure
+        if: failure()
         run: |
           docker compose ps
-          docker compose logs --tail 30 backend simulator
-          docker compose down -v
+          docker compose logs --tail 100 backend simulator mosquitto
+
+      - name: Tear Down Stack
+        if: always()
+        run: |
+          rm -f /tmp/e2e_token.txt
+          docker compose down -v --remove-orphans
