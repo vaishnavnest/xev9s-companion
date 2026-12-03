@@ -76,7 +76,12 @@ def test_get_preferences(service, deps):
     deps["charging"].get_preferences.return_value = expected
     deps["sessions"].get_active_session.return_value = active
     result = service.get_preferences("user-1", "XEV-DEMO-001")
-    assert result == {"target_percentage": 90, "active_session": active}
+    assert result == {
+        "target_percentage": 90,
+        "active_session": active,
+        "battery_percentage": None,
+        "charging_power_kw": None,
+    }
     deps["charging"].get_preferences.assert_called_once_with("XEV-DEMO-001")
     deps["sessions"].get_active_session.assert_called_once_with("XEV-DEMO-001")
 
@@ -84,8 +89,13 @@ def test_get_preferences(service, deps):
 def test_get_preferences_when_none(service, deps):
     authorize(deps)
     deps["charging"].get_preferences.return_value = None
-    assert service.get_preferences("user-1", "XEV-DEMO-001") is None
-    deps["sessions"].get_active_session.assert_not_called()
+    deps["sessions"].get_active_session.return_value = None
+    result = service.get_preferences("user-1", "XEV-DEMO-001")
+    assert result["vehicle_id"] == "XEV-DEMO-001"
+    assert result["target_percentage"] == 80.0
+    assert result["schedule_enabled"] is False
+    assert result["active_session"] is None
+    deps["sessions"].get_active_session.assert_called_once_with("XEV-DEMO-001")
 
 
 def test_update_preferences_with_active_session(service, deps, preferences):

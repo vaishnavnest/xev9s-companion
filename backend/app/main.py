@@ -8,6 +8,7 @@ from backend.app.communication.mqtt_subscriber import MQTTSubscriber
 from backend.app.communication.websocket_manager import WebSocketManager
 from backend.app.communication.websocket_notifications import (
     create_command_notification_callback,
+    create_connectivity_notification_callback,
     create_telemetry_notification_callback,
 )
 from backend.app.core.database import close_database_connection, connect_to_database
@@ -26,6 +27,7 @@ from backend.app.routes.notifications import router as notifications_router
 from backend.app.routes.reports import router as reports_router
 from backend.app.routes.telemetry import router as telemetry_router
 from backend.app.routes.trips import router as trips_router
+from backend.app.routes.users import router as users_router
 from backend.app.routes.vehicles import router as vehicles_router
 from backend.app.routes.websocket import router as websocket_router
 from backend.app.services import notification_runtime
@@ -86,7 +88,10 @@ async def lifespan(app: FastAPI):
             database, vehicle_repository, on_trip_completed=notif_cbs["trip"]
         )
         connectivity_service, connectivity_monitor, on_connectivity_restored = (
-            create_connectivity_runtime(database, notification_service)
+            create_connectivity_runtime(
+                database, notification_service,
+                on_connectivity_changed=create_connectivity_notification_callback(websocket_manager, event_loop),
+            )
         )
         telemetry_service = TelemetryService(
             telemetry_repository,
@@ -103,24 +108,25 @@ async def lifespan(app: FastAPI):
             command_repository, timeout_manager, notif_cbs["command"]
         )
         notify_websocket_clients = create_telemetry_notification_callback(
-            websocket_manager, event_loop
+            websocket_manager, event_loop, connectivity_service=connectivity_service
         )
         charging_event_service, charging_handler = create_charging_runtime(
             database, on_charging=notif_cbs["charging"]
         )
-
-        scenario_handler = MQTTScenarioHandler(trip_service, charging_event_service, None, vehicle_repository, telemetry_evaluator)
+        scenario_handler = MQTTScenarioHandler(
+            trip_service, charging_event_service, None, vehicle_repository, telemetry_evaluator
+        )
         mqtt_subscriber = MQTTSubscriber(
             telemetry_service, on_telemetry=notify_websocket_clients,
             charging_handler=charging_handler, scenario_handler=scenario_handler,
         )
-        command_handler = MQTTCommandHandler(mqtt_subscriber.client, command_response_service.handle_response)
+        command_handler = MQTTCommandHandler(
+            mqtt_subscriber.client, command_response_service.handle_response
+        )
         mqtt_subscriber.command_handler = command_handler
-
         command_service = CommandService(
             command_repository, vehicle_repository, telemetry_repository,
-            command_handler.publish_command, timeout_manager,
-            connectivity_service=connectivity_service,
+            command_handler.publish_command, timeout_manager, connectivity_service=connectivity_service,
         )
         scenario_handler.command_service = command_service
         geocoding_service = GeocodingService()
@@ -166,10 +172,9 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
-
 configure_security_middleware(app)
 for router in (
-    auth_router, vehicles_router, commands_router, telemetry_router,
+    auth_router, users_router, vehicles_router, commands_router, telemetry_router,
     charging_router, location_router, trips_router, analytics_router,
     notifications_router, history_router, reports_router, websocket_router,
 ):

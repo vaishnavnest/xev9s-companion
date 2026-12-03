@@ -17,6 +17,7 @@ def test_trip_indexes_are_created_centrally():
         "trips",
         "notifications",
         "reports",
+        "user_preferences",
     ]
     collections = {name: MagicMock() for name in collection_names}
 

@@ -10,6 +10,9 @@ from backend.app.communication.websocket_notifications import (
 )
 from backend.app.repositories.command_repository import CommandRepository
 from backend.app.repositories.notification_repository import NotificationRepository
+from backend.app.repositories.user_preferences_repository import (
+    UserPreferencesRepository,
+)
 from backend.app.repositories.vehicle_repository import VehicleRepository
 from backend.app.schemas.charging_event import ChargingEventType
 from backend.app.schemas.command import CommandStatus
@@ -50,8 +53,9 @@ def create_notification_service(
 ) -> NotificationService:
     """Instantiate NotificationService wired to MongoDB and WebSocketManager."""
     repository = NotificationRepository(database["notifications"])
+    prefs_repo = UserPreferencesRepository(database["user_preferences"])
     ws_callback = create_user_notification_callback(websocket_manager, event_loop)
-    return NotificationService(repository, vehicle_repository, ws_callback)
+    return NotificationService(repository, vehicle_repository, ws_callback, prefs_repo)
 
 
 def _invoke_ws_callback(

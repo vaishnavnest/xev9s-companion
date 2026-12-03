@@ -10,7 +10,8 @@ from backend.app.schemas.vehicle import (
     VehicleListResponse,
 )
 from backend.app.services.vehicle_service import VehicleService
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request, status
+from fastapi.responses import JSONResponse
 
 router = APIRouter(prefix="/vehicles", tags=["Vehicles"])
 
@@ -63,15 +64,29 @@ def associate_vehicle(
             pairing_code=data.pairing_code,
         )
     except InvalidPairingCodeError as error:
-        raise HTTPException(
+        return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(error),
-        ) from error
+            content={
+                "success": False,
+                "error": {
+                    "code": "INVALID_PAIRING_CODE",
+                    "message": str(error),
+                },
+                "detail": str(error),
+            },
+        )
     except VehicleAlreadyAssociatedError as error:
-        raise HTTPException(
+        return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
-            detail=str(error),
-        ) from error
+            content={
+                "success": False,
+                "error": {
+                    "code": "VEHICLE_ALREADY_ASSOCIATED",
+                    "message": str(error),
+                },
+                "detail": str(error),
+            },
+        )
 
     return {
         "vehicles": service.get_user_vehicles(current_user["id"])

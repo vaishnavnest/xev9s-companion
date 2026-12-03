@@ -10,6 +10,8 @@ from backend.app.core.exceptions import (
     VehicleOfflineError,
 )
 from backend.app.routes import commands as command_routes
+from backend.app.schemas.command import CommandListResponse, CommandResponse
+from backend.app.schemas.trip import Pagination
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -63,6 +65,20 @@ def test_submit_command_success(api):
     service.submit_command.assert_called_once()
 
 
+def test_submit_command_forwards_idempotency_key(api):
+    client, service, _app = api
+    service.submit_command.return_value = sample_command()
+
+    response = client.post(
+        f"/vehicles/{VEHICLE_ID}/commands",
+        json={"operation": "lock"},
+        headers={"Idempotency-Key": "idem-123"},
+    )
+
+    assert response.status_code == 202
+    assert service.submit_command.call_args.kwargs["idempotency_key"] == "idem-123"
+
+
 @pytest.mark.parametrize(
     ("error", "expected_status"),
     [
@@ -99,27 +115,45 @@ def test_submit_command_invalid_request(api):
 
 def test_get_command_history(api):
     client, service, _app = api
-    service.get_commands.return_value = [sample_command()]
+    service.list_commands.return_value = CommandListResponse(
+        items=[CommandResponse.model_validate(sample_command())],
+        pagination=Pagination(page=1, page_size=20, total_items=1, total_pages=1),
+    )
 
-    response = client.get(f"/vehicles/{VEHICLE_ID}/commands")
+    response = client.get(
+        f"/vehicles/{VEHICLE_ID}/commands?page=1&pageSize=10&sort=-requestedAt&status=SUBMITTED&commandType=LOCK"
+    )
 
     assert response.status_code == 200
-    assert len(response.json()) == 1
-    assert response.json()[0]["command_id"] == COMMAND_ID
-    service.get_commands.assert_called_once_with(
+    body = response.json()
+    assert len(body["items"]) == 1
+    assert body["items"][0]["command_id"] == COMMAND_ID
+    assert body["pagination"]["total_items"] == 1
+    service.list_commands.assert_called_once_with(
         user_id=USER_ID,
         vehicle_id=VEHICLE_ID,
+        page=1,
+        page_size=10,
+        sort="-requestedAt",
+        status="SUBMITTED",
+        command_type="LOCK",
+        from_time=None,
+        to_time=None,
     )
 
 
 def test_get_command_history_empty(api):
     client, service, _app = api
-    service.get_commands.return_value = []
+    service.list_commands.return_value = CommandListResponse(
+        items=[],
+        pagination=Pagination(page=1, page_size=20, total_items=0, total_pages=0),
+    )
 
     response = client.get(f"/vehicles/{VEHICLE_ID}/commands")
 
     assert response.status_code == 200
-    assert response.json() == []
+    assert response.json()["items"] == []
+    assert response.json()["pagination"]["total_items"] == 0
 
 
 def test_get_single_command(api):

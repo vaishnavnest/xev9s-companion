@@ -68,6 +68,30 @@ def test_get_latest_telemetry(api, telemetry_record):
     assert "_id" not in response.json()
 
 
+def test_get_latest_telemetry_online_and_offline(api, telemetry_record):
+    client, service, _app = api
+
+    service.get_latest_telemetry.return_value = {
+        **telemetry_record,
+        "connectivity_status": "online",
+        "is_stale": False,
+    }
+    online_res = client.get("/vehicles/XEV-DEMO-001/telemetry/latest")
+    assert online_res.status_code == 200
+    assert online_res.json()["connectivity_status"] == "online"
+    assert online_res.json()["is_stale"] is False
+
+    service.get_latest_telemetry.return_value = {
+        **telemetry_record,
+        "connectivity_status": "offline",
+        "is_stale": True,
+    }
+    offline_res = client.get("/vehicles/XEV-DEMO-001/telemetry/latest")
+    assert offline_res.status_code == 200
+    assert offline_res.json()["connectivity_status"] == "offline"
+    assert offline_res.json()["is_stale"] is True
+
+
 def test_latest_telemetry_not_found(api):
     client, service, _app = api
     service.get_latest_telemetry.return_value = None

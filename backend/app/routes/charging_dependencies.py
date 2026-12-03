@@ -14,6 +14,7 @@ from backend.app.repositories.charging_repository import ChargingRepository
 from backend.app.repositories.charging_session_repository import (
     ChargingSessionRepository,
 )
+from backend.app.repositories.telemetry_repository import TelemetryRepository
 from backend.app.repositories.vehicle_repository import VehicleRepository
 from backend.app.services.charging_service import ChargingService
 from fastapi import HTTPException, Request, status
@@ -41,6 +42,9 @@ def get_charging_service(request: Request) -> ChargingService:
         ),
         mongo_client=database.client,
         mqtt_publisher=MQTTChargingPublisher(mqtt_client),
+        telemetry_repository=TelemetryRepository(
+            database["vehicle_telemetry"]
+        ),
     )
 
 
