@@ -16,6 +16,7 @@ from backend.app.repositories.charging_repository import ChargingRepository
 from backend.app.repositories.charging_session_repository import (
     ChargingSessionRepository,
 )
+from backend.app.repositories.telemetry_repository import TelemetryRepository
 from backend.app.repositories.vehicle_repository import VehicleRepository
 from backend.app.schemas.charging import ChargingPreferencesUpdate
 from backend.app.schemas.charging_session import ChargingSessionStatus
@@ -32,6 +33,7 @@ class ChargingService:
         vehicle_repository: VehicleRepository,
         mongo_client,
         mqtt_publisher: MQTTChargingPublisher | None = None,
+        telemetry_repository: TelemetryRepository | None = None,
     ):
         self.charging_repository = charging_repository
         self.session_repository = session_repository
@@ -39,6 +41,7 @@ class ChargingService:
         self.vehicle_repository = vehicle_repository
         self.mongo_client = mongo_client
         self.mqtt_publisher = mqtt_publisher
+        self.telemetry_repository = telemetry_repository
 
     def _validate_vehicle(self, vehicle_id: str) -> str:
         """Ensure the vehicle exists and is active."""
@@ -123,7 +126,7 @@ class ChargingService:
         self,
         user_id: str,
         vehicle_id: str,
-    ) -> dict | None:
+    ) -> dict:
         """Retrieve preferences and active session after checking ownership."""
 
         normalized_id = self._validate_vehicle(vehicle_id)
@@ -131,12 +134,36 @@ class ChargingService:
 
         preferences = self.charging_repository.get_preferences(normalized_id)
         if preferences is None:
-            return None
+            preferences = {
+                "vehicle_id": normalized_id,
+                "target_percentage": 80.0,
+                "schedule_enabled": False,
+                "scheduled_start_time": None,
+                "scheduled_end_time": None,
+                "scheduled_days": [],
+                "timezone": "UTC",
+                "stop_charging_at_target": True,
+            }
 
         active_session = self.session_repository.get_active_session(normalized_id)
+        latest_telemetry = (
+            self.telemetry_repository.get_latest_telemetry(normalized_id)
+            if self.telemetry_repository is not None
+            else None
+        )
         return {
             **preferences,
             "active_session": active_session,
+            "battery_percentage": (
+                latest_telemetry.get("battery_percentage")
+                if latest_telemetry is not None
+                else None
+            ),
+            "charging_power_kw": (
+                latest_telemetry.get("charging_power_kw")
+                if latest_telemetry is not None
+                else None
+            ),
         }
 
     def get_session_history(

@@ -79,6 +79,17 @@ def ensure_database_indexes(database) -> None:
         name="idx_commands_user_vehicle_requested",
     )
 
+    database["commands"].create_index(
+        [
+            ("user_id", ASCENDING),
+            ("vehicle_id", ASCENDING),
+            ("idempotency_key", ASCENDING),
+        ],
+        unique=True,
+        partialFilterExpression={"idempotency_key": {"$type": "string"}},
+        name="uq_commands_user_vehicle_idempotency_key",
+    )
+
     database["charging_preferences"].create_index(
         [("vehicle_id", ASCENDING)],
         unique=True,
@@ -189,4 +200,8 @@ def ensure_database_indexes(database) -> None:
     database["reports"].create_index(
         [("user_id", ASCENDING), ("vehicle_id", ASCENDING), ("requested_at", DESCENDING)],
         name="idx_reports_user_vehicle_requested",
+    )
+
+    database["user_preferences"].create_index(
+        [("user_id", ASCENDING)], unique=True, name="uq_user_preferences_user_id"
     )

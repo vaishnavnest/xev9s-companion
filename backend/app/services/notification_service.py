@@ -21,6 +21,27 @@ from backend.app.schemas.trip import Pagination
 
 logger = logging.getLogger(__name__)
 
+NOTIFICATION_CATEGORY_EVENT_TYPES: dict[str, list[str]] = {
+    "BATTERY": [NotificationEventType.BATTERY_LOW.value],
+    "CHARGING": [
+        NotificationEventType.CHARGING_STARTED.value,
+        NotificationEventType.CHARGING_COMPLETED.value,
+        NotificationEventType.CHARGING_INTERRUPTED.value,
+    ],
+    "VEHICLE": [
+        NotificationEventType.VEHICLE_UNLOCKED.value,
+        NotificationEventType.TRIP_COMPLETED.value,
+    ],
+    "REMOTE_OPERATION": [
+        NotificationEventType.COMMAND_FAILED.value,
+        NotificationEventType.COMMAND_TIMED_OUT.value,
+    ],
+    "CONNECTIVITY": [
+        NotificationEventType.CONNECTIVITY_LOST.value,
+        NotificationEventType.CONNECTIVITY_RESTORED.value,
+    ],
+}
+
 
 class NotificationService:
     """Coordinate event-to-notification persistence, delivery, and queries."""
@@ -30,10 +51,12 @@ class NotificationService:
         notification_repository: NotificationRepository,
         vehicle_repository: VehicleRepository,
         on_notification_created: Callable[[dict[str, Any]], None] | None = None,
+        user_preferences_repository: Any = None,
     ) -> None:
         self.notification_repository = notification_repository
         self.vehicle_repository = vehicle_repository
         self.on_notification_created = on_notification_created
+        self.user_preferences_repository = user_preferences_repository
 
     def _dispatch_to_users(
         self,
@@ -47,7 +70,12 @@ class NotificationService:
     ) -> list[dict[str, Any]]:
         """Persist notifications per user and broadcast newly created ones."""
         created_docs: list[dict[str, Any]] = []
+        prefs_repo = self.user_preferences_repository
         for user_id in dict.fromkeys(user_ids):
+            if prefs_repo is not None and not prefs_repo.is_event_enabled(
+                user_id, event_type
+            ):
+                continue
             doc, created = self.notification_repository.create_notification(
                 user_id=user_id,
                 vehicle_id=vehicle_id,
@@ -140,6 +168,34 @@ class NotificationService:
             created_at=occurred_at,
         )
 
+    def _normalize_and_authorize_vehicle(
+        self,
+        user_id: str,
+        vehicle_id: str | None,
+    ) -> str | None:
+        """Normalize an optional vehicle_id and verify user association."""
+        normalized_vehicle_id = (
+            vehicle_id.strip() if isinstance(vehicle_id, str) else None
+        )
+        if normalized_vehicle_id == "":
+            raise ValueError("Vehicle identifier cannot be empty")
+        if (
+            normalized_vehicle_id is not None
+            and not self.vehicle_repository.is_vehicle_associated_with_user(
+                user_id, normalized_vehicle_id
+            )
+        ):
+            raise VehicleAccessDeniedError("You do not have access to this vehicle")
+        return normalized_vehicle_id
+
+    @staticmethod
+    def _normalize_notification_id(notification_id: str) -> str:
+        """Validate and trim a notification identifier."""
+        normalized_id = notification_id.strip()
+        if not normalized_id:
+            raise ValueError("Notification identifier cannot be empty")
+        return normalized_id
+
     def list_notifications(
         self,
         user_id: str,
@@ -147,15 +203,24 @@ class NotificationService:
         page_size: int = 20,
         vehicle_id: str | None = None,
         is_read: bool | None = None,
+        sort: str = "-created_at",
+        category: str | None = None,
+        from_time: datetime | None = None,
+        to_time: datetime | None = None,
     ) -> NotificationListResponse:
         """Retrieve paginated notifications for the authenticated user."""
-        normalized_vehicle_id = vehicle_id.strip() if isinstance(vehicle_id, str) else None
-        if normalized_vehicle_id == "":
-            raise ValueError("Vehicle identifier cannot be empty")
-        if normalized_vehicle_id is not None and not self.vehicle_repository.is_vehicle_associated_with_user(
-            user_id, normalized_vehicle_id
-        ):
-            raise VehicleAccessDeniedError("You do not have access to this vehicle")
+        normalized_vehicle_id = self._normalize_and_authorize_vehicle(
+            user_id, vehicle_id
+        )
+        if from_time is not None and to_time is not None and from_time > to_time:
+            raise ValueError("'from' must be earlier than or equal to 'to'")
+
+        event_types: list[str] | None = None
+        if category is not None and category.strip():
+            normalized_cat = category.strip().upper()
+            event_types = NOTIFICATION_CATEGORY_EVENT_TYPES.get(normalized_cat)
+            if event_types is None:
+                raise ValueError(f"Unsupported notification category: {category}")
 
         items, total_items = self.notification_repository.list_notifications(
             user_id=user_id,
@@ -163,6 +228,10 @@ class NotificationService:
             page_size=page_size,
             vehicle_id=normalized_vehicle_id,
             is_read=is_read,
+            from_time=from_time,
+            to_time=to_time,
+            sort=sort,
+            event_types=event_types,
         )
         total_pages = math.ceil(total_items / page_size) if total_items > 0 else 0
         return NotificationListResponse(
@@ -175,22 +244,107 @@ class NotificationService:
             ),
         )
 
+    def get_unread_count(
+        self,
+        user_id: str,
+        vehicle_id: str | None = None,
+    ) -> int:
+        """Return count of unread notifications for the authenticated user."""
+        normalized_vehicle_id = self._normalize_and_authorize_vehicle(
+            user_id, vehicle_id
+        )
+        return self.notification_repository.count_unread(
+            user_id=user_id,
+            vehicle_id=normalized_vehicle_id,
+        )
+
+    def mark_all_read(
+        self,
+        user_id: str,
+        vehicle_id: str | None = None,
+    ) -> int:
+        """Mark all unread notifications for the user as read."""
+        normalized_vehicle_id = self._normalize_and_authorize_vehicle(
+            user_id, vehicle_id
+        )
+        return self.notification_repository.mark_all_as_read(
+            user_id=user_id,
+            vehicle_id=normalized_vehicle_id,
+        )
+
+    def get_notification(
+        self,
+        user_id: str,
+        notification_id: str,
+    ) -> NotificationResponse:
+        """Retrieve a single user-owned notification."""
+        normalized_id = self._normalize_notification_id(notification_id)
+        doc = self.notification_repository.get_notification_by_id(
+            user_id=user_id,
+            notification_id=normalized_id,
+        )
+        if doc is None:
+            raise NotificationNotFoundError(f"Notification {normalized_id} not found")
+        return NotificationResponse.model_validate(doc)
+
+    def set_notification_read(
+        self,
+        user_id: str,
+        notification_id: str,
+        is_read: bool,
+    ) -> NotificationResponse:
+        """Set a user-owned notification's read/unread status."""
+        normalized_id = self._normalize_notification_id(notification_id)
+        updated = self.notification_repository.set_read_status(
+            user_id=user_id,
+            notification_id=normalized_id,
+            is_read=is_read,
+        )
+        if updated is None:
+            raise NotificationNotFoundError(f"Notification {normalized_id} not found")
+        return NotificationResponse.model_validate(updated)
+
     def mark_notification_read(
         self,
         user_id: str,
         notification_id: str,
     ) -> NotificationResponse:
         """Mark a user-owned notification as read."""
-        normalized_id = notification_id.strip()
-        if not normalized_id:
-            raise ValueError("Notification identifier cannot be empty")
-
+        normalized_id = self._normalize_notification_id(notification_id)
         updated = self.notification_repository.mark_as_read(
             user_id=user_id,
             notification_id=normalized_id,
         )
         if updated is None:
-            raise NotificationNotFoundError(
-                f"Notification {normalized_id} not found"
-            )
+            raise NotificationNotFoundError(f"Notification {normalized_id} not found")
         return NotificationResponse.model_validate(updated)
+
+    def delete_notification(
+        self,
+        user_id: str,
+        notification_id: str,
+    ) -> None:
+        """Delete a single user-owned notification."""
+        normalized_id = self._normalize_notification_id(notification_id)
+        deleted = self.notification_repository.delete_notification(
+            user_id=user_id,
+            notification_id=normalized_id,
+        )
+        if not deleted:
+            raise NotificationNotFoundError(f"Notification {normalized_id} not found")
+
+    def delete_notifications(
+        self,
+        user_id: str,
+        notification_ids: list[str],
+    ) -> int:
+        """Delete multiple user-owned notifications by ID."""
+        cleaned_ids = [
+            item.strip() for item in notification_ids if isinstance(item, str) and item.strip()
+        ]
+        if not cleaned_ids:
+            return 0
+        return self.notification_repository.delete_notifications(
+            user_id=user_id,
+            notification_ids=cleaned_ids,
+        )

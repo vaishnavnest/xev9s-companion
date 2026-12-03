@@ -3,7 +3,7 @@ from enum import Enum
 from typing import Any
 
 from backend.app.schemas.trip import Pagination
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
 
 
 class NotificationEventType(str, Enum):
@@ -43,3 +43,59 @@ class NotificationListResponse(BaseModel):
 
     notifications: list[NotificationResponse]
     pagination: Pagination
+
+
+class UnreadCountResponse(BaseModel):
+    """Unread notification count payload."""
+
+    unread_count: int
+
+
+class NotificationReadAllRequest(BaseModel):
+    """Optional scope for marking all notifications as read."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    vehicle_id: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("vehicle_id", "vehicleId"),
+    )
+
+
+class NotificationReadAllResponse(BaseModel):
+    """Result count for bulk mark-all-read operation."""
+
+    updated_count: int
+
+
+class NotificationReadUpdate(BaseModel):
+    """Payload for setting a notification's read/unread status."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    read: bool | None = Field(
+        default=None,
+        validation_alias=AliasChoices("read", "is_read", "isRead"),
+    )
+
+    @model_validator(mode="after")
+    def require_read_flag(self):
+        if self.read is None:
+            raise ValueError("read flag is required")
+        return self
+
+
+class NotificationDeleteManyRequest(BaseModel):
+    """Payload for deleting multiple notifications by ID."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    notification_ids: list[str] = Field(
+        validation_alias=AliasChoices("notification_ids", "notificationIds"),
+    )
+
+
+class NotificationDeleteManyResponse(BaseModel):
+    """Result count for bulk notification deletion."""
+
+    deleted_count: int

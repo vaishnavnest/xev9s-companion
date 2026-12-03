@@ -17,11 +17,23 @@ logger = logging.getLogger(__name__)
 
 def create_connectivity_callbacks(
     notification_service: NotificationService,
+    on_connectivity_changed: Callable[[ConnectivityResult], None] | None = None,
 ) -> tuple[
     Callable[[ConnectivityResult], None],
     Callable[[ConnectivityResult], None],
 ]:
     """Build safe notification callbacks for genuine connectivity transitions."""
+
+    def _emit_ws(result: ConnectivityResult) -> None:
+        if on_connectivity_changed is None:
+            return
+        try:
+            on_connectivity_changed(result)
+        except Exception:
+            logger.exception(
+                "Failed to broadcast connectivity change for vehicle %s",
+                result.vehicle_id,
+            )
 
     def on_connectivity_lost(result: ConnectivityResult) -> None:
         if result.transition != ConnectivityTransition.BECAME_OFFLINE:
@@ -37,6 +49,7 @@ def create_connectivity_callbacks(
                 "Failed to notify connectivity lost for vehicle %s",
                 result.vehicle_id,
             )
+        _emit_ws(result)
 
     def on_connectivity_restored(result: ConnectivityResult) -> None:
         if result.transition != ConnectivityTransition.RESTORED_ONLINE:
@@ -52,6 +65,7 @@ def create_connectivity_callbacks(
                 "Failed to notify connectivity restored for vehicle %s",
                 result.vehicle_id,
             )
+        _emit_ws(result)
 
     return on_connectivity_lost, on_connectivity_restored
 
@@ -59,6 +73,7 @@ def create_connectivity_callbacks(
 def create_connectivity_runtime(
     database: Database,
     notification_service: NotificationService,
+    on_connectivity_changed: Callable[[ConnectivityResult], None] | None = None,
 ) -> tuple[
     ConnectivityService,
     ConnectivityMonitor,
@@ -67,6 +82,9 @@ def create_connectivity_runtime(
     """Instantiate connectivity service, monitor, and restoration hook."""
     repository = ConnectivityRepository(database["vehicles"])
     service = ConnectivityService(repository)
-    on_lost, on_restored = create_connectivity_callbacks(notification_service)
+    on_lost, on_restored = create_connectivity_callbacks(
+        notification_service,
+        on_connectivity_changed=on_connectivity_changed,
+    )
     monitor = ConnectivityMonitor(service, on_connectivity_lost=on_lost)
     return service, monitor, on_restored

@@ -98,6 +98,7 @@ def test_ensure_database_indexes():
         "trips": MagicMock(),
         "notifications": MagicMock(),
         "reports": MagicMock(),
+        "user_preferences": MagicMock(),
     }
 
     ensure_database_indexes(mock_db)

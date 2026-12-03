@@ -19,6 +19,19 @@ ALLOWED_COMMAND_SORT_FIELDS = frozenset({
     "operation",
 })
 
+COMMAND_SORT_ALIASES = {
+    "requestedAt": "requested_at",
+    "completedAt": "completed_at",
+    "commandType": "operation",
+    "command_type": "operation",
+}
+
+
+def _normalize_command_sort(sort: str) -> str:
+    prefix = "-" if sort.startswith("-") else ""
+    field = sort[1:] if prefix else sort
+    return f"{prefix}{COMMAND_SORT_ALIASES.get(field, field)}"
+
 
 class CommandRepository:
     """Handles MongoDB persistence for remote vehicle commands."""
@@ -31,6 +44,7 @@ class CommandRepository:
         user_id: str,
         vehicle_id: str,
         request: CommandRequest,
+        idempotency_key: str | None = None,
     ) -> dict:
         """Persist a newly submitted command."""
 
@@ -38,9 +52,28 @@ class CommandRepository:
             user_id=user_id,
             vehicle_id=vehicle_id,
             request=request,
+            idempotency_key=idempotency_key,
         )
         self.collection.insert_one(document)
         return document
+
+    def get_by_idempotency_key(
+        self,
+        user_id: str,
+        vehicle_id: str,
+        idempotency_key: str,
+    ) -> dict | None:
+        """Retrieve an existing command by user, vehicle, and idempotency key."""
+
+        doc = self.collection.find_one(
+            {
+                "user_id": user_id,
+                "vehicle_id": vehicle_id,
+                "idempotency_key": idempotency_key,
+            },
+            {"_id": 0},
+        )
+        return normalize_utc_timestamps(doc, ("requested_at", "completed_at"))
 
     def get_command(
         self,
@@ -158,16 +191,24 @@ class CommandRepository:
         page: int = 1,
         page_size: int = 20,
         sort: str = "-requested_at",
+        status_filter: str | None = None,
+        operation_filter: str | None = None,
         from_time: datetime | None = None,
         to_time: datetime | None = None,
     ) -> tuple[list[dict], int]:
         """Retrieve paginated, filtered command history for a user and vehicle."""
         query: dict = {"vehicle_id": vehicle_id, "user_id": user_id}
+        if status_filter is not None:
+            query["status"] = status_filter
+        if operation_filter is not None:
+            query["operation"] = operation_filter
         time_filter = build_time_range_filter(from_time, to_time)
         if time_filter is not None:
             query["requested_at"] = time_filter
 
-        sort_field, sort_direction = parse_sort_spec(sort, ALLOWED_COMMAND_SORT_FIELDS)
+        sort_field, sort_direction = parse_sort_spec(
+            _normalize_command_sort(sort), ALLOWED_COMMAND_SORT_FIELDS
+        )
         docs, total_items = paginate_collection(
             self.collection, query, {"_id": 0}, sort_field, sort_direction, page, page_size
         )

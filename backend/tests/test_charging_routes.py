@@ -58,12 +58,25 @@ def test_get_charging_preferences(api, preferences):
 
 def test_get_preferences_when_not_configured(api):
     client, service, _app = api
-    service.get_preferences.return_value = None
+    service.get_preferences.return_value = {
+        "vehicle_id": "XEV-DEMO-001",
+        "target_percentage": 80.0,
+        "schedule_enabled": False,
+        "scheduled_start_time": None,
+        "scheduled_end_time": None,
+        "scheduled_days": [],
+        "timezone": "UTC",
+        "stop_charging_at_target": True,
+        "active_session": None,
+        "battery_percentage": 64.0,
+        "charging_power_kw": 0.0,
+    }
 
     response = client.get("/vehicles/XEV-DEMO-001/charging")
 
     assert response.status_code == 200
-    assert response.json() is None
+    assert response.json()["target_percentage"] == 80.0
+    assert response.json()["battery_percentage"] == 64.0
 
 
 def test_update_charging_preferences(api, preferences):
