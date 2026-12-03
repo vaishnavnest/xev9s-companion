@@ -110,16 +110,17 @@ jobs:
             local seconds="$1"
             local scenario="$2"
             shift 2
-            local rc=0
-            set +e
-            timeout "$seconds" docker compose run --rm -T --no-deps simulator \
-              python mqtt_main.py --vehicle-id XEV9S000007 --scenario "$scenario" --telemetry-interval 1 "$@"
-            rc=$?
-            set -e
-            if [ "$rc" -ne 0 ] && [ "$rc" -ne 124 ]; then
-              echo "Simulator scenario $scenario failed unexpectedly with exit code $rc"
-              exit "$rc"
+            local cid
+            cid=$(docker compose run -d --no-deps simulator \
+              python mqtt_main.py --vehicle-id XEV9S000007 --scenario "$scenario" --telemetry-interval 1 "$@")
+            sleep "$seconds"
+            if [ "$(docker inspect -f '{{.State.Running}}' "$cid")" != "true" ]; then
+              docker logs "$cid" || true
+              docker rm -f "$cid" >/dev/null 2>&1 || true
+              echo "Simulator scenario $scenario exited unexpectedly"
+              exit 1
             fi
+            docker rm -f "$cid" >/dev/null
           }
           run_timed_scenario 15 DRIVING_ROUTE
           run_timed_scenario 15 CHARGING_TO_TARGET --initial-battery 99.98 --charging-target 100
@@ -151,4 +152,4 @@ jobs:
         if: always()
         run: |
           rm -f /tmp/e2e_token.txt
-          docker compose down -v
+          docker compose down -v --remove-orphans
