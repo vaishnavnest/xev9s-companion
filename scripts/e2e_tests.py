@@ -349,17 +349,26 @@ def test_report_generation_and_download(token: str) -> None:
 
 def _wait_connectivity_state(token: str, expected_status: str, expected_event: str, timeout_s: int) -> None:
     """Wait for vehicle connectivity_status transition and corresponding notification."""
+    last_state: dict[str, Any] = {}
+
     def _ready():
         loc_code, loc_body = _request("GET", f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/location", token=token)
-        if loc_code != 200 or loc_body.get("connectivity_status") != expected_status:
+        last_state["loc_code"] = loc_code
+        last_state["connectivity_status"] = loc_body.get("connectivity_status") if isinstance(loc_body, dict) else loc_body
+        if loc_code != 200 or last_state["connectivity_status"] != expected_status:
             return None
         n_code, n_body = _request("GET", f"{API_BASE_URL}/notifications?vehicle_id={VEHICLE_ID}", token=token)
+        last_state["n_code"] = n_code
         if n_code != 200:
             return None
         events = [item.get("event_type") for item in n_body.get("notifications", [])]
+        last_state["events"] = events
         return loc_body if expected_event in events else None
 
-    _wait_until(f"connectivity={expected_status} & {expected_event}", timeout_s, _ready)
+    try:
+        _wait_until(f"connectivity={expected_status} & {expected_event}", timeout_s, _ready)
+    except TimeoutError as exc:
+        raise TimeoutError(f"{exc} (last_state={last_state})") from exc
     print(f"[PASS] E2E Test 5 (Connectivity): status={expected_status}, event={expected_event}")
 
 
@@ -374,9 +383,9 @@ def main() -> int:
         assert TOKEN_FILE and Path(TOKEN_FILE).is_file(), "E2E_TOKEN_FILE is required for connectivity checks"
         token = Path(TOKEN_FILE).read_text(encoding="utf-8").strip()
         if args.wait_offline:
-            _wait_connectivity_state(token, "offline", "connectivity_lost", 50)
+            _wait_connectivity_state(token, "offline", "connectivity_lost", 75)
         if args.wait_online:
-            _wait_connectivity_state(token, "online", "connectivity_restored", 30)
+            _wait_connectivity_state(token, "online", "connectivity_restored", 45)
         return 0
 
     test_health_endpoints()

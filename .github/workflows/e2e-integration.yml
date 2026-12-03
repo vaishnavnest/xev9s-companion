@@ -145,7 +145,7 @@ jobs:
         env:
           E2E_TOKEN_FILE: /tmp/e2e_token.txt
         run: |
-          docker compose stop simulator
+          docker compose stop -t 2 simulator
           python3 scripts/e2e_tests.py --wait-offline
           docker compose start simulator
           python3 scripts/e2e_tests.py --wait-online
