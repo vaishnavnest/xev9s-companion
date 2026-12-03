@@ -111,6 +111,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--scenario",
         required=True,
+        type=lambda value: value.strip().upper(),
         choices=[scenario.value for scenario in ScenarioType],
         help="Vehicle scenario to execute.",
     )

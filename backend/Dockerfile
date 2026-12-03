@@ -38,11 +38,8 @@ COPY --from=builder /install /usr/local
 # Remove pip internal vendor SBOM that triggers scanner false positives
 RUN find /usr/local -name "bom.cdx.json" -delete 2>/dev/null || true
 
-# Copy backend application source code into /app/backend to match import hierarchy
-COPY . /app/backend
-
-# Change ownership of /app to appuser
-RUN chown -R appuser:appuser /app
+# Copy backend application source code into /app/backend with non-root ownership
+COPY --chown=appuser:appuser . /app/backend
 
 # Switch to non-root user
 USER appuser
