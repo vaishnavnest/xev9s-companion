@@ -3,6 +3,10 @@ from datetime import UTC, datetime
 from math import isfinite
 from typing import Any
 
+from simulator.vehicle.charging_schedule import (
+    is_within_charging_schedule,
+    validate_timezone,
+)
 from simulator.vehicle.state import (
     ChargingStatus,
     OperatingState,
@@ -69,46 +73,52 @@ class SimulationEngine:
 
         if "schedule_enabled" in preferences:
             self.schedule_enabled = bool(preferences["schedule_enabled"])
-
         if "scheduled_start_time" in preferences:
             self.scheduled_start_time = preferences["scheduled_start_time"]
-
         if "scheduled_end_time" in preferences:
             self.scheduled_end_time = preferences["scheduled_end_time"]
-
-        if "scheduled_days" in preferences and isinstance(
-            preferences["scheduled_days"], list
-        ):
+        if "scheduled_days" in preferences and isinstance(preferences["scheduled_days"], list):
             self.scheduled_days = list(preferences["scheduled_days"])
-
         if "timezone" in preferences and isinstance(preferences["timezone"], str):
-            self.timezone = preferences["timezone"]
+            self.timezone = validate_timezone(preferences["timezone"])
 
-    def advance(self, elapsed_seconds: float) -> VehicleState:
+    def get_effective_target(self, default_target: float | None = None) -> float:
+        """Return the active charging target percentage."""
+        if self._target_preference_set or default_target is None:
+            return self.target_percentage if self.stop_charging_at_target else 100.0
+        return default_target
+
+    def is_charging_allowed(self, current_time: datetime | None = None) -> bool:
+        """Return whether charging is allowed at current_time."""
+        return is_within_charging_schedule(
+            current_time,
+            self.schedule_enabled,
+            self.scheduled_start_time,
+            self.scheduled_end_time,
+            self.scheduled_days,
+            self.timezone,
+        )
+
+    def advance(
+        self,
+        elapsed_seconds: float,
+        current_time: datetime | None = None,
+    ) -> VehicleState:
         """Advance vehicle measurements by the specified elapsed time."""
-
         if not isfinite(elapsed_seconds) or elapsed_seconds <= 0:
             raise ValueError("elapsed_seconds must be finite and positive")
-
         if self.state.operating_state == OperatingState.DRIVING:
             self._advance_driving(elapsed_seconds)
         elif self.state.operating_state == OperatingState.CHARGING:
-            self._advance_charging(elapsed_seconds)
-
+            self._advance_charging(elapsed_seconds, current_time=current_time)
         return self.state
 
     def _update_timestamp(self) -> None:
         """Update timestamp without moving backwards in time."""
-
-        now = datetime.now(UTC)
-        self.state.updated_at = max(
-            now,
-            self.state.updated_at,
-        )
+        self.state.updated_at = max(datetime.now(UTC), self.state.updated_at)
 
     def _update_range(self) -> None:
         """Recalculate estimated range from current battery level."""
-
         self.state.estimated_range_km = (
             self.state.battery_percentage
             * self.config.battery_capacity_kwh
@@ -138,7 +148,16 @@ class SimulationEngine:
         self._update_range()
         self._update_timestamp()
 
-    def _advance_charging(self, elapsed_seconds: float) -> None:
+    def _advance_charging(
+        self,
+        elapsed_seconds: float,
+        current_time: datetime | None = None,
+    ) -> None:
+        if not self.is_charging_allowed(current_time):
+            self.state.charging_power_kw = 0.0
+            self._update_timestamp()
+            return
+
         effective_target = (
             self.target_percentage if self.stop_charging_at_target else 100.0
         )

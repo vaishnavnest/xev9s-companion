@@ -77,46 +77,23 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Enforce 200-Line Limit (Changed/New Dart Files)
+      - name: Enforce 200-Line Limit
         working-directory: ${{ github.workspace }}
-        env:
-          BASE_REF: ${{ github.base_ref }}
         run: |
           FAILED=0
-          git fetch --no-tags origin "${BASE_REF}" >/dev/null 2>&1 || true
-
           while IFS= read -r -d '' file; do
             LINES=$(wc -l < "$file")
             if [ "$LINES" -gt 200 ]; then
-              echo "ERROR: Changed/added file $file has $LINES lines (limit is 200)"
+              echo "ERROR: $file has $LINES lines (limit is 200)"
               FAILED=1
             fi
-          done < <(git diff --name-only -z --diff-filter=AM "origin/${BASE_REF}...HEAD" -- 'frontend/xev9s_app/lib/*.dart' 'frontend/xev9s_app/lib/**/*.dart')
-
-          # Publish legacy >200-line checklist in Summary without failing unrelated PRs
-          LEGACY=$(find frontend/xev9s_app/lib -name "*.dart" -exec wc -l {} + | awk '$1 > 200 && $2 != "total" {print $1, $2}' | sort -nr || true)
-          if [ -n "$LEGACY" ]; then
-            LEGACY_COUNT=$(echo "$LEGACY" | wc -l)
-            {
-              echo "### Flutter 200-Line Limit Check"
-              echo "- **Changed/Added Files:** Checked against \`origin/${BASE_REF}\` (200-line hard limit)"
-              echo "- **Existing Legacy Files > 200 lines:** ${LEGACY_COUNT} file(s) remaining to refactor"
-              echo ""
-              echo "<details><summary>View ${LEGACY_COUNT} existing Dart file(s) exceeding 200 lines</summary>"
-              echo ""
-              echo "| Lines | File |"
-              echo "|---:|:---|"
-              echo "$LEGACY" | awk '{printf "| %s | `%s` |\n", $1, $2}'
-              echo ""
-              echo "</details>"
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
+          done < <(find frontend/xev9s_app/lib -name "*.dart" -print0)
 
           if [ "$FAILED" -eq 1 ]; then
             exit 1
           fi
 
-          echo "All changed/added Flutter Dart files are within 200 lines."
+          echo "All Flutter Dart files are within 200 lines."
 
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0

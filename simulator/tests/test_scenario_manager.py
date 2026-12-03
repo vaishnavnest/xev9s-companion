@@ -1,16 +1,7 @@
-
 import pytest
 from simulator.scenarios.manager import ScenarioManager
-from simulator.scenarios.models import (
-    ScenarioConfig,
-    ScenarioStatus,
-    ScenarioType,
-)
-from simulator.vehicle.state import (
-    ChargingStatus,
-    OperatingState,
-    VehicleState,
-)
+from simulator.scenarios.models import ScenarioConfig, ScenarioStatus, ScenarioType
+from simulator.vehicle.state import ChargingStatus, OperatingState, VehicleState
 
 
 @pytest.fixture
@@ -37,26 +28,39 @@ def test_select_driving_scenario(manager: ScenarioManager) -> None:
         ScenarioConfig(route=route),
     )
 
-    assert state.operating_state == OperatingState.DRIVING
+    assert state.operating_state == OperatingState.PARKED
     assert state.latitude == 8.5241
     assert state.longitude == 76.9366
+
+    manager.start()
+    assert state.operating_state == OperatingState.DRIVING
+
+    manager.reset()
+    assert state.operating_state == OperatingState.PARKED
+    assert manager.status == ScenarioStatus.IDLE
 
 
 @pytest.mark.parametrize(
     "scenario",
-    [
-        ScenarioType.CHARGING_TO_TARGET,
-        ScenarioType.CHARGING_INTERRUPTION,
-    ],
+    [ScenarioType.CHARGING_TO_TARGET, ScenarioType.CHARGING_INTERRUPTION],
 )
-def test_select_charging_scenarios(
-    manager: ScenarioManager,
-    scenario: ScenarioType,
-) -> None:
+def test_select_charging_scenarios(manager: ScenarioManager, scenario: ScenarioType) -> None:
     state = manager.select_scenario(scenario)
 
+    assert state.operating_state == OperatingState.PARKED
+    assert state.charging_status == ChargingStatus.DISCONNECTED
+    assert state.charging_power_kw == 0.0
+
+    manager.start()
     assert state.operating_state == OperatingState.CHARGING
     assert state.charging_status == ChargingStatus.CHARGING
+    assert state.charging_power_kw == manager.charging_power_kw
+
+    manager.reset()
+    assert state.operating_state == OperatingState.PARKED
+    assert state.charging_status == ChargingStatus.DISCONNECTED
+    assert state.charging_power_kw == 0.0
+    assert manager.status == ScenarioStatus.IDLE
 
 
 def test_select_low_battery_scenario(manager: ScenarioManager) -> None:
@@ -68,6 +72,8 @@ def test_select_low_battery_scenario(manager: ScenarioManager) -> None:
         ),
     )
 
+    assert state.battery_percentage > 20.0
+    manager.start()
     assert state.battery_percentage == 19.0
 
 
@@ -159,9 +165,7 @@ def test_reset_restores_initial_state(manager: ScenarioManager) -> None:
     assert manager.status == ScenarioStatus.IDLE
 
 
-def test_reset_does_not_replace_state_object(
-    manager: ScenarioManager,
-) -> None:
+def test_reset_does_not_replace_state_object(manager: ScenarioManager) -> None:
     original_state = manager.state
     manager.select_scenario(ScenarioType.PARKED_BATTERY_LEVEL)
     manager.start()
@@ -171,23 +175,20 @@ def test_reset_does_not_replace_state_object(
     assert manager.state is original_state
 
 
-def test_reset_requires_selected_scenario(
-    manager: ScenarioManager,
-) -> None:
+def test_reset_requires_selected_scenario(manager: ScenarioManager) -> None:
     with pytest.raises(ValueError, match="before resetting"):
         manager.reset()
 
 
-def test_reset_restores_charging_without_completing_it(
-    manager: ScenarioManager,
-) -> None:
+def test_reset_restores_charging_without_completing_it(manager: ScenarioManager) -> None:
     manager.select_scenario(ScenarioType.CHARGING_TO_TARGET)
     manager.start()
 
     manager.state.battery_percentage = 100.0
     manager.reset()
 
-    assert manager.state.operating_state == OperatingState.CHARGING
-    assert manager.state.charging_status == ChargingStatus.CHARGING
+    assert manager.state.operating_state == OperatingState.PARKED
+    assert manager.state.charging_status == ChargingStatus.DISCONNECTED
+    assert manager.state.charging_power_kw == 0.0
     assert manager.state.battery_percentage == 80.0
     assert manager.status == ScenarioStatus.IDLE

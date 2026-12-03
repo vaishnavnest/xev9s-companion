@@ -187,3 +187,10 @@ class TripLifecycleManager:
                     logger.exception("Failed to dispatch trip.completed event")
 
         return completed_trip
+
+    def abort_active_trip(self, vehicle_id: str) -> bool:
+        """Abort any ongoing trip for a vehicle without completing it."""
+        aborted = self.trip_repository.abort_active_trip(vehicle_id)
+        if aborted:
+            logger.info("Aborted ongoing trip for vehicle %s", vehicle_id)
+        return aborted

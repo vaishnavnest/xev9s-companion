@@ -173,10 +173,8 @@ def test_1_telemetry_dashboard(token: str) -> dict[str, Any]:
     return telemetry
 
 
-def test_2_remote_command(token: str, telemetry: dict[str, Any]) -> None:
-    """Submit UNLOCK/LOCK command -> MQTT -> Simulator -> SUCCEEDED."""
-    operation = "unlock" if telemetry.get("is_locked") else "lock"
-
+def _submit_and_wait_command(token: str, operation: str) -> dict[str, Any]:
+    """Submit a remote command and wait for it to reach a terminal state."""
     code, cmd = _request(
         "POST",
         f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/commands",
@@ -186,7 +184,10 @@ def test_2_remote_command(token: str, telemetry: dict[str, Any]) -> None:
     assert code == 202, f"Command submit failed ({code}): {cmd}"
     command_id = cmd["command_id"]
 
+    terminal_item: dict[str, Any] | None = None
+
     def _command_finished():
+        nonlocal terminal_item
         c_code, item = _request(
             "GET",
             f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/commands/{command_id}",
@@ -197,13 +198,30 @@ def test_2_remote_command(token: str, telemetry: dict[str, Any]) -> None:
         if "data" in item and isinstance(item["data"], dict):
             item = item["data"]
         status = item.get("status")
-        if status == "succeeded":
+        if status in ("succeeded", "failed", "timed_out"):
+            terminal_item = item
             return item
-        if status in ("failed", "timed_out"):
-            raise AssertionError(f"Command {operation} ended with {status}: {item}")
         return None
 
-    completed = _wait_until(f"remote {operation} command execution", 25, _command_finished)
+    _wait_until(f"remote {operation} command execution", 25, _command_finished)
+    assert terminal_item is not None
+    return terminal_item
+
+
+def test_2_remote_command(token: str, telemetry: dict[str, Any]) -> None:
+    """Submit UNLOCK/LOCK command -> MQTT -> Simulator -> SUCCEEDED."""
+    operation = "unlock" if telemetry.get("is_locked") else "lock"
+    completed = _submit_and_wait_command(token, operation)
+
+    if completed.get("status") == "failed":
+        reason = str(completed.get("failure_reason", "")).lower()
+        if "already" in reason:
+            operation = "lock" if operation == "unlock" else "unlock"
+            completed = _submit_and_wait_command(token, operation)
+
+    assert completed.get("status") == "succeeded", (
+        f"Command {operation} ended with {completed.get('status')}: {completed}"
+    )
     print(f"[PASS] E2E Test 2 (Remote Command): {operation} ({completed['command_id']}) -> succeeded")
 
 

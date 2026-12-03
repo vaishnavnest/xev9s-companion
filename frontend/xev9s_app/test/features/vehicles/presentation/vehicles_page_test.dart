@@ -193,7 +193,7 @@ void main() {
       expect(find.text('This vehicle is still pending association.'), findsOneWidget);
     });
 
-    testWidgets('tapping associated vehicle updates selected vehicle', (tester) async {
+    testWidgets('tapping associated vehicle updates selected vehicle and navigates to home', (tester) async {
       final container = ProviderContainer(
         overrides: [
           vehiclesControllerProvider.overrideWith(
@@ -207,7 +207,10 @@ void main() {
         initialLocation: '/vehicles',
         routes: [
           GoRoute(path: '/vehicles', builder: (_, _) => const VehiclesPage()),
-          GoRoute(path: '/home', builder: (_, _) => const SizedBox()),
+          GoRoute(
+            path: '/home',
+            builder: (_, _) => const Scaffold(body: Center(child: Text('Dashboard'))),
+          ),
         ],
       );
 
@@ -223,6 +226,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(selectedVehicleProvider), equals('veh_001'));
+      expect(find.text('Dashboard'), findsOneWidget);
     });
   });
 }

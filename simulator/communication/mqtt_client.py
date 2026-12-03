@@ -1,6 +1,7 @@
 import logging
 import os
 from collections.abc import Callable
+from uuid import uuid4
 
 import paho.mqtt.client as mqtt
 from dotenv import load_dotenv
@@ -39,6 +40,7 @@ class MQTTClient:
             raise ValueError("MQTT keepalive must be positive")
 
         self.vehicle_id = vehicle_id
+        self.client_id = f"xev9s-simulator-{vehicle_id}-{uuid4().hex[:8]}"
         self.host = host
         self.port = port
         self.keepalive = keepalive
@@ -48,7 +50,7 @@ class MQTTClient:
 
         self.client = mqtt.Client(
             callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
-            client_id=f"xev9s-simulator-{vehicle_id}",
+            client_id=self.client_id,
             protocol=mqtt.MQTTv311,
         )
         self.client.reconnect_delay_set(min_delay=1, max_delay=30)
@@ -87,13 +89,19 @@ class MQTTClient:
         """Return this vehicle's charging preferences subscription topic."""
         return f"xev9s/vehicles/{self.vehicle_id}/charging/preferences"
 
+    @property
+    def scenario_control_topic(self) -> str:
+        """Return this vehicle's scenario control subscription topic."""
+        return f"xev9s/vehicles/{self.vehicle_id}/scenarios/control"
+
+    @property
+    def scenario_events_topic(self) -> str:
+        """Return this vehicle's scenario events publication topic."""
+        return f"xev9s/vehicles/{self.vehicle_id}/scenarios/events"
+
     def _on_connect(
-        self,
-        client: mqtt.Client,
-        userdata: object,
-        flags: mqtt.ConnectFlags,
-        reason_code: mqtt.ReasonCode,
-        properties: mqtt.Properties | None,
+        self, client: mqtt.Client, userdata: object, flags: mqtt.ConnectFlags,
+        reason_code: mqtt.ReasonCode, properties: mqtt.Properties | None,
     ) -> None:
         """Update connection status after the broker responds."""
         if reason_code.is_failure:
@@ -111,11 +119,8 @@ class MQTTClient:
                 logger.exception("MQTT connection callback failed")
 
     def _on_disconnect(
-        self,
-        client: mqtt.Client,
-        userdata: object,
-        disconnect_flags: mqtt.DisconnectFlags,
-        reason_code: mqtt.ReasonCode,
+        self, client: mqtt.Client, userdata: object,
+        disconnect_flags: mqtt.DisconnectFlags, reason_code: mqtt.ReasonCode,
         properties: mqtt.Properties | None,
     ) -> None:
         """Update connection status after disconnection."""
@@ -123,10 +128,7 @@ class MQTTClient:
         logger.info("Disconnected from MQTT broker: %s", reason_code)
 
     def _on_message(
-        self,
-        client: mqtt.Client,
-        userdata: object,
-        message: mqtt.MQTTMessage,
+        self, client: mqtt.Client, userdata: object, message: mqtt.MQTTMessage,
     ) -> None:
         """Forward received messages to the registered callback."""
         if self._message_callback is None:
@@ -135,12 +137,15 @@ class MQTTClient:
 
         self._message_callback(message.topic, message.payload)
 
-    def subscribe(self, topic: str, qos: int = 1) -> None:
-        """Subscribe to an MQTT topic."""
+    def _validate_topic_and_qos(self, topic: str, qos: int, action: str) -> None:
         if not topic.strip():
-            raise ValueError("MQTT subscription topic cannot be empty")
+            raise ValueError(f"MQTT {action} topic cannot be empty")
         if qos not in (0, 1, 2):
             raise ValueError("MQTT QoS must be 0, 1, or 2")
+
+    def subscribe(self, topic: str, qos: int = 1) -> None:
+        """Subscribe to an MQTT topic."""
+        self._validate_topic_and_qos(topic, qos, "subscription")
         if not self.client.is_connected():
             raise RuntimeError("Cannot subscribe while MQTT is disconnected")
 
@@ -156,10 +161,7 @@ class MQTTClient:
         qos: int = 1,
     ) -> mqtt.MQTTMessageInfo:
         """Publish a message to an MQTT topic."""
-        if not topic.strip():
-            raise ValueError("MQTT publication topic cannot be empty")
-        if qos not in (0, 1, 2):
-            raise ValueError("MQTT QoS must be 0, 1, or 2")
+        self._validate_topic_and_qos(topic, qos, "publication")
         if not self.client.is_connected():
             raise RuntimeError("Cannot publish while MQTT is disconnected")
 

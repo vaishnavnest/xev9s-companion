@@ -17,7 +17,7 @@ Future<void> switchVehicleWithHandshake(
   final currentId = ref.read(selectedVehicleProvider);
   if (currentId == vehicle.vehicleId) return;
 
-  await showGeneralDialog<void>(
+  final completed = await showGeneralDialog<bool>(
     context: context,
     barrierDismissible: false,
     barrierLabel: 'Vehicle Handshake',
@@ -26,11 +26,8 @@ Future<void> switchVehicleWithHandshake(
     pageBuilder: (dialogCtx, _, _) => VehicleHandshakeDialog(
       vehicleName: vehicle.displayName,
       onComplete: () async {
-        await ref
-            .read(selectedVehicleProvider.notifier)
-            .select(vehicle.vehicleId);
         if (dialogCtx.mounted) {
-          Navigator.of(dialogCtx).pop();
+          Navigator.of(dialogCtx).pop(true);
         }
       },
     ),
@@ -45,4 +42,10 @@ Future<void> switchVehicleWithHandshake(
       ),
     ),
   );
+
+  if (completed == true) {
+    await ref
+        .read(selectedVehicleProvider.notifier)
+        .select(vehicle.vehicleId);
+  }
 }
