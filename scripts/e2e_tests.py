@@ -187,20 +187,20 @@ def test_2_remote_command(token: str, telemetry: dict[str, Any]) -> None:
     command_id = cmd["command_id"]
 
     def _command_finished():
-        c_code, cmds = _request(
+        c_code, item = _request(
             "GET",
-            f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/commands",
+            f"{API_BASE_URL}/vehicles/{VEHICLE_ID}/commands/{command_id}",
             token=token,
         )
-        if c_code != 200:
+        if c_code != 200 or not isinstance(item, dict):
             return None
-        for item in cmds:
-            if item.get("command_id") == command_id:
-                status = item.get("status")
-                if status == "succeeded":
-                    return item
-                if status in ("failed", "timed_out"):
-                    raise AssertionError(f"Command {operation} ended with {status}: {item}")
+        if "data" in item and isinstance(item["data"], dict):
+            item = item["data"]
+        status = item.get("status")
+        if status == "succeeded":
+            return item
+        if status in ("failed", "timed_out"):
+            raise AssertionError(f"Command {operation} ended with {status}: {item}")
         return None
 
     completed = _wait_until(f"remote {operation} command execution", 25, _command_finished)
