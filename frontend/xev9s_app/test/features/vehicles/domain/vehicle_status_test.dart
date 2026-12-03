@@ -180,5 +180,32 @@ void main() {
         expect(status80.effectiveBatteryLevel, BatteryLevel.normal);
       });
     });
+
+    group('snake_case connectivity_status & is_stale parsing', () {
+      test('parses connectivity_status and is_stale from TelemetryResponse', () {
+        final status = VehicleStatus.fromJson({
+          'vehicle_id': 'veh_9S0001',
+          'operating_state': 'parked',
+          'connectivity_status': 'offline',
+          'is_stale': true,
+          'timestamp': '2026-11-18T10:30:00Z',
+        });
+
+        expect(status.connectivity, ConnectivityStatus.offline);
+        expect(status.isOffline, isTrue);
+        expect(status.isStale, isTrue);
+      });
+
+      test('defaults connectivity to unknown when operating_state lacks connectivity_status', () {
+        final status = VehicleStatus.fromJson({
+          'vehicle_id': 'veh_9S0001',
+          'operating_state': 'parked',
+          'timestamp': '2026-11-18T10:30:00Z',
+        });
+
+        expect(status.connectivity, ConnectivityStatus.unknown);
+        expect(status.isStale, isFalse);
+      });
+    });
   });
 }

@@ -39,7 +39,8 @@ class VehicleSummary extends Equatable {
             as String?;
     final rawStatus =
         (json['associationStatus'] ?? json['association_status']) as String?;
-    final rawConnectivity = json['connectivity'] as String?;
+    final rawConnectivity =
+        (json['connectivity'] ?? json['connectivity_status']) as String?;
 
     if (vehicleId == null || vehicleId.isEmpty) {
       throw const FormatException('Missing required field: vehicleId');
