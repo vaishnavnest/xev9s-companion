@@ -61,13 +61,25 @@ class TelemetryService:
 
         normalized_telemetry = telemetry.model_copy(update={"vehicle_id": vehicle_id})
 
-        previous = (
-            self.telemetry_repository.get_latest_telemetry(vehicle_id)
-            if self.on_telemetry_ingested is not None
-            else None
-        )
+        previous = self.telemetry_repository.get_latest_telemetry(vehicle_id)
+        raw_odo = getattr(normalized_telemetry, "odometer_km", None)
+        is_num = isinstance(raw_odo, (int, float)) and not isinstance(raw_odo, bool)
+        if isinstance(previous, dict) and is_num:
+            prev_odo = previous.get("odometer_km")
+            if isinstance(prev_odo, (int, float)) and not isinstance(prev_odo, bool):
+                prev_raw = previous.get("raw_odometer_km")
+                if not isinstance(prev_raw, (int, float)) or isinstance(prev_raw, bool):
+                    prev_raw = prev_odo
+                if raw_odo < prev_odo or raw_odo < prev_raw:
+                    delta = raw_odo - prev_raw if raw_odo >= prev_raw else 0.0
+                    normalized_telemetry = normalized_telemetry.model_copy(
+                        update={"odometer_km": round(float(prev_odo) + delta, 4)}
+                    )
 
-        saved = self.telemetry_repository.save_telemetry(normalized_telemetry)
+        if is_num and raw_odo != normalized_telemetry.odometer_km:
+            saved = self.telemetry_repository.save_telemetry(normalized_telemetry, raw_odometer_km=raw_odo)
+        else:
+            saved = self.telemetry_repository.save_telemetry(normalized_telemetry)
 
         if self.connectivity_service is not None:
             received_at = (

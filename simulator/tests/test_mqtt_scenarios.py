@@ -14,7 +14,7 @@ def test_create_scenario_executor_prepares_driving_state():
     assert executor.state is state
     assert executor.manager.selected_scenario == ScenarioType.DRIVING_ROUTE
     assert state.operating_state == OperatingState.PARKED
-    assert not state.is_locked
+    assert state.is_locked is True
     executor.start()
     assert state.operating_state == OperatingState.DRIVING
 

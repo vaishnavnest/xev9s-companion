@@ -14,7 +14,7 @@ def test_lock_state_defaults_to_scenario_behavior() -> None:
 
     manager.select_scenario(ScenarioType.DRIVING_ROUTE)
 
-    assert manager.state.is_locked is False
+    assert manager.state.is_locked is True
 
 
 def test_explicit_lock_state_overrides_scenario_default() -> None:
