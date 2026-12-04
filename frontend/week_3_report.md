@@ -4,11 +4,11 @@
 | Field | Details |
 |---|---|
 | **Project Name** | XEV 9S Companion Application (Flutter Companion Application) |
-| **Reporting Period** | November 30, 2026 – December 1, 2026 |
+| **Reporting Period** | November 30, 2026 – December 4, 2026 |
 | **Prepared By** | Vyshnav M S |
 | **Role** | Software Engineer Intern |
 | **Competency** | Software and Digital Intelligence |
-| **Report Date** | December 1, 2026 |
+| **Report Date** | December 4, 2026 |
 
 ---
 
@@ -44,6 +44,11 @@
 - **App-Wide Telemetry Handshake (`switchVehicleWithHandshake`):** Animated HUD modal with gliding EV silhouette, cyan headlight beam, progress bar, and `"Vehicle Synced & Active"` confirmation across `VehiclesPage`, `VehicleSwitcherSheet`, and `ProfilePage`.
 - **Scope Cleanup:** Removed vehicle nickname editing, optional friendly-name field on `AddVehiclePage`, vehicle removal actions/repository, and `PATCH`/`DELETE /vehicles/{id}` handlers from `scripts/mock_server.py`.
 
+### 2.5 End-to-End Integration, API Contract Alignment & Quality Hardening
+- **Frontend–Backend Contract Alignment:** Resolved integration audit items across REST and WebSocket layers (`101c9f6`, `4605752`, `46f2f99`), including `/users/me`, `/users/me/preferences`, `/notifications/*`, `notification.created` user-scoped WebSocket pushes, `connectivity.changed` events, and `connectivity_status` / `is_stale` fields on `TelemetryResponse` (parsed cleanly in both camelCase and snake_case).
+- **200-Line File Limit Enforcement:** Enforced `<= 200` lines across all Flutter Dart files under `frontend/xev9s_app/lib` (PR **#84**, `1357ea1`) and Python source files via `scripts/check_line_limit.py` in `.github/workflows/ci.yml`.
+- **E2E Integration & CI/CD Updates:** Hardened `.github/workflows/e2e-integration.yml` (PRs **#82**, **#86**) with live MongoDB + Mosquitto + FastAPI + Simulator + Flutter Web checks (`scripts/e2e_tests.py`, `scripts/e2e_ws.py`), and added common API contract parity validation (`scripts/check_api_contract.py`) to `.github/workflows/ci.yml`.
+
 ---
 
 ## 3. Repository & Pull Request Summary
@@ -51,13 +56,13 @@
 | Item | Details |
 |---|---|
 | **Repository** | `https://github.com/vaishnavnest/xev9s-companion` |
-| **Active Feature Branch** | `feature/profile` (ready for PR into `dev`) |
-| **Merged in Week 3** | PRs **#64**, **#65**, **#66**, **#68** (`dev` at `9bdc051`) |
+| **Active Feature Branch** | `feature/profile` (merged `dev` at `4263927`) |
+| **Merged in Week 3** | PRs **#64**, **#65**, **#66**, **#68**, **#78**, **#81**, **#82**, **#83**, **#84**, **#85**, **#86** |
 
 ---
 
 ## 4. Verification & Quality Gates
 
-- **`flutter analyze`:** `0` issues (`No issues found!`).
-- **`flutter test` (Full Suite):** `559` passed, `0` failed across all frontend unit and widget test suites.
-- **Mock Server:** `scripts/mock-gateway.js` extended with stateful `/users/me` and `/users/me/preferences` endpoints (`FAIL_PREFS_GET=1` / `x-fail-prefs-get: 1`); `python -m py_compile scripts/mock_server.py` passed.
+- **CI Pipeline (`.github/workflows/ci.yml`):** `flutter analyze`, `flutter test --coverage` (>= 70% line coverage gate), 200-line limit check on all Dart and Python source files, `ruff check .`, `pytest` (>= 70% line coverage gate), `scripts/check_api_contract.py` (`docs/openapi.yaml` <-> FastAPI parity), and security scans (`Gitleaks`, `Semgrep`, `Trivy`).
+- **E2E Integration (`.github/workflows/e2e-integration.yml`):** Live end-to-end verification across MongoDB, Mosquitto MQTT, FastAPI Backend, Vehicle Simulator (`XEV9S000007`), and Nginx-proxied Flutter Web.
+- **Mock Server:** `scripts/mock-gateway.js` extended with stateful `/users/me` and `/users/me/preferences` endpoints (`FAIL_PREFS_GET=1` / `x-fail-prefs-get: 1`).

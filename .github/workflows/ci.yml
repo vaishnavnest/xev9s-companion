@@ -37,10 +37,12 @@ jobs:
             frontend:
               - 'frontend/**'
               - 'docs/openapi.yaml'
+              - 'scripts/check_api_contract.py'
               - '.github/workflows/ci.yml'
             backend:
               - 'backend/**'
               - 'docs/openapi.yaml'
+              - 'scripts/check_api_contract.py'
               - 'scripts/check_coverage.py'
               - 'scripts/check_line_limit.py'
               - '.github/workflows/ci.yml'
@@ -176,7 +178,7 @@ jobs:
       - name: Install Backend Dependencies
         run: |
           python -m pip install -r backend/requirements.txt
-          python -m pip install pytest==9.2.0 pytest-cov==7.1.0 ruff==0.17.6
+          python -m pip install pytest==9.2.0 pytest-cov==7.1.0 ruff==0.17.6 pyyaml==6.0.2
 
       - name: Enforce 200-Line Limit
         run: python scripts/check_line_limit.py backend/app
@@ -185,14 +187,16 @@ jobs:
         working-directory: backend
         run: ruff check .
 
-      - name: Validate FastAPI App & OpenAPI Schema
+      - name: Validate FastAPI App & Common API Contract
         env:
           PYTHONPATH: ${{ github.workspace }}
           MONGODB_URI: mongodb://localhost:27017
           MONGODB_DATABASE: Xev9s_db
           JWT_SECRET_KEY: test_only_non_secret_jwt_value_32_characters_minimum # gitleaks:allow
+          VEHICLE_PAIRING_PEPPER: test_only_non_secret_pairing_pepper_32_chars # gitleaks:allow
         run: |
           python -c "from backend.app.main import app; schema = app.openapi(); print(f'FastAPI OpenAPI schema valid ({len(schema.get(\"paths\", {}))} endpoints registered)')"
+          python scripts/check_api_contract.py
 
       - name: Run Backend Tests with 70% Coverage Gate
         env:
