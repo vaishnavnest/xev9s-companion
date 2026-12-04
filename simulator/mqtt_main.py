@@ -107,10 +107,8 @@ def run_mqtt_simulator(
 
     charging_tracker = ChargingEventTracker()
     base_state = hydrate_vehicle_state(
-        vehicle_id=vehicle_id,
-        default_battery=80.0,
-        default_latitude=latitude,
-        default_longitude=longitude,
+        vehicle_id=vehicle_id, default_battery=80.0,
+        default_latitude=latitude, default_longitude=longitude,
         initial_battery_percentage=initial_battery_percentage,
         initial_lock_state=initial_lock_state,
     )
@@ -136,19 +134,15 @@ def run_mqtt_simulator(
     pending_scenario_events: deque[dict] = deque(maxlen=50)
     executor = (
         create_scenario_executor(
-            state,
-            scenario,
-            engine=engine,
+            state, scenario, engine=engine,
             offline_duration_seconds=offline_duration_seconds,
             initial_battery_percentage=initial_battery_percentage,
             charging_target_percentage=charging_target_percentage,
             battery_alert_threshold=battery_alert_threshold,
             remote_operation=remote_operation,
-            initial_lock_state=initial_lock_state,
-            loop_route=loop_route,
+            initial_lock_state=initial_lock_state, loop_route=loop_route,
         )
-        if scenario is not None
-        else None
+        if scenario is not None else None
     )
     controller.executor = executor
 
