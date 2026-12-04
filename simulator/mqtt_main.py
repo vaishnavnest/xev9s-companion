@@ -26,6 +26,10 @@ from simulator.vehicle.charging_tracker import ChargingEventTracker
 from simulator.vehicle.simulation_engine import SimulationEngine
 from simulator.vehicle.state import VehicleState
 from simulator.vehicle.state_manager import VehicleStateManager
+from simulator.vehicle.state_persistence import (
+    hydrate_vehicle_state,
+    save_persisted_state,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -102,14 +106,15 @@ def run_mqtt_simulator(
         raise ValueError("Telemetry interval must be a positive finite number")
 
     charging_tracker = ChargingEventTracker()
-    init_bat = 80.0 if initial_battery_percentage is None else initial_battery_percentage
-    base_state = VehicleState(
+    base_state = hydrate_vehicle_state(
         vehicle_id=vehicle_id,
-        battery_percentage=init_bat,
-        latitude=latitude,
-        longitude=longitude,
-        is_locked=True if initial_lock_state is None else initial_lock_state,
+        default_battery=80.0,
+        default_latitude=latitude,
+        default_longitude=longitude,
+        initial_battery_percentage=initial_battery_percentage,
+        initial_lock_state=initial_lock_state,
     )
+    init_bat = base_state.battery_percentage
     engine = SimulationEngine(base_state)
     controller = ScenarioControlHandler(base_state, engine, charging_tracker)
 
@@ -156,6 +161,10 @@ def run_mqtt_simulator(
 
     try:
         mqtt_client.connect()
+        for _ in range(20):
+            if mqtt_client.is_connected:
+                break
+            time.sleep(0.05)
         logger.info("MQTT simulator started for vehicle %s", vehicle_id)
         while True:
             if mqtt_client.is_connected:
@@ -173,11 +182,13 @@ def run_mqtt_simulator(
 
                 if connectivity == ConnectivityStatus.ONLINE:
                     publish_telemetry_and_events(mqtt_client, telemetry, pending_events, pending_scenario_events or None)
+                save_persisted_state(state)
             time.sleep(telemetry_interval)
     except KeyboardInterrupt:
         logger.info("MQTT simulator shutdown requested")
     finally:
         controller.stop_if_running()
+        save_persisted_state(state)
         mqtt_client.disconnect()
         logger.info("MQTT simulator stopped")
 

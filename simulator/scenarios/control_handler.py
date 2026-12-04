@@ -76,7 +76,18 @@ class ScenarioControlHandler:
             if action == "start":
                 self.executor.start()
                 scenario = self.executor.manager.selected_scenario
-                if self.charging_tracker is not None and scenario == ScenarioType.CHARGING_INTERRUPTION:
+                if self.charging_tracker is not None and (
+                    scenario == ScenarioType.CHARGING_INTERRUPTION
+                    or (
+                        scenario == ScenarioType.CHARGING_TO_TARGET
+                        and self.state.battery_percentage
+                        >= self.engine.get_effective_target(
+                            self.executor.manager.config.charging_target_percentage
+                            if self.executor.manager.config
+                            else None
+                        )
+                    )
+                ):
                     self._pending_charging_events.extend(self.charging_tracker.evaluate(self.state, self.engine))
                 elif scenario in (ScenarioType.REMOTE_OP_SUCCESS, ScenarioType.REMOTE_OP_FAILURE):
                     cfg = self.executor.manager.config

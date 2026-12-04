@@ -42,8 +42,30 @@ class ChargingSessionLifecycle:
         )
 
         if existing is not None:
-            raise ChargingSessionAlreadyActiveError(
-                "Vehicle already has an active charging session"
+            if existing.get("session_id") == event.session_id:
+                raise ChargingSessionAlreadyActiveError(
+                    "Vehicle already has an active charging session"
+                )
+            ended_at = normalize_utc_datetime(event.timestamp)
+            started_at_raw = existing.get("started_at")
+            duration_seconds = existing.get("duration_seconds", 0.0)
+            if started_at_raw is not None:
+                started_at = normalize_utc_datetime(started_at_raw)
+                duration_seconds = max(0.0, (ended_at - started_at).total_seconds())
+            self.session_repository.update_session(
+                existing["session_id"],
+                {
+                    "status": ChargingSessionStatus.INTERRUPTED.value,
+                    "ended_at": ended_at,
+                    "ending_battery_percentage": existing.get(
+                        "ending_battery_percentage",
+                        existing.get("starting_battery_percentage"),
+                    ),
+                    "charging_power_kw": 0.0,
+                    "duration_seconds": duration_seconds,
+                    "interruption_reason": "Superseded by new charging session",
+                },
+                session=session,
             )
 
         document = create_charging_session_document(

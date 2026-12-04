@@ -36,10 +36,16 @@ class TelemetryRepository:
     def __init__(self, collection: Collection):
         self.collection = collection
 
-    def save_telemetry(self, telemetry: TelemetryPayload) -> dict:
+    def save_telemetry(
+        self,
+        telemetry: TelemetryPayload,
+        raw_odometer_km: float | None = None,
+    ) -> dict:
         """Persist a validated telemetry record."""
 
         document = create_telemetry_document(telemetry)
+        if raw_odometer_km is not None:
+            document["raw_odometer_km"] = raw_odometer_km
         result = self.collection.insert_one(document)
         document["_id"] = result.inserted_id
 

@@ -62,13 +62,39 @@ def test_start_rejects_existing_active_session(
     start_event,
 ):
     session_repository.get_active_session.return_value = {
-        "session_id": "existing-session",
+        "session_id": start_event.session_id,
     }
 
     with pytest.raises(ChargingSessionAlreadyActiveError):
         lifecycle.start(start_event, MagicMock())
 
     session_repository.create_session.assert_not_called()
+
+
+def test_start_auto_closes_stale_session_with_different_session_id(
+    lifecycle,
+    session_repository,
+    start_event,
+):
+    session_repository.get_active_session.return_value = {
+        "session_id": "stale-session-000",
+        "started_at": start_event.timestamp,
+        "starting_battery_percentage": 25.0,
+        "ending_battery_percentage": 40.0,
+    }
+    transaction = MagicMock()
+
+    result = lifecycle.start(start_event, transaction)
+
+    assert result["session_id"] == start_event.session_id
+    assert result["status"] == ChargingSessionStatus.ACTIVE.value
+    session_repository.update_session.assert_called_once()
+    stale_id, updates = session_repository.update_session.call_args.args[:2]
+    assert stale_id == "stale-session-000"
+    assert updates["status"] == ChargingSessionStatus.INTERRUPTED.value
+    assert updates["charging_power_kw"] == 0.0
+    assert updates["ending_battery_percentage"] == 40.0
+    session_repository.create_session.assert_called_once()
 
 
 def test_progress_updates_session(
