@@ -62,8 +62,12 @@ class TelemetryService:
         normalized_telemetry = telemetry.model_copy(update={"vehicle_id": vehicle_id})
 
         previous = self.telemetry_repository.get_latest_telemetry(vehicle_id)
-        raw_odometer_km = normalized_telemetry.odometer_km
-        if isinstance(previous, dict):
+        raw_odometer_km = getattr(normalized_telemetry, "odometer_km", None)
+        if (
+            isinstance(previous, dict)
+            and isinstance(raw_odometer_km, (int, float))
+            and not isinstance(raw_odometer_km, bool)
+        ):
             prev_odo = previous.get("odometer_km")
             if isinstance(prev_odo, (int, float)) and not isinstance(prev_odo, bool):
                 prev_raw = previous.get("raw_odometer_km")
@@ -80,7 +84,11 @@ class TelemetryService:
                         update={"odometer_km": adjusted_odometer}
                     )
 
-        if raw_odometer_km != normalized_telemetry.odometer_km:
+        if (
+            isinstance(raw_odometer_km, (int, float))
+            and not isinstance(raw_odometer_km, bool)
+            and raw_odometer_km != normalized_telemetry.odometer_km
+        ):
             saved = self.telemetry_repository.save_telemetry(
                 normalized_telemetry,
                 raw_odometer_km=raw_odometer_km,
