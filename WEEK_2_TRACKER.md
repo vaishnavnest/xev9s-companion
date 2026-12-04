@@ -194,25 +194,25 @@ flowchart TD
 
 ---
 
-## 4. Quality & Verification Metrics (November 27, 2026)
+## 4. Quality & Verification Metrics (December 4, 2026)
 
 ### 4.1 Independently Executed & Verified Test Coverage
 
-Both test suites below were independently executed and verified prior to this documentation update; the results recorded here are those verified figures (no new coverage reports were generated during this documentation update).
+Both test suites below were executed and verified on December 4, 2026:
 
-**Documented Coverage-Generation Commands:**
-- **Backend:** `python -m pytest backend/tests --cov=backend/app --cov-report=term-missing --cov-report=html:backend/htmlcov`
-- **Simulator:** `python -m pytest simulator/tests --cov=simulator --cov-report=term-missing --cov-report=html:simulator/htmlcov`
+**Coverage-Generation Commands:**
+- **Backend:** `python -m pytest backend/tests --cov=backend --cov-report=term-missing`
+- **Simulator:** `python -m pytest simulator/tests --cov=simulator --cov-report=term-missing`
 
 | Component | Tests Passed | Statements | Missed Statements | Coverage |
 |---|---:|---:|---:|---:|
-| **Backend** | 543 | 2,481 | 20 | **99%** |
-| **Simulator** | 281 | 2,486 | 37 | **99%** |
-| **Total** | **824** | **4,967** | **57** | **99% each** |
+| **Backend (`--cov=backend`)** | 775 | 11,252 | 296 | **97%** |
+| **Simulator (`--cov=simulator`)** | 335 | 3,499 | 59 | **98%** |
+| **Total** | **1,110** | **14,751** | **355** | **97% / 98%** |
 
 ### 4.2 Automated Test & Static Analysis Verification
-- **Backend Test Suite:** 543 passed (80 test files in `backend/tests/`).
-- **Simulator Test Suite:** 281 passed (25 test files in `simulator/tests/`).
+- **Backend Test Suite:** 775 passed in 10.35s (`backend/tests/`).
+- **Simulator Test Suite:** 335 passed in 3.28s (`simulator/tests/`).
 - **Ruff Lint Checks:** Passed across `backend/` and `simulator/`.
 - **Python Application Source-File Length Check:** All Python application source files (`backend/app/`: 71 files; `simulator/` non-test modules: 21 files) are strictly below 200 lines.
 - **Git Hygiene (`git diff --check`):** Passed with no whitespace errors or conflict-marker issues.
