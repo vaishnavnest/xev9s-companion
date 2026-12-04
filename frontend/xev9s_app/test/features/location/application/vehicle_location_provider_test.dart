@@ -596,5 +596,41 @@ void main() {
 
       expect(container.read(vehicleLocationProvider).value, isNull);
     });
+
+    test('multiple small driving ticks summing >= 150m trigger address refresh', () async {
+      await container.read(vehicleLocationProvider.future);
+      expect(fakeRepository.getLocationCalls, 1);
+
+      fakeRepository.locationResult = initialLocation.copyWith(
+        latitude: 12.9734,
+        longitude: 77.5946,
+        description: 'Cubbon Park, Bengaluru',
+      );
+
+      // 4 small steps of ~50m each (0.00045 deg lat ~= 50m): none >= 150m individually,
+      // but cumulative distance from initial 12.9716 reaches ~200m on step 4.
+      for (var i = 1; i <= 4; i++) {
+        final ts = DateTime.parse('2026-11-23T10:00:0${i}Z');
+        fakeRealtimeService.eventsController.add(
+          RealtimeEvent(
+            type: RealtimeEventType.vehicleStatus,
+            vehicleId: 'veh_9S0001',
+            timestamp: ts,
+            rawData: {
+              'vehicle_id': 'veh_9S0001',
+              'latitude': 12.9716 + (0.00045 * i),
+              'longitude': 77.5946,
+              'operating_state': 'DRIVING',
+              'timestamp': ts.toIso8601String(),
+            },
+          ),
+        );
+        await pumpEventQueue();
+      }
+
+      expect(fakeRepository.getLocationCalls, 2);
+      final current = container.read(vehicleLocationProvider).value;
+      expect(current?.description, 'Cubbon Park, Bengaluru');
+    });
   });
 }
