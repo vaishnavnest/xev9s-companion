@@ -73,7 +73,7 @@ flowchart TB
     Web --> ReverseProxy
     ReverseProxy --> DioClient
     DioClient -->|REST API Requests| API
-    RealtimeCoordinator -->|WS /ws?token=...| API
+    RealtimeCoordinator -->|WS /ws/vehicles/{vehicle_id}| API
     RealtimeCoordinator -.->|Dev Mock Telemetry| MockWS
 
     API --> AuthModule
@@ -97,7 +97,7 @@ flowchart TB
 - **Framework:** Flutter 3.50.0 / Dart 3.14.0.
 - **Targets:** Android Mobile (API 26+) and Web (desktop & responsive mobile viewports).
 - **Architecture:** Feature-First Clean Architecture (`Presentation`, `Application`, `Data/Domain`).
-- **State Management:** Riverpod 2.x utilizing `vehicleStatusProvider` as the Single Source of Truth (SSoT).
+- **State Management:** Riverpod 3.x utilizing `vehicleStatusProvider` as the Single Source of Truth (SSoT).
 - **Navigation:** `go_router` with declarative authentication route guards, splash screen boot checks, and nested shells.
 - **Networking:** `Dio` client with `AuthInterceptor` (automatic JWT Bearer header injection, 401 interception, and token refresh coordination).
 - **Persistence:** `flutter_secure_storage` storing credentials using hardware-backed keystores (EncryptedSharedPreferences / Keychain).

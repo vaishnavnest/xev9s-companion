@@ -66,13 +66,14 @@ The Flutter client's `WebSocketRealtimeService` automatically maps flat `Telemet
 
 | Event Name / Payload | Wire Type / Schema | Client Behavior |
 |----------------------|-------------------|-----------------|
-| Telemetry Stream | `TelemetryResponse` (flat snake_case) | Evaluates latest telemetry, updating battery, location, range, lock, and state. |
+| Telemetry Stream | `TelemetryResponse` (flat snake_case, incl. `connectivity_status`, `is_stale`) | Evaluates latest telemetry, updating battery, location, range, lock, connectivity, and state. |
 | `vehicle.status` | `VehicleStatus` | Replaces active telemetry state if `lastUpdatedAt` or `timestamp` is newer. |
 | `vehicle.location` | `VehicleLocation` | Updates active vehicle location in `vehicleLocationProvider` if `reportedAt` or `timestamp` is newer (also fed by `vehicle.status` coordinates). |
-| `charging.updated` / `charging_update` | `ChargingOverview` / `{ event, session }` | Merges active charging state, power in kW, battery percentage, target percentage, schedule, and current session ID; invalidates `chargingSessionsProvider` on session completion/change. |
-| `command.updated` / `command_updated` | `Command` | Realtime progress updates for remote lock/climate commands (lifecycle: `SUBMITTED` $\to$ `ACCEPTED` $\to$ `EXECUTING` $\to$ `SUCCEEDED` / `FAILED` / `TIMED_OUT`). |
+| `charging.updated` / `charging_update` | `ChargingOverview` / `{ type: "charging_update", vehicle_id, event, session }` | Merges active charging state, power in kW, battery percentage, target percentage, schedule, and current session ID; invalidates `chargingSessionsProvider` on session completion/change. |
+| `command.updated` / `command_updated` | `Command` envelope (`backend` emits `"command.updated"`) | Realtime progress updates for remote lock/climate commands (lifecycle: `SUBMITTED` $\to$ `ACCEPTED` $\to$ `EXECUTING` $\to$ `SUCCEEDED` / `FAILED` / `TIMED_OUT`). |
 | `trip.completed` | `TripDetail` summary envelope | Emitted when an active trip finishes; triggers `TripsNotifier` and matching `TripDetailNotifier` to refresh trip data. |
-| `connectivity.changed` | `ConnectivityStatus` | Updates vehicle connectivity (`ONLINE` / `OFFLINE`), toggles `isStale`, and nulls live-only fields (speed, charging power). |
+| `notification.created` | User-scoped `NotificationResponse` envelope (`broadcast_to_user`) | Emitted when a vehicle/command/charging/connectivity/trip alert is created for the user; triggers `GlobalNotificationListener` banner and refreshes `notificationsProvider` / `unreadCountProvider`. |
+| `connectivity.changed` | `{ status, lastCommunicationAt }` envelope | Updates vehicle connectivity (`ONLINE` / `OFFLINE`), toggles `isStale`, and nulls live-only fields (speed, charging power). |
 
 ### 2.3 Vehicle Location Event (`vehicle.location`)
 
@@ -181,9 +182,7 @@ The client's JSON decoder is intentionally tolerant:
 - **Server-Side Filtering**: When the client connects with `?vehicleId={vehicleId}`, the backend message broker (e.g., Redis Pub/Sub, RabbitMQ, Kafka) should route only events scoped to that specific vehicle to the client socket.
 - **Client-Side Defense in Depth**: Even if the backend emits events for multiple user vehicles on a single multiplexed connection, `VehicleStatusNotifier` verifies `event.vehicleId == currentSelectedVehicleId` and discards mismatched events.
 - **Multi-Vehicle Support & Vehicle Switching**:
-  - The default authenticated user has multiple associated vehicles:
-    - `veh_mock_9s_01` ("My XEV 9S"): AWD Performance model, parked / connected.
-    - `veh_mock_9s_02` ("Asha's City Cruiser"): Long Range RWD model, actively fast-charging at 48.5 kW in Koramangala.
+  - Users can associate multiple vehicles (for example, `XEV9S000007` in E2E integration tests, or `veh_mock_9s_01` / `veh_mock_9s_02` in local mock-server runs).
   - When the user switches vehicles in the UI, `vehicleStatusProvider` and `realtimeServiceProvider` re-scope the connection to stream the selected vehicle's telemetry.
 
 ---
@@ -272,28 +271,24 @@ Please confirm the following contract and operational details for `GET /vehicles
 
 ---
 
-## 10. Notifications (UC-08) Backend Confirmation Items
+## 10. Notifications (UC-08) Backend & Realtime Integration
 
-Please confirm the following contract and operational details for `/notifications` and `notification.created`:
+Implemented in `backend/app/routes/notifications.py` and `backend/app/services/notification_service.py`:
 
-1. **Server-Side Preference Filtering:** Are notifications filtered server-side according to the user's notification preferences before persisting/pushing, or should the client expect all categories?
-2. **`link.referenceId` Semantics by Type:** Confirm the exact identifier placed in `link.referenceId` for each `NotificationType` (e.g. charging `sessionId` for `CHARGING_*`, `commandId` for `COMMAND_*`, `tripId` for `TRIP_COMPLETED`, or `null` when not applicable).
-3. **`unread-count` Scope When `vehicleId` Is Omitted:** Confirm that `GET /notifications/unread-count` without `vehicleId` returns the total unread count across all vehicles associated with the authenticated user.
-4. **Retention & History Limits:** What is the server retention window / maximum history depth for stored notifications?
-5. **Cross-Device Read-State Sync:** Will read-state changes (`PATCH /notifications/{id}` or `POST /notifications/read-all`) on one device ever be pushed to other active sessions via WebSocket (currently not; client reconciles on resync/reconnect/foreground)?
-6. **Ordering & Uniqueness Guarantees:** Confirm that `notificationId` is globally unique and identical between `notification.created` WebSocket events and `GET /notifications` REST responses, and that `GET /notifications` defaults to `-occurredAt` (newest first).
-7. **OS Push Notifications Roadmap:** Are there plans to add FCM / APNs / Web Push delivery in a future phase (currently out of scope for UC-08)?
+1. **Server-Side Preference Filtering:** Notifications are filtered against the user's `enabledTypes` and `lowBatteryThresholdPercent` (`user_preferences`) before persisting and pushing `notification.created`.
+2. **User-Scoped WebSocket Push:** `create_user_notification_callback` broadcasts `notification.created` only to the target user's active sockets for that vehicle via `WebSocketManager.broadcast_to_user`.
+3. **`unread-count` Scope:** `GET /notifications/unread-count` accepts an optional `vehicle_id` filter; when omitted, it returns the total unread count across all vehicles associated with the user.
+4. **Ordering & Uniqueness:** `notification_id` is globally unique and identical between `notification.created` WebSocket events and `GET /notifications` REST responses (`sort=-created_at` default).
+5. **Cross-Device Read-State Sync & OS Push:** Read-state mutations (`PATCH /notifications/{id}`, `PATCH /notifications/{id}/read`, `POST /notifications/read-all`) reconcile on resync/reconnect/foreground; FCM/APNs/Web Push remains out of scope for UC-08.
 
 ---
 
-## 11. Profile & Preferences (UC-09) Backend Confirmation Items
+## 11. Profile & Preferences (UC-09) Backend & Realtime Integration
 
-Please confirm the following contract and operational details for `/users/me` and `/users/me/preferences`:
+Implemented in `backend/app/routes/users.py` and `backend/app/services/user_service.py`:
 
-1. **Default Preferences for New Users:** Confirm the default preference values returned for a newly registered user (client assumes all 10 `NotificationType`s enabled, `lowBatteryThresholdPercent: 20`, `distance: KM`, `temperature: CELSIUS`).
-2. **Server-Side Notification Filtering & Threshold Usage:** Confirm whether the server filters persisted/pushed notifications by `enabledTypes` and uses the user's `lowBatteryThresholdPercent` when generating `LOW_BATTERY` alerts.
-3. **Allowed Threshold Range:** Confirm the allowed `lowBatteryThresholdPercent` range (`5..50` assumed).
-4. **Server-Generated Reports & Units:** Confirm whether user unit preferences affect server-generated PDF/CSV reports (assumed: no; reports remain in kilometres).
-5. **Future `PATCH /users/me` Fields:** Confirm whether `PATCH /users/me` may later accept additional editable profile fields beyond `name`.
-6. **Account Lifecycle Features:** Confirm whether email change, password change, account deletion, vehicle nickname editing, and vehicle removal will be added in a future phase (all removed / not implemented in UC-09).
-7. **Appearance / Theme Preference Scope:** Currently `ThemeMode` (`system` default, `light`, `dark`) is persisted locally on the client (`SharedPreferences` key `xev9s_theme_mode`) via the Preferences screen. Confirm whether theme preference should remain client-local or be added to `GET/PUT /users/me/preferences` later.
+1. **Default Preferences for New Users:** `UserPreferencesPayload` defaults to all 10 `NotificationTypeWire` values enabled, `lowBatteryThresholdPercent: 20`, `distance: KM`, and `temperature: CELSIUS`.
+2. **Server-Side Notification Filtering & Threshold Usage:** `NotificationService` and `TelemetryNotificationEvaluator` read `enabledTypes` and `lowBatteryThresholdPercent` (`5..50`) from `UserPreferencesRepository`.
+3. **Server-Generated Reports & Units:** User unit preferences (`KM`/`MILES`, `CELSIUS`/`FAHRENHEIT`) are display-only on the client; server-generated PDF/CSV reports remain in kilometres.
+4. **Account Lifecycle Features:** `PATCH /users/me` updates `name`; email change, password change, account deletion, vehicle nickname editing, and vehicle removal are out of scope for UC-09.
+5. **Appearance / Theme Preference Scope:** `ThemeMode` (`system` default, `light`, `dark`) is persisted locally on the client (`SharedPreferences` key `xev9s_theme_mode`).

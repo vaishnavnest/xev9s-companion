@@ -17,100 +17,65 @@ frontend/
     │   ├── main.dart                       ← Entry point
     │   │
     │   ├── app/
+    │   │   ├── announced_command_ids_provider.dart
     │   │   ├── app.dart                    ← MaterialApp root widget
     │   │   ├── app_shell.dart              ← Nav shell / bottom nav scaffold
-    │   │   └── router.dart                 ← go_router route definitions
+    │   │   ├── app_shell_routes.dart
+    │   │   ├── global_command_result_listener.dart
+    │   │   ├── global_notification_listener.dart
+    │   │   ├── notification_banner_coordinator.dart
+    │   │   ├── router.dart                 ← go_router route definitions
+    │   │   ├── router_redirect.dart
+    │   │   └── widgets/                    ← AppBar, nav shell, vehicle switcher pill
     │   │
     │   ├── core/                           ← App-wide infrastructure
+    │   │   ├── providers.dart
     │   │   ├── config/
     │   │   │   └── app_config.dart         ← --dart-define env vars (API_BASE_URL, WS_BASE_URL, etc.)
     │   │   ├── constants/
     │   │   │   └── app_constants.dart
+    │   │   ├── files/
+    │   │   │   └── file_saver_service.dart ← PDF/CSV report download saver
     │   │   ├── network/
     │   │   │   ├── api_client.dart         ← Dio HTTP client setup
+    │   │   │   ├── api_error_mapper.dart   ← Error normalization
     │   │   │   ├── api_exception.dart      ← Typed API error model
     │   │   │   ├── api_response.dart       ← Generic response wrapper
-    │   │   │   ├── auth_interceptor.dart   ← JWT injection + 401 handling
-    │   │   │   └── error_codes.dart        ← Known API error code constants
+    │   │   │   ├── api_response_parser.dart ← Envelope/raw JSON & paged payload parser
+    │   │   │   ├── auth_interceptor.dart   ← JWT injection + 401 refresh handling
+    │   │   │   ├── error_codes.dart        ← Known API error code constants
+    │   │   │   └── token_refresh_helper.dart
     │   │   ├── realtime/
     │   │   │   ├── realtime_service.dart           ← Abstract realtime interface
+    │   │   │   ├── web_socket_message_parser.dart  ← WS frame parser & URI builder
     │   │   │   ├── web_socket_realtime_service.dart ← WebSocket (ws://) transport
     │   │   │   ├── polling_realtime_service.dart    ← REST polling transport
     │   │   │   └── realtime_providers.dart          ← Riverpod providers for realtime
     │   │   ├── storage/
     │   │   │   └── token_storage.dart      ← flutter_secure_storage wrapper
     │   │   ├── theme/
-    │   │   │   └── app_theme.dart          ← ThemeData (light/dark)
+    │   │   │   ├── app_theme.dart          ← ThemeData (light/dark)
+    │   │   │   └── theme_provider.dart     ← Persisted ThemeMode (SharedPreferences)
     │   │   └── utils/
+    │   │       ├── domain_validators.dart
     │   │       ├── formatters.dart         ← Date, number, distance formatters
+    │   │       ├── id_generator.dart
+    │   │       ├── unit_conversion.dart    ← KM/MILES & C/F conversion helpers
+    │   │       ├── unit_formatter.dart     ← App-wide display unit formatting
     │   │       └── validators.dart         ← Form input validators
     │   │
-    │   ├── features/                       ← Feature-first modules
-    │   │   ├── analytics/
-    │   │   │   └── presentation/
-    │   │   │       └── analytics_page.dart
-    │   │   │
-    │   │   ├── auth/
-    │   │   │   ├── application/
-    │   │   │   │   ├── auth_controller.dart  ← Login/logout/register logic
-    │   │   │   │   ├── auth_session.dart     ← Session state model
-    │   │   │   │   └── user_summary.dart     ← Logged-in user DTO
-    │   │   │   ├── data/
-    │   │   │   │   └── auth_repository.dart  ← Auth API calls
-    │   │   │   └── presentation/
-    │   │   │       ├── auth_page.dart        ← Auth gate / redirect logic
-    │   │   │       ├── login_page.dart
-    │   │   │       ├── register_page.dart
-    │   │   │       └── splash_page.dart
-    │   │   │
-    │   │   ├── charging/
-    │   │   │   └── presentation/
-    │   │   │       └── charging_page.dart
-    │   │   │
-    │   │   ├── controls/
-    │   │   │   └── presentation/
-    │   │   │       └── controls_page.dart    ← Remote lock/unlock/preconditioning
-    │   │   │
-    │   │   ├── dashboard/
-    │   │   │   └── presentation/
-    │   │   │       ├── dashboard_page.dart
-    │   │   │       └── dashboard_view_model.dart
-    │   │   │
-    │   │   ├── location/
-    │   │   │   └── presentation/
-    │   │   │       └── location_page.dart
-    │   │   │
-    │   │   ├── notifications/
-    │   │   │   └── presentation/
-    │   │   │       └── notifications_page.dart
-    │   │   │
-    │   │   ├── profile/
-    │   │   │   └── presentation/
-    │   │   │       └── profile_page.dart
-    │   │   │
-    │   │   ├── trips/
-    │   │   │   └── presentation/
-    │   │   │       └── trips_page.dart
-    │   │   │
-    │   │   └── vehicles/
-    │   │       ├── selected_vehicle_provider.dart  ← Active vehicle Riverpod provider
-    │   │       ├── application/
-    │   │       │   ├── vehicles_controller.dart        ← Vehicle list management
-    │   │       │   └── vehicle_status_provider.dart    ← Central SSoT for live status
-    │   │       ├── data/
-    │   │       │   ├── vehicle_repository.dart         ← Vehicle REST API calls
-    │   │       │   └── vehicle_status_repository.dart  ← Status REST API calls
-    │   │       ├── domain/
-    │   │       │   ├── association_status.dart   ← Enum: ASSOCIATED / PENDING / etc.
-    │   │       │   ├── realtime_event.dart        ← Parsed WS event model
-    │   │       │   ├── vehicle_connectivity.dart  ← ONLINE / OFFLINE enum
-    │   │       │   ├── vehicle_status.dart        ← Full live-status model
-    │   │       │   └── vehicle_summary.dart       ← List-item summary model
-    │   │       └── presentation/
-    │   │           ├── add_vehicle_page.dart
-    │   │           ├── vehicles_page.dart
-    │   │           ├── vehicle_card.dart
-    │   │           └── vehicle_switcher_sheet.dart
+    │   ├── features/                       ← Feature-first modules (all Dart files <= 200 lines)
+    │   │   ├── analytics/                  ← UC-07 Driving & energy analytics
+    │   │   ├── auth/                       ← Splash, Login, Register, AuthController
+    │   │   ├── charging/                   ← UC-04 Charging status, target, schedule, sessions
+    │   │   ├── controls/                   ← UC-05 Remote lock/unlock/preconditioning
+    │   │   ├── dashboard/                  ← Live telemetry dashboard & view-model
+    │   │   ├── location/                   ← UC-03 Live GPS map & stale-location handling
+    │   │   ├── notifications/              ← UC-08 Notification feed, detail, unread badge
+    │   │   ├── profile/                    ← UC-09 Profile, edit name, preferences & units
+    │   │   ├── reports/                    ← UC-07 Async PDF/CSV report request & download
+    │   │   ├── trips/                      ← UC-06 Trip list, detail & route map
+    │   │   └── vehicles/                   ← Fleet list, 6-digit PIN pairing, handshake, SSoT status
     │   │
     │   └── shared/
     │       └── widgets/                    ← Reusable UI components
@@ -223,11 +188,11 @@ Each feature under `lib/features/<name>/` follows a 3-layer split:
 | **Application** | `application/` | Controllers, state providers (Riverpod) |
 | **Data / Domain** | `data/` + `domain/` | Repository impl + pure domain models |
 
-### State Management: Riverpod
+### State Management: Riverpod 3.x (`flutter_riverpod: ^3.5.0`)
 - `vehicle_status_provider.dart` is the **Single Source of Truth** for all live vehicle data.
 - All screens read from `vehicleStatusProvider`; no screen fetches status independently.
 
 ### Realtime Transport
 Controlled by the `REALTIME_MODE` dart-define at build time:
-- `ws` → `WebSocketRealtimeService` (default, port 4011)
-- `polling` → `PollingRealtimeService` (REST every N seconds, port 4010)
+- `ws` → `WebSocketRealtimeService` (default, `ws://localhost:8000` for FastAPI or `ws://localhost:4011` for mock server)
+- `polling` → `PollingRealtimeService` (REST every N seconds, `http://localhost:8000` or `http://localhost:4010` for mock server)

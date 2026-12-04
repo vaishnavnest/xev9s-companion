@@ -32,11 +32,8 @@ info:
        * Ingest Payload: Validated against `TelemetryPayload` schema before persisting to MongoDB.
 
     ## 3. Implemented vs. Unimplemented Subsystems
-    This specification documents **only** the features currently implemented in the FastAPI backend (`backend/app`).
-    The following subsystems are defined in initial product requirements or frontend mockups, but are **NOT implemented in the backend**:
-    * **User Profile & Preferences (UC-09):** `PATCH /users/me`, notification preferences, and unit preferences are not implemented.
-    * **In-App Notifications (UC-08):** `GET/PATCH /notifications` is not implemented.
-    * **PDF/CSV Reports:** `POST /reports`, `GET /reports`, `GET /reports/{report_id}`, and `GET /reports/{report_id}/download` contracts are defined below (pending backend implementation).
+    This specification documents the common REST & WebSocket API contract implemented in the FastAPI backend (`backend/app`) and consumed by the Flutter client (`frontend/xev9s_app`), including Authentication, Vehicles, Telemetry, Location (UC-03), Charging (UC-04), Remote Commands (UC-05), Trips & History (UC-06), Driving & Energy Analytics & Reports (UC-07), In-App Notifications (UC-08), and User Profile & Preferences (UC-09).
+    The following operational endpoint is **NOT implemented in the backend**:
     * **Prometheus Metrics:** `/metrics` is not implemented.
 
 servers:
@@ -50,6 +47,8 @@ tags:
     description: Service health probes and root status endpoint.
   - name: Authentication
     description: User registration, login, token refresh, logout, and authenticated user profile.
+  - name: Users
+    description: User profile management and notification/unit preferences (UC-09).
   - name: Vehicles
     description: Vehicle association and retrieval of associated vehicles.
   - name: Vehicle Telemetry
@@ -62,10 +61,14 @@ tags:
     description: Managing charging preferences and querying charging session history (UC-04).
   - name: Trips
     description: Querying paginated trip history and detailed trip routes for associated vehicles (UC-06).
+  - name: History
+    description: Querying unified historical vehicle telemetry, sessions, trips, commands, notifications, and lifecycle events.
   - name: Analytics
     description: Driving and energy analytics summaries and trend series for associated vehicles (UC-07).
   - name: Reports
     description: Requesting, polling, listing, and downloading PDF/CSV driving and energy reports.
+  - name: Notifications
+    description: Listing, filtering, reading, and deleting in-app user notifications (UC-08).
   - name: Realtime (WebSocket)
     description: Realtime streaming of vehicle telemetry via WebSocket.
   - name: Internal (MQTT)
@@ -265,9 +268,7 @@ paths:
     get:
       tags: [Authentication]
       summary: Get current authenticated user
-      description: |
-        Returns the profile details of the user associated with the Bearer JWT token.
-        Note: The backend mounts this endpoint at `/auth/me` (not `/users/me`).
+      description: Returns the profile details of the user associated with the Bearer JWT token.
       operationId: getCurrentUser
       security:
         - BearerAuth: []
@@ -289,6 +290,120 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPException'
+
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Get user profile (UC-09)
+      description: Returns the authenticated user's profile (`userId`, `name`, `email`, `createdAt`).
+      operationId: getMyProfile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Authenticated user profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+    patch:
+      tags: [Users]
+      summary: Update user display name (UC-09)
+      description: Updates the authenticated user's display name (`name`).
+      operationId: updateMyProfile
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserProfileUpdate'
+      responses:
+        '200':
+          description: Updated user profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '404':
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '422':
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+
+  /users/me/preferences:
+    get:
+      tags: [Users]
+      summary: Get user preferences (UC-09)
+      description: Returns notification alert preferences and display unit preferences.
+      operationId: getMyPreferences
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Authenticated user preferences.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPreferencesPayload'
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+    put:
+      tags: [Users]
+      summary: Replace user preferences (UC-09)
+      description: Replaces notification alert preferences and display unit preferences.
+      operationId: updateMyPreferences
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserPreferencesPayload'
+      responses:
+        '200':
+          description: Updated user preferences.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPreferencesPayload'
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '422':
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 
   /vehicles:
     get:
@@ -852,6 +967,51 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPException'
 
+  /vehicles/{vehicle_id}/charging/sessions/{session_id}:
+    get:
+      tags: [Charging]
+      summary: Get charging session detail (UC-04)
+      description: Retrieves a single charging session for an associated vehicle.
+      operationId: getChargingSessionDetail
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: vehicle_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Charging session detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChargingSessionResponse'
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '403':
+          description: Access denied (vehicle is not associated with this user).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '404':
+          description: Vehicle or charging session not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+
   /vehicles/{vehicle_id}/trips:
     get:
       tags: [Trips]
@@ -1005,6 +1165,100 @@ paths:
                 $ref: '#/components/schemas/HTTPException'
         '404':
           description: Vehicle or trip not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+
+  /vehicles/{vehicle_id}/history:
+    get:
+      tags: [History]
+      summary: List vehicle history records
+      description: Retrieves paginated historical records for a vehicle across telemetry, charging sessions, trips, commands, notifications, or vehicle events.
+      operationId: getVehicleHistory
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: vehicle_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated history records.
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+
+  /vehicles/{vehicle_id}/history/{record_id}:
+    get:
+      tags: [History]
+      summary: Get vehicle history record detail
+      description: Retrieves a single historical record by ID for an associated vehicle.
+      operationId: getVehicleHistoryDetail
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: vehicle_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: record_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: History record detail.
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '404':
+          description: Record not found.
           content:
             application/json:
               schema:
@@ -1287,6 +1541,216 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPException'
 
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List notifications (UC-08)
+      description: Retrieves paginated in-app notifications for the authenticated user.
+      operationId: listNotifications
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: vehicle_id
+          in: query
+          schema:
+            type: string
+        - name: is_read
+          in: query
+          schema:
+            type: boolean
+        - name: sort
+          in: query
+          schema:
+            type: string
+            default: -created_at
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Paginated notification list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponse'
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+
+  /notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: Get unread notification count (UC-08)
+      operationId: getUnreadNotificationCount
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: vehicle_id
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Unread notification count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCountResponse'
+
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Mark all notifications as read (UC-08)
+      operationId: markAllNotificationsRead
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationReadAllRequest'
+      responses:
+        '200':
+          description: Updated notification count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationReadAllResponse'
+
+  /notifications/delete:
+    post:
+      tags: [Notifications]
+      summary: Delete multiple notifications (UC-08)
+      operationId: deleteManyNotifications
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationDeleteManyRequest'
+      responses:
+        '200':
+          description: Deleted notification count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationDeleteManyResponse'
+
+  /notifications/{notification_id}:
+    get:
+      tags: [Notifications]
+      summary: Get notification detail (UC-08)
+      operationId: getNotificationDetail
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: notification_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Notification detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+        '404':
+          description: Notification not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+    patch:
+      tags: [Notifications]
+      summary: Update notification read state (UC-08)
+      operationId: updateNotificationReadState
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: notification_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationReadUpdate'
+      responses:
+        '200':
+          description: Updated notification.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+    delete:
+      tags: [Notifications]
+      summary: Delete notification (UC-08)
+      operationId: deleteNotification
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: notification_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Notification deleted.
+
+  /notifications/{notification_id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark notification as read (UC-08)
+      operationId: markNotificationRead
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: notification_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Updated notification.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+
   /ws/vehicles/{vehicle_id}:
     get:
       tags: [Realtime (WebSocket)]
@@ -1305,10 +1769,12 @@ paths:
           * `1008` (Policy Violation): Token missing, invalid, expired, user inactive, or vehicle not associated.
           * `1001` (Going Away): Server shutdown (`WebSocketManager.disconnect_all()`).
         * **Server Broadcast:** Server sends JSON frames whenever events occur for `vehicle_id`:
-          * Telemetry updates (`TelemetryResponse`)
-          * Command updates (`{"event": "command_updated", ...}`)
+          * Telemetry updates (`TelemetryResponse`, including `connectivity_status` and `is_stale`)
+          * Command updates (`{"event": "command.updated", "vehicle_id": ..., "timestamp": ..., "data": {...}}`)
           * Charging updates (`{"type": "charging_update", "vehicle_id": ..., "event": {...}, "session": {...}}`)
           * Trip completion (`{"event": "trip.completed", "vehicle_id": ..., "timestamp": ..., "data": {...}}`)
+          * User notifications (`{"event": "notification.created", "vehicle_id": ..., "timestamp": ..., "data": {...}}`, user-scoped)
+          * Connectivity changes (`{"event": "connectivity.changed", "vehicle_id": ..., "timestamp": ..., "data": {"status": ..., "lastCommunicationAt": ...}}`)
       operationId: streamVehicleTelemetryWebSocket
       parameters:
         - name: vehicle_id
@@ -2453,3 +2919,137 @@ components:
             $ref: '#/components/schemas/Report'
         pagination:
           $ref: '#/components/schemas/Pagination'
+
+    UserProfileUpdate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+
+    UserProfileResponse:
+      type: object
+      required: [userId, name, email, createdAt]
+      properties:
+        userId:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        createdAt:
+          type: string
+          format: date-time
+
+    NotificationPreferencesPayload:
+      type: object
+      properties:
+        enabledTypes:
+          type: array
+          items:
+            type: string
+        lowBatteryThresholdPercent:
+          type: integer
+          minimum: 5
+          maximum: 50
+
+    UnitPreferencesPayload:
+      type: object
+      properties:
+        distance:
+          type: string
+          enum: [KM, MILES]
+        temperature:
+          type: string
+          enum: [CELSIUS, FAHRENHEIT]
+
+    UserPreferencesPayload:
+      type: object
+      required: [notifications, units]
+      properties:
+        notifications:
+          $ref: '#/components/schemas/NotificationPreferencesPayload'
+        units:
+          $ref: '#/components/schemas/UnitPreferencesPayload'
+
+    NotificationResponse:
+      type: object
+      required: [notification_id, vehicle_id, event_type, message, is_read, created_at]
+      properties:
+        notification_id:
+          type: string
+        vehicle_id:
+          type: string
+        event_type:
+          type: string
+        message:
+          type: string
+        metadata:
+          type: object
+        is_read:
+          type: boolean
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    NotificationListResponse:
+      type: object
+      required: [notifications, pagination]
+      properties:
+        notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationResponse'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    UnreadCountResponse:
+      type: object
+      required: [unread_count]
+      properties:
+        unread_count:
+          type: integer
+
+    NotificationReadAllRequest:
+      type: object
+      properties:
+        vehicle_id:
+          type: string
+          nullable: true
+
+    NotificationReadAllResponse:
+      type: object
+      required: [updated_count]
+      properties:
+        updated_count:
+          type: integer
+
+    NotificationReadUpdate:
+      type: object
+      required: [read]
+      properties:
+        read:
+          type: boolean
+
+    NotificationDeleteManyRequest:
+      type: object
+      required: [notification_ids]
+      properties:
+        notification_ids:
+          type: array
+          items:
+            type: string
+
+    NotificationDeleteManyResponse:
+      type: object
+      required: [deleted_count]
+      properties:
+        deleted_count:
+          type: integer

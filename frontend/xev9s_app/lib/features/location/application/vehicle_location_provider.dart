@@ -16,6 +16,7 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
   LocationRepository? _repository;
   Object? _refreshError;
   String? _currentVehicleId;
+  VehicleLocation? _lastGeocodedLocation;
   DateTime? _lastAddressFetchAt;
   bool _isFetchingAddress = false;
 
@@ -30,6 +31,7 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
     _repository = ref.watch(locationRepositoryProvider);
     final vehicleId = ref.watch(selectedVehicleProvider);
     _currentVehicleId = vehicleId;
+    _lastGeocodedLocation = null;
 
     if (vehicleId == null || vehicleId.isEmpty) {
       return null;
@@ -37,6 +39,7 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
 
     ref.listen(authControllerProvider, (previous, next) {
       if (next is AuthUnauthenticated) {
+        _lastGeocodedLocation = null;
         state = const AsyncData(null);
       }
     });
@@ -71,7 +74,9 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
       }
     });
 
-    return _repository!.getLocation(vehicleId);
+    final initial = await _repository!.getLocation(vehicleId);
+    if (initial.hasCoordinates) _lastGeocodedLocation = initial;
+    return initial;
   }
 
   /// Refreshes vehicle location via REST while keeping previous data visible (no spinner flash).
@@ -85,6 +90,7 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
 
     try {
       final location = await _repository!.getLocation(vehicleId);
+      if (location.hasCoordinates) _lastGeocodedLocation = location;
       _refreshError = null;
       state = AsyncData(location);
     } catch (e, st) {
@@ -103,6 +109,9 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
 
     final current = state.hasValue ? state.value : null;
     if (current == null) {
+      if (incoming.description != null && incoming.hasCoordinates) {
+        _lastGeocodedLocation = incoming;
+      }
       state = AsyncData(incoming);
       if (incoming.description == null && incoming.hasCoordinates) {
         _scheduleAddressFetch(incoming.vehicleId);
@@ -115,12 +124,15 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
     if (currentReported == null ||
         (newReported != null && newReported.isAfter(currentReported))) {
       final hadDescription = incoming.description != null;
+      final anchor = _lastGeocodedLocation ?? current;
       final movedEnough = hasMovedBeyondAddressThreshold(
-        current,
+        anchor,
         incoming,
         _addressRefreshDistanceMeters,
       );
-      if (!hadDescription && current.description != null) {
+      if (hadDescription && incoming.hasCoordinates) {
+        _lastGeocodedLocation = incoming;
+      } else if (!hadDescription && current.description != null) {
         incoming = incoming.copyWith(description: current.description);
       }
       state = AsyncData(incoming);
@@ -150,9 +162,11 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
         if (!ref.mounted || _currentVehicleId != vehicleId) return;
         final latest = state.hasValue ? state.value : null;
         if (latest == null) {
+          if (fetched.hasCoordinates) _lastGeocodedLocation = fetched;
           state = AsyncData(fetched);
         } else if (fetched.description != null &&
             fetched.description!.trim().isNotEmpty) {
+          if (fetched.hasCoordinates) _lastGeocodedLocation = fetched;
           state = AsyncData(latest.copyWith(description: fetched.description));
         }
       } catch (_) {

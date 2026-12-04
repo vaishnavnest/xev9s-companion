@@ -24,13 +24,12 @@ The Flutter app **strictly forbids hardcoded backend URLs**. Configuration value
 
 | Variable Name | Description | Example Values |
 |---------------|-------------|----------------|
-| `API_BASE_URL` | Base URL for REST API calls | • Local Mock: `http://localhost:4010`<br>• Android Emulator (Local): `http://10.0.2.2:4010`<br>• Dev Cluster: `https://api.dev.xev9s.com/api/v1`<br>• Staging: `https://api.staging.xev9s.com/api/v1`<br>• Production: `https://api.xev9s.com/api/v1` |
-| `WS_BASE_URL` | Base URL for WebSocket connections | • Local Mock: `ws://localhost:4010`<br>• Dev Cluster: `wss://api.dev.xev9s.com/ws`<br>• Production: `wss://api.xev9s.com/ws` |
+| `API_BASE_URL` | Base URL for REST API calls | • Local FastAPI: `http://localhost:8000`<br>• Nginx Web Proxy (Compose/K8s): `/api`<br>• Local Mock: `http://localhost:4010`<br>• Android Emulator (Local): `http://10.0.2.2:8000`<br>• Dev Cluster: `https://api.dev.xev9s.com` |
+| `WS_BASE_URL` | Base URL for WebSocket connections | • Local FastAPI: `ws://localhost:8000`<br>• Local Mock: `ws://localhost:4011`<br>• Dev Cluster: `wss://api.dev.xev9s.com` |
 
 > **Note on Prefixing:**
-> - Prism Mock server serves routes at root (`/vehicles`, `/auth/login`).
-> - Real backend environments mount endpoints with `/api/v1` prefix (`/api/v1/vehicles`).
-> The `API_BASE_URL` variable must include `/api/v1` when targeting real backend servers.
+> - Both the FastAPI backend and the mock server serve routes at root (`/vehicles`, `/auth/login`, `/ws/vehicles/{vehicle_id}`) **without** an `/api/v1` prefix.
+> - When served behind the Flutter Web Nginx reverse proxy (`frontend/xev9s_app/nginx.conf`), `API_BASE_URL=/api` is used and Nginx strips `/api/` when proxying to the backend.
 
 ---
 
