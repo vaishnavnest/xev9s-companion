@@ -78,10 +78,12 @@ jobs:
       - name: Verify AWS Simulation Deployment & Generate Report
         id: verify_aws
         continue-on-error: true
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version || github.ref_name }}
         run: |
           python3 scripts/verify_deployment.py \
             --target-type aws-simulation \
-            --release-version "${{ inputs.release_version || github.ref_name }}" \
+            --release-version "$RELEASE_VERSION" \
             --target-environment "aws-simulation-localstack" \
             --timeout 60 \
             --auto-rollback \
@@ -142,6 +144,7 @@ jobs:
         env:
           JWT_SECRET: ${{ secrets.JWT_SECRET_KEY || 'ci-ephemeral-jwt-secret-key-32-chars-minimum' }}
           PAIRING_PEPPER: ${{ secrets.VEHICLE_PAIRING_PEPPER || 'ci-ephemeral-pairing-pepper-value' }}
+          SIMULATE_FAILURE: ${{ inputs.simulate_failure }}
         run: |
           kubectl apply -f infrastructure/k8s/base/namespace.yaml
           kubectl -n xev9s create secret generic xev9s-secrets \
@@ -150,7 +153,7 @@ jobs:
             --from-literal=VEHICLE_PAIRING_PEPPER="$PAIRING_PEPPER" \
             --dry-run=client -o yaml | kubectl apply -f -
           kubectl apply -k infrastructure/k8s/overlays/kind
-          if [ "${{ inputs.simulate_failure }}" = "true" ]; then
+          if [ "$SIMULATE_FAILURE" = "true" ]; then
             kubectl -n xev9s set image deployment/backend backend=xev9s-backend:faulty-9.9.9
           fi
 
@@ -176,10 +179,12 @@ jobs:
       - name: Verify Kubernetes Deployment & Generate Report
         id: verify_k8s
         continue-on-error: true
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version || github.ref_name }}
         run: |
           python3 scripts/verify_deployment.py \
             --target-type kubernetes \
-            --release-version "${{ inputs.release_version || github.ref_name }}" \
+            --release-version "$RELEASE_VERSION" \
             --target-environment "kind-ci" \
             --timeout 45 \
             --auto-rollback \
