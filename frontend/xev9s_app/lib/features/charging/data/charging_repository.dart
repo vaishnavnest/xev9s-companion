@@ -77,7 +77,7 @@ class ApiChargingRepository implements ChargingRepository {
     final body = buildChargingPreferencesPayload(
       targetPercent: targetPercent,
       schedule: schedule,
-      timezone: current?.timezone ?? 'UTC',
+      timezone: resolveLocalIanaTimezone(),
       stopChargingAtTarget: current?.stopChargingAtTarget ?? true,
     );
     final updated = await apiClient.put<ChargingOverview>(

@@ -73,6 +73,7 @@ class ChargingSessionLifecycle:
         return {
             "session_id": event.session_id,
             "status": ChargingSessionStatus.ACTIVE.value,
+            "duration_seconds": 0.0,
         }
 
     def update_progress(
@@ -123,6 +124,8 @@ class ChargingSessionLifecycle:
             event.charging_power_kw,
         )
 
+        duration_seconds = (event_timestamp - started_at).total_seconds()
+
         self.session_repository.update_session(
             event.session_id,
             {
@@ -131,12 +134,16 @@ class ChargingSessionLifecycle:
                 "average_charging_power_kw": average,
                 "peak_charging_power_kw": peak_power,
                 "power_sample_count": sample_count + 1,
-                "duration_seconds": (event_timestamp - started_at).total_seconds(),
+                "duration_seconds": duration_seconds,
             },
             session=session,
         )
 
-        return {"session_id": event.session_id, "status": "active"}
+        return {
+            "session_id": event.session_id,
+            "status": "active",
+            "duration_seconds": duration_seconds,
+        }
 
     def pause(self, event: ChargingEvent, active_session: dict, session):
         return self.transitions.pause(event, active_session, session)

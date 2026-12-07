@@ -26,6 +26,7 @@ class _ChargingPageState extends ConsumerState<ChargingPage> {
   int? _tickingDurationSeconds;
   int? _serverDurationBase;
   ChargingState? _lastState;
+  bool _wasActivelyCharging = false;
 
   @override
   void dispose() {
@@ -39,19 +40,26 @@ class _ChargingPageState extends ConsumerState<ChargingPage> {
       _tickingDurationSeconds = null;
       _serverDurationBase = null;
       _lastState = null;
+      _wasActivelyCharging = false;
       return;
     }
 
-    final isCharging = data.state == ChargingState.charging;
+    final isActivelyCharging =
+        data.state == ChargingState.charging &&
+        (data.powerKw == null || data.powerKw! > 0);
     final serverDuration = data.sessionDurationSeconds;
 
-    if (serverDuration != _serverDurationBase || data.state != _lastState) {
+    if (serverDuration != _serverDurationBase ||
+        data.state != _lastState ||
+        isActivelyCharging != _wasActivelyCharging) {
       _serverDurationBase = serverDuration;
-      _tickingDurationSeconds = serverDuration;
+      _tickingDurationSeconds =
+          serverDuration ?? (isActivelyCharging ? 0 : null);
       _lastState = data.state;
+      _wasActivelyCharging = isActivelyCharging;
 
       _ticker?.cancel();
-      if (isCharging && serverDuration != null) {
+      if (isActivelyCharging) {
         _ticker = Timer.periodic(const Duration(seconds: 1), (timer) {
           if (mounted) {
             setState(() {
