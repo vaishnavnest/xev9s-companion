@@ -85,6 +85,7 @@ spec:
                   key: CORS_ORIGINS
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
           resources:
@@ -115,7 +116,11 @@ spec:
           volumeMounts:
             - name: reports-storage
               mountPath: /data/reports
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: reports-storage
           persistentVolumeClaim:
             claimName: reports-pvc
+        - name: tmp
+          emptyDir: {}

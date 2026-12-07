@@ -38,6 +38,7 @@ spec:
           image: mongo:7.0
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
           args:
@@ -83,6 +84,11 @@ spec:
           volumeMounts:
             - name: mongodb-data
               mountPath: /data/db
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
   volumeClaimTemplates:
     - metadata:
         name: mongodb-data

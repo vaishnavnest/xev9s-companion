@@ -28,6 +28,8 @@ spec:
       containers:
         - name: backend
           imagePullPolicy: IfNotPresent
+          securityContext:
+            readOnlyRootFilesystem: true
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -42,6 +44,8 @@ spec:
       containers:
         - name: report-worker
           imagePullPolicy: IfNotPresent
+          securityContext:
+            readOnlyRootFilesystem: true
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -56,6 +60,8 @@ spec:
       containers:
         - name: simulator
           imagePullPolicy: IfNotPresent
+          securityContext:
+            readOnlyRootFilesystem: true
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -70,3 +76,5 @@ spec:
       containers:
         - name: frontend
           imagePullPolicy: IfNotPresent
+          securityContext:
+            readOnlyRootFilesystem: true
