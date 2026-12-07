@@ -71,15 +71,13 @@ class _FakeVehiclesController extends VehiclesController {
   FutureOr<List<VehicleSummary>> build() async => const [
         VehicleSummary(
           vehicleId: 'veh_1',
-          name: 'XEV Alpha',
-          model: 'XEV 9S',
+          model: 'XEV 9S Alpha',
           identifier: 'veh_1',
           associationStatus: AssociationStatus.associated,
         ),
         VehicleSummary(
           vehicleId: 'veh_2',
-          name: 'XEV Beta',
-          model: 'XEV 9S',
+          model: 'XEV 9S Beta',
           identifier: 'veh_2',
           associationStatus: AssociationStatus.associated,
         ),
@@ -202,8 +200,8 @@ void main() {
     expect(find.byKey(const Key('unread_dot_n1')), findsOneWidget);
     expect(find.byKey(const Key('unread_dot_n2')), findsNothing);
     // Multi-vehicle names shown
-    expect(find.textContaining('XEV Alpha'), findsOneWidget);
-    expect(find.textContaining('XEV Beta'), findsOneWidget);
+    expect(find.textContaining('XEV 9S Alpha'), findsOneWidget);
+    expect(find.textContaining('XEV 9S Beta'), findsOneWidget);
   });
 
   testWidgets('renders all 3 empty states and clear filters', (tester) async {

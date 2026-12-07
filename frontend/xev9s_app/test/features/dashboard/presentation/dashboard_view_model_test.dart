@@ -6,7 +6,6 @@ void main() {
   group('DashboardViewModel Tests', () {
     final baseStatus = VehicleStatus(
       vehicleId: 'veh_01',
-      name: 'Primary Car',
       model: 'XEV 9S Performance',
       vehicleState: VehicleState.parked,
       connectivity: ConnectivityStatus.online,
@@ -27,8 +26,9 @@ void main() {
         clock: DateTime.parse('2026-11-18T05:05:00.000Z'),
       );
 
-      expect(vm.displayName, 'Primary Car');
+      expect(vm.displayName, 'XEV 9S Performance');
       expect(vm.modelName, 'XEV 9S Performance');
+      expect(vm.vehicleIdDisplay, 'veh_01');
       expect(vm.vehicleStateLabel, 'Parked');
       expect(vm.connectivityLabel, 'Online');
       expect(vm.batteryPercentDisplay, '75%');

@@ -112,7 +112,6 @@ void main() {
 
     final baseStatus = VehicleStatus(
       vehicleId: 'veh_01',
-      name: 'Asha\'s XEV 9S',
       model: 'XEV 9S AWD Performance',
       vehicleState: VehicleState.parked,
       connectivity: ConnectivityStatus.online,
@@ -267,8 +266,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Vehicle header
-      expect(find.text('Asha\'s XEV 9S'), findsOneWidget);
       expect(find.text('XEV 9S AWD Performance'), findsOneWidget);
+      expect(find.text('veh_01'), findsOneWidget);
 
       // Battery & Range card
       expect(find.text('-'), findsWidgets); // Speed, battery, charging power all return '-'
@@ -355,7 +354,7 @@ void main() {
       await tester.pumpWidget(createWidget(statusValue: AsyncData(baseStatus)));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text("Asha's XEV 9S"));
+      await tester.tap(find.text('XEV 9S AWD Performance'));
       await tester.pumpAndSettle();
 
       expect(find.text('Switch Vehicle'), findsOneWidget);
@@ -382,14 +381,14 @@ void main() {
       await tester.pumpWidget(createWidget(statusValue: AsyncData(baseStatus)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Asha\'s XEV 9S'), findsOneWidget);
+      expect(find.text('XEV 9S AWD Performance'), findsOneWidget);
 
       // 2. Wide viewport (>= 720)
       tester.view.physicalSize = const Size(1024, 900);
       await tester.pumpWidget(createWidget(statusValue: AsyncData(baseStatus)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Asha\'s XEV 9S'), findsOneWidget);
+      expect(find.text('XEV 9S AWD Performance'), findsOneWidget);
     });
   });
 }

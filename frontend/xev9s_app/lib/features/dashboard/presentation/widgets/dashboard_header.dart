@@ -50,8 +50,8 @@ class DashboardHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      vm.modelName,
-                      style: theme.textTheme.bodyMedium?.copyWith(
+                      vm.vehicleIdDisplay,
+                      style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),

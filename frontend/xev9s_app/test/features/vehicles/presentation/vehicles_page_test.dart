@@ -91,7 +91,6 @@ void main() {
 
   const vAssociated = VehicleSummary(
     vehicleId: 'veh_001',
-    name: 'My Beast',
     model: 'XEV 9S Performance',
     identifier: 'XEV-001',
     associationStatus: AssociationStatus.associated,
@@ -100,7 +99,6 @@ void main() {
 
   const vPending = VehicleSummary(
     vehicleId: 'veh_002',
-    name: 'Pending Vehicle',
     model: 'XEV 9S Base',
     identifier: 'XEV-002',
     associationStatus: AssociationStatus.pending,
@@ -167,8 +165,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(VehicleCard), findsNWidgets(2));
-      expect(find.text('My Beast'), findsOneWidget);
-      expect(find.text('Pending Vehicle'), findsOneWidget);
+      expect(find.text('XEV 9S Performance'), findsOneWidget);
+      expect(find.text('XEV 9S Base'), findsOneWidget);
       expect(find.text('Associated'), findsOneWidget);
       expect(find.text('Pending'), findsOneWidget);
       expect(find.text('Online'), findsOneWidget);
@@ -187,7 +185,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Pending Vehicle'));
+      await tester.tap(find.text('XEV 9S Base'));
       await tester.pump();
 
       expect(find.text('This vehicle is still pending association.'), findsOneWidget);
@@ -222,7 +220,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('My Beast'));
+      await tester.tap(find.text('XEV 9S Performance'));
       await tester.pumpAndSettle();
 
       expect(container.read(selectedVehicleProvider), equals('veh_001'));

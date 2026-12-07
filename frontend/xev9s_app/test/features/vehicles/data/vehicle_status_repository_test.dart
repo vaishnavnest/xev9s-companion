@@ -46,7 +46,6 @@ void main() {
       final status = await repo.getStatus('veh_9S0001');
 
       expect(status.vehicleId, 'veh_9S0001');
-      expect(status.name, 'My EV');
       expect(status.battery?.percent, 80.0);
     });
 

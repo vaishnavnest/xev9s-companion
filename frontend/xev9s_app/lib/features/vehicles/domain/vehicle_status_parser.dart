@@ -101,7 +101,6 @@ VehicleStatus parseVehicleStatusFromJson(Map<String, dynamic> json) {
 
   return VehicleStatus(
     vehicleId: vehicleId,
-    name: json['name'] as String?,
     model: json['model'] as String?,
     vehicleState: vehicleState,
     connectivity: connectivity,

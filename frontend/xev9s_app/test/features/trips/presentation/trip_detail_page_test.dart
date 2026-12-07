@@ -80,7 +80,6 @@ class _FakeVehiclesController extends AsyncNotifier<List<VehicleSummary>>
   Future<List<VehicleSummary>> build() async => const [
         VehicleSummary(
           vehicleId: 'veh_1',
-          name: 'XEV 9S',
           model: 'Pack 3',
           identifier: 'VIN1',
           associationStatus: AssociationStatus.associated,

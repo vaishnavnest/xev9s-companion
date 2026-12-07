@@ -97,7 +97,6 @@ void main() {
 
     final initialStatus = VehicleStatus(
       vehicleId: 'veh_01',
-      name: 'My XEV 9S',
       model: 'XEV 9S Performance',
       vehicleState: VehicleState.parked,
       connectivity: ConnectivityStatus.online,
@@ -302,7 +301,6 @@ void main() {
 
       final v2Status = initialStatus.copyWith(
         vehicleId: 'veh_02',
-        name: 'Second EV',
       );
       repo.statusResult = v2Status;
 

@@ -7,7 +7,6 @@ import 'vehicle_connectivity.dart';
 class VehicleSummary extends Equatable {
   const VehicleSummary({
     required this.vehicleId,
-    required this.name,
     required this.model,
     required this.identifier,
     required this.associationStatus,
@@ -15,14 +14,13 @@ class VehicleSummary extends Equatable {
   });
 
   final String vehicleId;
-  final String name;
   final String model;
   final String identifier;
   final AssociationStatus associationStatus;
   final VehicleConnectivity? connectivity;
 
-  /// User-facing display name: custom friendly name if set and not empty, fallback to model.
-  String get displayName => name.trim().isNotEmpty ? name : model;
+  /// User-facing display name.
+  String get displayName => model;
 
   bool get isAssociated => associationStatus == AssociationStatus.associated;
   bool get isPending => associationStatus == AssociationStatus.pending;
@@ -32,7 +30,6 @@ class VehicleSummary extends Equatable {
   factory VehicleSummary.fromJson(Map<String, dynamic> json) {
     final vehicleId = (json['vehicleId'] ?? json['vehicle_id']) as String?;
     final model = json['model'] as String?;
-    final name = (json['name'] ?? model) as String?;
     final identifier =
         (json['identifier'] ??
                 (json.containsKey('vehicle_id') ? json['vehicle_id'] : null))
@@ -44,9 +41,6 @@ class VehicleSummary extends Equatable {
 
     if (vehicleId == null || vehicleId.isEmpty) {
       throw const FormatException('Missing required field: vehicleId');
-    }
-    if (name == null) {
-      throw const FormatException('Missing required field: name');
     }
     if (model == null || model.isEmpty) {
       throw const FormatException('Missing required field: model');
@@ -60,7 +54,6 @@ class VehicleSummary extends Equatable {
 
     return VehicleSummary(
       vehicleId: vehicleId,
-      name: name,
       model: model,
       identifier: identifier,
       associationStatus: AssociationStatus.fromString(rawStatus),
@@ -72,7 +65,6 @@ class VehicleSummary extends Equatable {
 
   Map<String, dynamic> toJson() => {
     'vehicleId': vehicleId,
-    'name': name,
     'model': model,
     'identifier': identifier,
     'associationStatus': associationStatus.wireValue,
@@ -82,7 +74,6 @@ class VehicleSummary extends Equatable {
   @override
   List<Object?> get props => [
     vehicleId,
-    name,
     model,
     identifier,
     associationStatus,

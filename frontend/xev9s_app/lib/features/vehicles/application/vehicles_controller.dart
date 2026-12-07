@@ -59,13 +59,11 @@ class VehiclesController extends AsyncNotifier<List<VehicleSummary>> {
   Future<List<VehicleSummary>> associate({
     required String identifier,
     required String pairingCode,
-    String? name,
   }) async {
     try {
       final updatedList = await _repository.associateVehicle(
         identifier: identifier,
         pairingCode: pairingCode,
-        name: name,
       );
       _handleAutoSelection(updatedList);
       state = AsyncData(updatedList);

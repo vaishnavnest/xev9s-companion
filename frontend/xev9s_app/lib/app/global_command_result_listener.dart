@@ -72,7 +72,7 @@ class _GlobalCommandResultListenerState
     if (vehicles != null) {
       for (final v in vehicles) {
         if (v.vehicleId == command.vehicleId) {
-          vehicleName = v.name;
+          vehicleName = v.displayName;
           break;
         }
       }
