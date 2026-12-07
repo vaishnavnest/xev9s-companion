@@ -49,26 +49,11 @@ class ProfilePreferencesCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: ProfileUnitMiniTile(
-                    key: const Key('profile_pref_distance_summary'),
-                    badgeText: units.distance.shortLabel.toUpperCase(),
-                    label: 'Distance',
-                    value: units.distance.shortLabel,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ProfileUnitMiniTile(
-                    key: const Key('profile_pref_temp_summary'),
-                    badgeText: units.temperature.shortLabel,
-                    label: 'Temp',
-                    value: units.temperature.shortLabel,
-                  ),
-                ),
-              ],
+            ProfileUnitMiniTile(
+              key: const Key('profile_pref_distance_summary'),
+              badgeText: units.distance.shortLabel.toUpperCase(),
+              label: 'Distance',
+              value: units.distance.shortLabel,
             ),
             const SizedBox(height: 10),
             ProfilePrefSummaryRow(

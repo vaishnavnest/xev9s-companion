@@ -9,12 +9,21 @@ import '../domain/user_summary.dart';
 /// Abstract contract for authentication and session management.
 abstract class AuthRepository {
   /// Authenticates using identifier (email) and password.
-  /// Saves access and refresh tokens locally on success.
-  Future<AuthSession> login(String identifier, String password);
+  /// Saves access and refresh tokens locally on success according to [rememberMe].
+  Future<AuthSession> login(
+    String identifier,
+    String password, {
+    bool rememberMe = true,
+  });
 
   /// Registers a new user account.
-  /// Saves access and refresh tokens locally on success.
-  Future<AuthSession> register(String name, String email, String password);
+  /// Saves access and refresh tokens locally on success according to [rememberMe].
+  Future<AuthSession> register(
+    String name,
+    String email,
+    String password, {
+    bool rememberMe = true,
+  });
 
   /// Fetches current user profile from GET /auth/me.
   Future<UserSummary> currentUser({String? accessToken});
@@ -32,7 +41,11 @@ class ApiAuthRepository implements AuthRepository {
   final TokenStorage tokenStorage;
 
   @override
-  Future<AuthSession> login(String identifier, String password) async {
+  Future<AuthSession> login(
+    String identifier,
+    String password, {
+    bool rememberMe = true,
+  }) async {
     // Identifier is trimmed; password must not be trimmed
     final trimmedIdentifier = identifier.trim();
 
@@ -67,17 +80,18 @@ class ApiAuthRepository implements AuthRepository {
       throw const FormatException('Missing required tokens in login response');
     }
 
-    await tokenStorage.saveTokens(
-      accessToken: accessToken,
-      refreshToken: refreshToken,
-    );
-
-    UserSummary user;
+    final UserSummary user;
     if (tokenData['user'] is Map<String, dynamic>) {
       user = UserSummary.fromJson(tokenData['user'] as Map<String, dynamic>);
     } else {
       user = await currentUser(accessToken: accessToken);
     }
+
+    await tokenStorage.saveTokens(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      persist: rememberMe,
+    );
 
     return AuthSession(
       accessToken: accessToken,
@@ -92,8 +106,9 @@ class ApiAuthRepository implements AuthRepository {
   Future<AuthSession> register(
     String name,
     String email,
-    String password,
-  ) async {
+    String password, {
+    bool rememberMe = true,
+  }) async {
     final trimmedName = name.trim();
     final trimmedEmail = email.trim();
 
@@ -124,14 +139,16 @@ class ApiAuthRepository implements AuthRepository {
           ((resp['expires_in'] ?? resp['expiresIn']) as num?)?.toInt() ?? 900;
       final tokenType =
           (resp['token_type'] ?? resp['tokenType']) as String? ?? 'Bearer';
-      await tokenStorage.saveTokens(
-        accessToken: accessToken,
-        refreshToken: refreshToken,
-      );
 
       final user = resp['user'] is Map<String, dynamic>
           ? UserSummary.fromJson(resp['user'] as Map<String, dynamic>)
-          : await currentUser();
+          : await currentUser(accessToken: accessToken);
+
+      await tokenStorage.saveTokens(
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+        persist: rememberMe,
+      );
 
       return AuthSession(
         accessToken: accessToken,
@@ -143,7 +160,7 @@ class ApiAuthRepository implements AuthRepository {
     }
 
     // Backend returns UserResponse without tokens: establish session via login
-    return await login(trimmedEmail, password);
+    return await login(trimmedEmail, password, rememberMe: rememberMe);
   }
 
   @override

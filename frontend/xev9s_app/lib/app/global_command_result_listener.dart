@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme/app_theme.dart';
 import '../features/controls/application/command_session.dart';
 import '../features/controls/application/command_tracker_provider.dart';
 import '../features/controls/domain/command.dart';
@@ -8,6 +9,7 @@ import '../features/controls/domain/command_status.dart';
 import '../features/vehicles/application/vehicles_controller.dart';
 import 'announced_command_ids_provider.dart';
 import 'router.dart';
+import 'widgets/app_notification_banner.dart';
 
 /// Global listener placed above the router shell that observes command outcomes
 /// and surfaces SnackBars when completed while navigating outside /controls (UC-05).
@@ -77,18 +79,26 @@ class _GlobalCommandResultListenerState
     }
 
     final String message;
+    final IconData icon;
+    final Color accentColor;
     switch (command.status) {
       case CommandStatus.succeeded:
         message = '${command.commandType.label} succeeded for $vehicleName';
+        icon = Icons.check_circle_rounded;
+        accentColor = AppTheme.accentColor;
         break;
       case CommandStatus.failed:
         final reason =
             command.failureReason ??
             'The vehicle did not complete the request.';
         message = '${command.commandType.label} failed: $reason';
+        icon = Icons.error_outline_rounded;
+        accentColor = AppTheme.errorColor;
         break;
       case CommandStatus.timedOut:
         message = '${command.commandType.label} timed out';
+        icon = Icons.timer_off_outlined;
+        accentColor = AppTheme.warningColor;
         break;
       default:
         return;
@@ -99,21 +109,13 @@ class _GlobalCommandResultListenerState
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
 
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          duration: const Duration(seconds: 4),
-          showCloseIcon: true,
-          action: SnackBarAction(
-            label: 'View',
-            onPressed: () {
-              messenger.hideCurrentSnackBar();
-              ref.read(routerProvider).go('/controls');
-            },
-          ),
-        ),
-      );
+    showAppNotificationBanner(
+      messenger: messenger,
+      title: message,
+      icon: icon,
+      accentColor: accentColor,
+      actionLabel: 'View',
+      onAction: () => ref.read(routerProvider).go('/controls'),
+    );
   }
 }

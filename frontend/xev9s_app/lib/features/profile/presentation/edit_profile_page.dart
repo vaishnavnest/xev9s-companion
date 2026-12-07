@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_notification_banner.dart';
 import '../../../core/utils/validators.dart';
 import '../../../shared/widgets/async_value_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
@@ -84,8 +85,11 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     if (!mounted) return;
     if (ok) {
       setState(() => _allowLeave = true);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Profile updated')));
+      showAppNotificationBanner(
+        messenger: ScaffoldMessenger.of(context),
+        title: 'Profile updated',
+        icon: Icons.check_circle_rounded,
+      );
       _popOrGoProfile();
     }
   }

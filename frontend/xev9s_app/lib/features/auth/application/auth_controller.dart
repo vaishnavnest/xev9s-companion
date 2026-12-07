@@ -78,9 +78,19 @@ class AuthController extends Notifier<AuthState> {
   }
 
   /// Logs in with email/identifier and password.
-  Future<void> login(String identifier, String password) async {
+  /// When [rememberMe] is true, tokens are persisted securely; otherwise
+  /// they are kept in memory only for the current app session.
+  Future<void> login(
+    String identifier,
+    String password, {
+    bool rememberMe = true,
+  }) async {
     try {
-      final session = await _authRepository.login(identifier, password);
+      final session = await _authRepository.login(
+        identifier,
+        password,
+        rememberMe: rememberMe,
+      );
       try {
         final selectedId = ref.read(selectedVehicleProvider);
         if (selectedId == null || selectedId.isEmpty) {
@@ -107,9 +117,19 @@ class AuthController extends Notifier<AuthState> {
   }
 
   /// Registers a new user account.
-  Future<void> register(String name, String email, String password) async {
+  Future<void> register(
+    String name,
+    String email,
+    String password, {
+    bool rememberMe = true,
+  }) async {
     try {
-      final session = await _authRepository.register(name, email, password);
+      final session = await _authRepository.register(
+        name,
+        email,
+        password,
+        rememberMe: rememberMe,
+      );
       await ref.read(selectedVehicleProvider.notifier).clear();
       state = AuthAuthenticated(session.user);
     } on AppError {

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../app/widgets/app_notification_banner.dart';
 import '../../../../core/utils/validators.dart';
 import 'auth_form_widgets.dart';
 
@@ -98,12 +99,10 @@ class LoginFormFields extends StatelessWidget {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Please contact your administrator to reset password.',
-                    ),
-                  ),
+                showAppNotificationBanner(
+                  messenger: ScaffoldMessenger.of(context),
+                  title: 'Please contact your administrator to reset password.',
+                  icon: Icons.info_outline_rounded,
                 );
               },
               child: Text(

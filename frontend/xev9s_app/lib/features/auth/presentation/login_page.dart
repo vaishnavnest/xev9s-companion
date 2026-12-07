@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/storage/token_storage.dart';
 import '../application/auth_controller.dart';
 import 'widgets/login_form_body.dart';
 import 'widgets/login_form_fields.dart';
@@ -70,13 +71,21 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     try {
       await ref
           .read(authControllerProvider.notifier)
-          .login(_identifierController.text, _passwordController.text);
+          .login(
+            _identifierController.text,
+            _passwordController.text,
+            rememberMe: _rememberMe,
+          );
     } on AppError catch (e) {
       if (!mounted) return;
       setState(() {
         _generalError = e.displayMessage;
         _fieldErrors = e.fieldErrors;
       });
+      _clearPasswordSafely();
+    } on TokenStorageException catch (e) {
+      if (!mounted) return;
+      setState(() => _generalError = e.message);
       _clearPasswordSafely();
     } catch (e) {
       if (!mounted) return;

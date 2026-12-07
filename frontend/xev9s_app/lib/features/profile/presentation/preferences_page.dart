@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_notification_banner.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../shared/widgets/async_value_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
@@ -100,8 +101,11 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
         _saved = draft;
         _draft = draft;
       });
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Preferences saved')));
+      showAppNotificationBanner(
+        messenger: ScaffoldMessenger.of(context),
+        title: 'Preferences saved',
+        icon: Icons.check_circle_rounded,
+      );
     }
   }
 
@@ -149,11 +153,6 @@ class _PreferencesPageState extends ConsumerState<PreferencesPage> {
               onDistanceChanged: (unit) => setState(() {
                 _draft = draft.copyWith(
                   units: draft.units.copyWith(distance: unit),
-                );
-              }),
-              onTemperatureChanged: (unit) => setState(() {
-                _draft = draft.copyWith(
-                  units: draft.units.copyWith(temperature: unit),
                 );
               }),
               onThemeModeChanged: (mode) =>

@@ -29,7 +29,7 @@ class FakeTokenStorage implements TokenStorage {
   Future<void> saveRefreshToken(String token) async => refreshToken = token;
 
   @override
-  Future<void> saveTokens({required String accessToken, required String refreshToken}) async {
+  Future<void> saveTokens({required String accessToken, required String refreshToken, bool? persist}) async {
     this.accessToken = accessToken;
     this.refreshToken = refreshToken;
   }

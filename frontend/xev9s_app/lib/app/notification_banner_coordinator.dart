@@ -11,6 +11,7 @@ class NotificationBannerPayload extends Equatable {
     required this.title,
     required this.message,
     required this.targetRoute,
+    this.type = NotificationType.unknown,
   });
 
   factory NotificationBannerPayload.single(AppNotification notification) {
@@ -20,6 +21,7 @@ class NotificationBannerPayload extends Equatable {
       title: notification.title,
       message: notification.message,
       targetRoute: '/notifications/$encodedId',
+      type: notification.type,
     );
   }
 
@@ -29,6 +31,7 @@ class NotificationBannerPayload extends Equatable {
       title: '$count new notifications',
       message: '',
       targetRoute: '/notifications',
+      type: NotificationType.unknown,
     );
   }
 
@@ -36,9 +39,10 @@ class NotificationBannerPayload extends Equatable {
   final String title;
   final String message;
   final String targetRoute;
+  final NotificationType type;
 
   @override
-  List<Object?> get props => [isBurst, title, message, targetRoute];
+  List<Object?> get props => [isBurst, title, message, targetRoute, type];
 }
 
 /// Pure coordinator deciding whether an incoming live notification should

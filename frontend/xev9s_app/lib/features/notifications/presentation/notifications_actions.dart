@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_notification_banner.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../application/notifications_provider.dart';
 import '../domain/app_notification.dart';
@@ -16,18 +18,23 @@ Future<void> markAllNotificationsRead({
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
 
-  messenger.hideCurrentSnackBar();
   if (count != null) {
     final text = count == 1
         ? 'Marked 1 notification as read'
         : 'Marked $count notifications as read';
-    messenger.showSnackBar(SnackBar(content: Text(text)));
+    showAppNotificationBanner(
+      messenger: messenger,
+      title: text,
+      icon: Icons.done_all_rounded,
+    );
   } else {
-    messenger.showSnackBar(
-      SnackBar(
-        content: const Text("Couldn't mark all as read. Try again."),
-        action: SnackBarAction(label: 'Retry', onPressed: onRetry),
-      ),
+    showAppNotificationBanner(
+      messenger: messenger,
+      title: "Couldn't mark all as read. Try again.",
+      icon: Icons.error_outline_rounded,
+      accentColor: AppTheme.errorColor,
+      actionLabel: 'Retry',
+      onAction: onRetry,
     );
   }
 }
@@ -47,11 +54,14 @@ Future<void> toggleNotificationRead({
       : await notifier.markUnread(item.notificationId);
   if (!ok && isMounted() && context.mounted) {
     final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text("Couldn't update. Try again.")),
+    if (messenger != null) {
+      showAppNotificationBanner(
+        messenger: messenger,
+        title: "Couldn't update. Try again.",
+        icon: Icons.error_outline_rounded,
+        accentColor: AppTheme.errorColor,
       );
+    }
   }
 }
 
@@ -66,15 +76,14 @@ Future<void> deleteSingleNotification({
       .deleteNotification(item.notificationId);
   if (!isMounted() || !context.mounted) return;
   final messenger = ScaffoldMessenger.maybeOf(context);
-  messenger
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(
-          ok ? 'Notification deleted' : "Couldn't delete. Try again.",
-        ),
-      ),
+  if (messenger != null) {
+    showAppNotificationBanner(
+      messenger: messenger,
+      title: ok ? 'Notification deleted' : "Couldn't delete. Try again.",
+      icon: ok ? Icons.delete_outline_rounded : Icons.error_outline_rounded,
+      accentColor: ok ? null : AppTheme.errorColor,
     );
+  }
 }
 
 Future<void> deleteSelectedNotifications({
@@ -103,22 +112,21 @@ Future<void> deleteSelectedNotifications({
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (deleted != null) {
     onDeleted();
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            deleted == 1
-                ? 'Deleted 1 notification'
-                : 'Deleted $deleted notifications',
-          ),
-        ),
+    if (messenger != null) {
+      showAppNotificationBanner(
+        messenger: messenger,
+        title: deleted == 1
+            ? 'Deleted 1 notification'
+            : 'Deleted $deleted notifications',
+        icon: Icons.delete_outline_rounded,
       );
-  } else {
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text("Couldn't delete. Try again.")),
-      );
+    }
+  } else if (messenger != null) {
+    showAppNotificationBanner(
+      messenger: messenger,
+      title: "Couldn't delete. Try again.",
+      icon: Icons.error_outline_rounded,
+      accentColor: AppTheme.errorColor,
+    );
   }
 }

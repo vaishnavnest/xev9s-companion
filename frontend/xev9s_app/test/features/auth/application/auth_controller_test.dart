@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,7 +32,11 @@ class FakeTokenStorage implements TokenStorage {
   Future<void> saveRefreshToken(String token) async => refreshToken = token;
 
   @override
-  Future<void> saveTokens({required String accessToken, required String refreshToken}) async {
+  Future<void> saveTokens({
+    required String accessToken,
+    required String refreshToken,
+    bool? persist,
+  }) async {
     this.accessToken = accessToken;
     this.refreshToken = refreshToken;
   }
@@ -52,6 +57,7 @@ class FakeAuthRepository implements AuthRepository {
   AuthSession? registerResult;
   Exception? registerError;
   bool logoutCalled = false;
+  bool? lastRememberMe;
 
   @override
   Future<UserSummary> currentUser({String? accessToken}) async {
@@ -60,13 +66,23 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AuthSession> login(String identifier, String password) async {
+  Future<AuthSession> login(
+    String identifier,
+    String password, {
+    bool rememberMe = true,
+  }) async {
+    lastRememberMe = rememberMe;
     if (loginError != null) throw loginError!;
     return loginResult!;
   }
 
   @override
-  Future<AuthSession> register(String name, String email, String password) async {
+  Future<AuthSession> register(
+    String name,
+    String email,
+    String password, {
+    bool rememberMe = true,
+  }) async {
     if (registerError != null) throw registerError!;
     return registerResult!;
   }
@@ -110,11 +126,17 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      expect(container.read(authControllerProvider), equals(const AuthUnknown()));
+      expect(
+        container.read(authControllerProvider),
+        equals(const AuthUnknown()),
+      );
 
       await container.read(authControllerProvider.notifier).checkSession();
 
-      expect(container.read(authControllerProvider), equals(const AuthUnauthenticated()));
+      expect(
+        container.read(authControllerProvider),
+        equals(const AuthUnauthenticated()),
+      );
     });
 
     test('startup with valid token transitions to authenticated', () async {
@@ -155,7 +177,10 @@ void main() {
       await container.read(authControllerProvider.notifier).checkSession();
 
       final state = container.read(authControllerProvider);
-      expect(state, equals(const AuthUnauthenticated(UnauthenticatedReason.sessionExpired)));
+      expect(
+        state,
+        equals(const AuthUnauthenticated(UnauthenticatedReason.sessionExpired)),
+      );
       expect(tokenStorage.cleared, isTrue);
     });
 
@@ -191,7 +216,9 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      await container.read(authControllerProvider.notifier).login('aarav@example.com', 'Pass1234');
+      await container
+          .read(authControllerProvider.notifier)
+          .login('aarav@example.com', 'Pass1234');
 
       final state = container.read(authControllerProvider);
       expect(state, equals(const AuthAuthenticated(testUser)));
@@ -214,7 +241,9 @@ void main() {
       addTearDown(container.dispose);
 
       await expectLater(
-        container.read(authControllerProvider.notifier).login('bad@example.com', 'wrong'),
+        container
+            .read(authControllerProvider.notifier)
+            .login('bad@example.com', 'wrong'),
         throwsA(isA<AppError>()),
       );
     });
@@ -231,33 +260,43 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      await container.read(authControllerProvider.notifier).register('Aarav', 'a@a.com', 'Pass1234');
+      await container
+          .read(authControllerProvider.notifier)
+          .register('Aarav', 'a@a.com', 'Pass1234');
 
       final state = container.read(authControllerProvider);
       expect(state, equals(const AuthAuthenticated(testUser)));
     });
 
-    test('logout clears selected vehicle and sets state to unauthenticated', () async {
-      final tokenStorage = FakeTokenStorage()..accessToken = 'token';
-      final authRepo = FakeAuthRepository();
+    test(
+      'logout clears selected vehicle and sets state to unauthenticated',
+      () async {
+        final tokenStorage = FakeTokenStorage()..accessToken = 'token';
+        final authRepo = FakeAuthRepository();
 
-      final container = ProviderContainer(
-        overrides: [
-          tokenStorageProvider.overrideWithValue(tokenStorage),
-          authRepositoryProvider.overrideWithValue(authRepo),
-        ],
-      );
-      addTearDown(container.dispose);
+        final container = ProviderContainer(
+          overrides: [
+            tokenStorageProvider.overrideWithValue(tokenStorage),
+            authRepositoryProvider.overrideWithValue(authRepo),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      await container.read(selectedVehicleProvider.notifier).select('veh_123');
-      expect(container.read(selectedVehicleProvider), equals('veh_123'));
+        await container
+            .read(selectedVehicleProvider.notifier)
+            .select('veh_123');
+        expect(container.read(selectedVehicleProvider), equals('veh_123'));
 
-      await container.read(authControllerProvider.notifier).logout();
+        await container.read(authControllerProvider.notifier).logout();
 
-      expect(authRepo.logoutCalled, isTrue);
-      expect(container.read(selectedVehicleProvider), isNull);
-      expect(container.read(authControllerProvider), equals(const AuthUnauthenticated()));
-    });
+        expect(authRepo.logoutCalled, isTrue);
+        expect(container.read(selectedVehicleProvider), isNull);
+        expect(
+          container.read(authControllerProvider),
+          equals(const AuthUnauthenticated()),
+        );
+      },
+    );
 
     test('sessionExpired event transitions state to unauthenticated(sessionExpired)', () async {
       final tokenStorage = FakeTokenStorage()..accessToken = 'token';
@@ -268,7 +307,9 @@ void main() {
         overrides: [
           tokenStorageProvider.overrideWithValue(tokenStorage),
           authRepositoryProvider.overrideWithValue(authRepo),
-          sessionExpiredProvider.overrideWith((ref) => authEventsController.stream),
+          sessionExpiredProvider.overrideWith(
+            (ref) => authEventsController.stream,
+          ),
         ],
       );
       addTearDown(() {
@@ -286,8 +327,71 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       final state = container.read(authControllerProvider);
-      expect(state, equals(const AuthUnauthenticated(UnauthenticatedReason.sessionExpired)));
+      expect(
+        state,
+        equals(const AuthUnauthenticated(UnauthenticatedReason.sessionExpired)),
+      );
       expect(container.read(selectedVehicleProvider), isNull);
+    });
+
+    test('login forwards rememberMe=false to AuthRepository', () async {
+      final tokenStorage = FakeTokenStorage();
+      final authRepo = FakeAuthRepository()..loginResult = testSession;
+
+      final container = ProviderContainer(
+        overrides: [
+          tokenStorageProvider.overrideWithValue(tokenStorage),
+          authRepositoryProvider.overrideWithValue(authRepo),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container
+          .read(authControllerProvider.notifier)
+          .login('aarav@example.com', 'Pass1234', rememberMe: false);
+
+      expect(authRepo.lastRememberMe, isFalse);
+      expect(
+        container.read(authControllerProvider),
+        equals(const AuthAuthenticated(testUser)),
+      );
+    });
+
+    test('failed login does not leave authenticated state or tokens', () async {
+      final tokenStorage = FakeTokenStorage();
+      final authRepo = FakeAuthRepository()
+        ..loginError = const AppError(
+          code: ApiErrorCode.invalidCredentials,
+          message: 'Bad credentials',
+        );
+
+      final container = ProviderContainer(
+        overrides: [
+          tokenStorageProvider.overrideWithValue(tokenStorage),
+          authRepositoryProvider.overrideWithValue(authRepo),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(authControllerProvider.notifier).checkSession();
+      expect(
+        container.read(authControllerProvider),
+        equals(const AuthUnauthenticated()),
+      );
+
+      await expectLater(
+        container
+            .read(authControllerProvider.notifier)
+            .login('aarav@example.com', 'wrong'),
+        throwsA(isA<AppError>()),
+      );
+
+      expect(
+        container.read(authControllerProvider),
+        equals(const AuthUnauthenticated()),
+      );
+      expect(tokenStorage.accessToken, isNull);
+      expect(tokenStorage.refreshToken, isNull);
     });
   });
 }

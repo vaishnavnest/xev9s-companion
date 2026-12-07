@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/widgets/app_notification_banner.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../vehicles/selected_vehicle_provider.dart';
@@ -139,7 +140,11 @@ class _ReportRequestSheetState extends ConsumerState<ReportRequestSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     Navigator.of(context).pop();
-    messenger.showSnackBar(const SnackBar(content: Text('Report requested')));
+    showAppNotificationBanner(
+      messenger: messenger,
+      title: 'Report requested',
+      icon: Icons.description_outlined,
+    );
     router.go('/analytics/reports');
   }
 
