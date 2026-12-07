@@ -1,8 +1,42 @@
 import json
 import os
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import boto3
+from backend.app.core.exceptions import ReportNotFoundError
+
+
+class LocalReportQueueClient:
+    """No-op queue client for Kubernetes local mode where worker polls MongoDB."""
+
+    def enqueue_report(self, payload: dict[str, Any]) -> None:
+        """Skip SQS dispatch because MongoDB already holds the 'requested' record."""
+        _ = payload
+
+
+class LocalReportStorageClient:
+    """Filesystem storage client reading generated reports from LOCAL_REPORTS_DIR."""
+
+    def __init__(self, local_dir: str | Path) -> None:
+        self.local_dir = Path(local_dir).resolve()
+
+    def _resolve_safe_path(self, object_key: str) -> Path:
+        raw_key = str(object_key or "").strip().replace("\\", "/")
+        posix_key = PurePosixPath(raw_key)
+        if not raw_key or posix_key.is_absolute() or ".." in posix_key.parts:
+            raise ValueError("Invalid report object key")
+        target = (self.local_dir / Path(*posix_key.parts)).resolve()
+        if not target.is_relative_to(self.local_dir):
+            raise ValueError("Invalid report object key")
+        return target
+
+    def download_bytes(self, object_key: str) -> bytes:
+        """Read raw bytes for a completed report from the shared local volume."""
+        target = self._resolve_safe_path(object_key)
+        if not target.is_file():
+            raise ReportNotFoundError(f"Report file not found for {object_key}")
+        return target.read_bytes()
 
 
 class ReportQueueClient:
@@ -36,8 +70,15 @@ class ReportStorageClient:
         return response["Body"].read()
 
 
-def create_report_aws_clients() -> tuple[ReportQueueClient, ReportStorageClient]:
-    """Instantiate SQS and S3 clients matching the report-worker configuration."""
+def create_report_aws_clients() -> tuple[Any, Any]:
+    """Instantiate SQS/S3 clients (aws mode) or local PV clients (local K8s mode)."""
+    worker_mode = os.getenv("WORKER_MODE", "aws").lower().strip()
+    if worker_mode == "local":
+        local_dir = os.getenv("LOCAL_REPORTS_DIR", "/data/reports")
+        return LocalReportQueueClient(), LocalReportStorageClient(local_dir)
+    if worker_mode != "aws":
+        raise ValueError(f"Unsupported WORKER_MODE: {worker_mode}")
+
     endpoint_url = os.getenv("AWS_ENDPOINT_URL", "http://localstack:4566")
     region_name = os.getenv("AWS_REGION", "us-east-1")
     queue_url = os.getenv(

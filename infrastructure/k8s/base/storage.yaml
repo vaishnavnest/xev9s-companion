@@ -1,0 +1,15 @@
+# Shared PersistentVolumeClaim for generated PDF/CSV reports.
+# Both report-worker (writes) and backend (reads) mount this PVC at /data/reports.
+# Note: kind's default storage class uses ReadWriteOnce (RWO), which works on a
+# single-node kind cluster where both pods run on the same node.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: reports-pvc
+  namespace: xev9s
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
