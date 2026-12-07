@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: xev9s-config
+  namespace: xev9s
+data:
+  MONGODB_DATABASE: "Xev9s_db"
+  MQTT_BROKER_HOST: "mosquitto"
+  MQTT_BROKER_PORT: "1884"
+  WORKER_MODE: "local"
+  LOCAL_REPORTS_DIR: "/data/reports"
+  POLL_INTERVAL: "5"
+  VEHICLE_ID: "XEV9S000007"
+  TELEMETRY_INTERVAL: "5"
+  BACKEND_HOST: "backend"
+  BACKEND_PORT: "8000"
+  CORS_ORIGINS: "http://localhost:8080,http://127.0.0.1:8080"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mosquitto-config
+  namespace: xev9s
+data:
+  mosquitto.conf: |
+    listener 1884 0.0.0.0
+    allow_anonymous true

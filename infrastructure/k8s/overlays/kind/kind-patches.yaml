@@ -1,0 +1,64 @@
+# kind overlay patches:
+# 1. Use IfNotPresent so locally loaded images (`kind load docker-image`) are used without registry pulls.
+# 2. Expose backend as NodePort 30080 (mapped to host port 8000 in kind-config.yaml)
+#    so browser WebSocket connections to ws://localhost:8000 succeed alongside Ingress on 8080.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: xev9s
+spec:
+  type: NodePort
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+      nodePort: 30080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: xev9s
+spec:
+  template:
+    spec:
+      containers:
+        - name: backend
+          imagePullPolicy: IfNotPresent
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: report-worker
+  namespace: xev9s
+spec:
+  template:
+    spec:
+      containers:
+        - name: report-worker
+          imagePullPolicy: IfNotPresent
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: simulator
+  namespace: xev9s
+spec:
+  template:
+    spec:
+      containers:
+        - name: simulator
+          imagePullPolicy: IfNotPresent
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: xev9s
+spec:
+  template:
+    spec:
+      containers:
+        - name: frontend
+          imagePullPolicy: IfNotPresent

@@ -1,0 +1,121 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: xev9s
+spec:
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: xev9s
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 10001
+      containers:
+        - name: backend
+          image: xev9s-backend:latest
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: xev9s-secrets
+                  key: MONGODB_URI
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: xev9s-secrets
+                  key: JWT_SECRET_KEY
+            - name: VEHICLE_PAIRING_PEPPER
+              valueFrom:
+                secretKeyRef:
+                  name: xev9s-secrets
+                  key: VEHICLE_PAIRING_PEPPER
+            - name: MONGODB_DATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: xev9s-config
+                  key: MONGODB_DATABASE
+            - name: MQTT_BROKER_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: xev9s-config
+                  key: MQTT_BROKER_HOST
+            - name: MQTT_BROKER_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: xev9s-config
+                  key: MQTT_BROKER_PORT
+            - name: WORKER_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: xev9s-config
+                  key: WORKER_MODE
+            - name: LOCAL_REPORTS_DIR
+              valueFrom:
+                configMapKeyRef:
+                  name: xev9s-config
+                  key: LOCAL_REPORTS_DIR
+            - name: CORS_ORIGINS
+              valueFrom:
+                configMapKeyRef:
+                  name: xev9s-config
+                  key: CORS_ORIGINS
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "150m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            failureThreshold: 12
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health/database
+              port: 8000
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 15
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: reports-storage
+              mountPath: /data/reports
+      volumes:
+        - name: reports-storage
+          persistentVolumeClaim:
+            claimName: reports-pvc
