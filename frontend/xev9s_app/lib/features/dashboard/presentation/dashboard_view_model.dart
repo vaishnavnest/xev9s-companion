@@ -107,6 +107,8 @@ class DashboardViewModel {
     return 'Battery $batteryPercentDisplay, range $batteryRangeDisplay';
   }
 
+  String get rangeSemanticsLabel => 'Estimated range $batteryRangeDisplay';
+
   // Vehicle info card
   String get odometerDisplay => formatter.formatDistance(status.odometerKm);
 

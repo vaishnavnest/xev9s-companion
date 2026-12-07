@@ -10,7 +10,9 @@ import 'package:xev9s_app/core/realtime/realtime_service.dart';
 import 'package:xev9s_app/core/storage/token_storage.dart';
 import 'package:xev9s_app/features/auth/application/auth_controller.dart';
 import 'package:xev9s_app/features/auth/domain/user_summary.dart';
+import 'package:xev9s_app/features/dashboard/presentation/battery_info_page.dart';
 import 'package:xev9s_app/features/dashboard/presentation/dashboard_page.dart';
+import 'package:xev9s_app/features/dashboard/presentation/range_info_page.dart';
 import 'package:xev9s_app/features/vehicles/application/vehicle_status_provider.dart';
 import 'package:xev9s_app/features/vehicles/domain/realtime_event.dart';
 import 'package:xev9s_app/features/vehicles/domain/vehicle_status.dart';
@@ -145,6 +147,16 @@ void main() {
               GoRoute(
                 path: '/home',
                 builder: (context, state) => const DashboardPage(),
+                routes: [
+                  GoRoute(
+                    path: 'battery',
+                    builder: (context, state) => const BatteryInfoPage(),
+                  ),
+                  GoRoute(
+                    path: 'range',
+                    builder: (context, state) => const RangeInfoPage(),
+                  ),
+                ],
               ),
               GoRoute(
                 path: '/location',
@@ -305,11 +317,57 @@ void main() {
       expect(find.text('Charging Page'), findsOneWidget);
     });
 
+    testWidgets('tapping battery card navigates to Battery Information', (tester) async {
+      await tester.pumpWidget(createWidget(statusValue: AsyncData(baseStatus)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Battery'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BatteryInfoPage), findsOneWidget);
+      expect(find.text('Battery Status'), findsOneWidget);
+      expect(find.text('75%'), findsOneWidget);
+
+      await tester.tap(find.text('Back to Dashboard'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DashboardPage), findsOneWidget);
+    });
+
+    testWidgets('tapping range card navigates to Range Information', (tester) async {
+      await tester.pumpWidget(createWidget(statusValue: AsyncData(baseStatus)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Estimated Range'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RangeInfoPage), findsOneWidget);
+      expect(find.text('Driving & Distance Context'), findsOneWidget);
+      expect(find.text('340.0 km'), findsOneWidget);
+
+      await tester.tap(find.text('Back to Dashboard'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DashboardPage), findsOneWidget);
+    });
+
+    testWidgets('tapping vehicle name opens vehicle switcher', (tester) async {
+      await tester.pumpWidget(createWidget(statusValue: AsyncData(baseStatus)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text("Asha's XEV 9S"));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Switch Vehicle'), findsOneWidget);
+    });
+
     testWidgets('tapping quick action buttons navigate to respective routes', (tester) async {
       await tester.pumpWidget(createWidget(statusValue: AsyncData(baseStatus)));
       await tester.pumpAndSettle();
 
       // Tap Location button
+      await tester.ensureVisible(find.text('Location'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Location'));
       await tester.pumpAndSettle();
       expect(find.text('Location Page'), findsOneWidget);
