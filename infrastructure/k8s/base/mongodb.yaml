@@ -28,9 +28,18 @@ spec:
       labels:
         app: mongodb
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
       containers:
         - name: mongodb
           image: mongo:7.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           args:
             - "--replSet"
             - "rs0"
@@ -57,7 +66,7 @@ spec:
                 - mongosh
                 - --quiet
                 - --eval
-                - "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }).ok }"
+                - "try { rs.status().ok } catch (e) { if (e.codeName === 'NotYetInitialized') { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }).ok } else { var c = rs.conf(); c.members[0].host = 'mongodb:27017'; rs.reconfig(c, { force: true }).ok } }"
             initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 5

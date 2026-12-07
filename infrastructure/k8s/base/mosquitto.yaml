@@ -26,9 +26,17 @@ spec:
       labels:
         app: mosquitto
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1883
+        runAsGroup: 1883
       containers:
         - name: mosquitto
           image: eclipse-mosquitto:2.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - containerPort: 1884
               name: mqtt

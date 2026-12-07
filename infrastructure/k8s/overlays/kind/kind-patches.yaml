@@ -23,6 +23,8 @@ metadata:
 spec:
   template:
     spec:
+      securityContext:
+        runAsNonRoot: true
       containers:
         - name: backend
           imagePullPolicy: IfNotPresent
@@ -35,6 +37,8 @@ metadata:
 spec:
   template:
     spec:
+      securityContext:
+        runAsNonRoot: true
       containers:
         - name: report-worker
           imagePullPolicy: IfNotPresent
@@ -47,6 +51,8 @@ metadata:
 spec:
   template:
     spec:
+      securityContext:
+        runAsNonRoot: true
       containers:
         - name: simulator
           imagePullPolicy: IfNotPresent
@@ -59,6 +65,8 @@ metadata:
 spec:
   template:
     spec:
+      securityContext:
+        runAsNonRoot: true
       containers:
         - name: frontend
           imagePullPolicy: IfNotPresent
