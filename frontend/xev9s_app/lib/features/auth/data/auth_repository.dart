@@ -56,49 +56,23 @@ class ApiAuthRepository implements AuthRepository {
         'identifier': trimmedIdentifier,
         'password': password,
       },
-      parse: (json) {
-        if (json is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON map for AuthTokens');
-        }
-        return json;
-      },
+      parse: _expectJsonMap,
     );
 
     final accessToken =
         (tokenData['access_token'] ?? tokenData['accessToken']) as String?;
     final refreshToken =
         (tokenData['refresh_token'] ?? tokenData['refreshToken']) as String?;
-    final expiresIn =
-        ((tokenData['expires_in'] ?? tokenData['expiresIn']) as num?)
-            ?.toInt() ??
-        900;
-    final tokenType =
-        (tokenData['token_type'] ?? tokenData['tokenType']) as String? ??
-        'Bearer';
 
     if (accessToken == null || refreshToken == null) {
       throw const FormatException('Missing required tokens in login response');
     }
 
-    final UserSummary user;
-    if (tokenData['user'] is Map<String, dynamic>) {
-      user = UserSummary.fromJson(tokenData['user'] as Map<String, dynamic>);
-    } else {
-      user = await currentUser(accessToken: accessToken);
-    }
-
-    await tokenStorage.saveTokens(
+    return _buildAndPersistSession(
+      tokenData,
       accessToken: accessToken,
       refreshToken: refreshToken,
-      persist: rememberMe,
-    );
-
-    return AuthSession(
-      accessToken: accessToken,
-      refreshToken: refreshToken,
-      expiresIn: expiresIn,
-      tokenType: tokenType,
-      user: user,
+      rememberMe: rememberMe,
     );
   }
 
@@ -121,12 +95,7 @@ class ApiAuthRepository implements AuthRepository {
         'password': password,
         'confirm_password': password,
       },
-      parse: (json) {
-        if (json is! Map<String, dynamic>) {
-          throw const FormatException('Expected JSON map for AuthTokens');
-        }
-        return json;
-      },
+      parse: _expectJsonMap,
     );
 
     final accessToken =
@@ -135,32 +104,53 @@ class ApiAuthRepository implements AuthRepository {
         (resp['refresh_token'] ?? resp['refreshToken']) as String?;
 
     if (accessToken != null && refreshToken != null) {
-      final expiresIn =
-          ((resp['expires_in'] ?? resp['expiresIn']) as num?)?.toInt() ?? 900;
-      final tokenType =
-          (resp['token_type'] ?? resp['tokenType']) as String? ?? 'Bearer';
-
-      final user = resp['user'] is Map<String, dynamic>
-          ? UserSummary.fromJson(resp['user'] as Map<String, dynamic>)
-          : await currentUser(accessToken: accessToken);
-
-      await tokenStorage.saveTokens(
+      return _buildAndPersistSession(
+        resp,
         accessToken: accessToken,
         refreshToken: refreshToken,
-        persist: rememberMe,
-      );
-
-      return AuthSession(
-        accessToken: accessToken,
-        refreshToken: refreshToken,
-        expiresIn: expiresIn,
-        tokenType: tokenType,
-        user: user,
+        rememberMe: rememberMe,
       );
     }
 
     // Backend returns UserResponse without tokens: establish session via login
     return await login(trimmedEmail, password, rememberMe: rememberMe);
+  }
+
+  Map<String, dynamic> _expectJsonMap(dynamic json) {
+    if (json is! Map<String, dynamic>) {
+      throw const FormatException('Expected JSON map for AuthTokens');
+    }
+    return json;
+  }
+
+  Future<AuthSession> _buildAndPersistSession(
+    Map<String, dynamic> data, {
+    required String accessToken,
+    required String refreshToken,
+    required bool rememberMe,
+  }) async {
+    final expiresIn =
+        ((data['expires_in'] ?? data['expiresIn']) as num?)?.toInt() ?? 900;
+    final tokenType =
+        (data['token_type'] ?? data['tokenType']) as String? ?? 'Bearer';
+
+    final user = data['user'] is Map<String, dynamic>
+        ? UserSummary.fromJson(data['user'] as Map<String, dynamic>)
+        : await currentUser(accessToken: accessToken);
+
+    await tokenStorage.saveTokens(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      persist: rememberMe,
+    );
+
+    return AuthSession(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      expiresIn: expiresIn,
+      tokenType: tokenType,
+      user: user,
+    );
   }
 
   @override

@@ -2,17 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Exception thrown when secure token persistence fails on mobile platforms.
-/// Never includes token values in its message or [toString] output.
-class TokenStorageException implements Exception {
-  const TokenStorageException(this.message, [this.cause]);
+import 'token_persistence.dart';
 
-  final String message;
-  final Object? cause;
-
-  @override
-  String toString() => 'TokenStorageException: $message';
-}
+export 'token_persistence.dart' show TokenStorageException;
 
 /// Abstract interface for storing authentication tokens securely.
 /// Allows unit and widget tests to inject in-memory fakes.
@@ -54,125 +46,26 @@ class SecureTokenStorage implements TokenStorage {
     this.prefs,
     this.isWeb = kIsWeb,
     this.onError,
-  }) : _storage = storage ?? const FlutterSecureStorage();
+  }) : _persistence = TokenPersistence(
+         storage: storage ?? const FlutterSecureStorage(),
+         prefs: prefs,
+         isWeb: isWeb,
+         onError: onError,
+       );
 
-  final FlutterSecureStorage _storage;
   final SharedPreferences? prefs;
   final bool isWeb;
   final void Function(Object error, StackTrace stackTrace, String operation)?
   onError;
+  final TokenPersistence _persistence;
 
   static const _accessTokenKey = 'xev9s_access_token';
   static const _refreshTokenKey = 'xev9s_refresh_token';
+  static const _tokenKeys = [_accessTokenKey, _refreshTokenKey];
 
   bool _persistTokens = true;
   String? _inMemoryAccessToken;
   String? _inMemoryRefreshToken;
-
-  void _reportError(Object error, StackTrace stackTrace, String operation) {
-    if (onError != null) {
-      onError!(error, stackTrace, operation);
-      return;
-    }
-    FlutterError.reportError(
-      FlutterErrorDetails(
-        exception: error,
-        stack: stackTrace,
-        library: 'token_storage',
-        context: ErrorDescription('during secure token $operation'),
-      ),
-    );
-  }
-
-  Future<String?> _readPersisted(String key) async {
-    if (isWeb) {
-      if (prefs != null) {
-        return prefs!.getString(key);
-      }
-      try {
-        return await _storage.read(key: key);
-      } catch (e, st) {
-        _reportError(e, st, 'web_read');
-        return null;
-      }
-    }
-
-    // Mobile (Android / iOS): secure storage only, never fall back to prefs.
-    try {
-      return await _storage.read(key: key);
-    } catch (e, st) {
-      _reportError(e, st, 'read');
-      return null;
-    }
-  }
-
-  Future<void> _writePersisted(String key, String value) async {
-    if (isWeb) {
-      if (prefs != null) {
-        await prefs!.setString(key, value);
-        return;
-      }
-      try {
-        await _storage.write(key: key, value: value);
-      } catch (e, st) {
-        _reportError(e, st, 'web_write');
-      }
-      return;
-    }
-
-    // Mobile (Android / iOS): secure storage only, never downgrade to prefs.
-    try {
-      await _storage.write(key: key, value: value);
-    } catch (e, st) {
-      _reportError(e, st, 'write');
-      throw TokenStorageException(
-        'Failed to securely store authentication token.',
-        e,
-      );
-    }
-  }
-
-  Future<void> _deletePersisted() async {
-    if (isWeb) {
-      if (prefs != null) {
-        await Future.wait([
-          prefs!.remove(_accessTokenKey),
-          prefs!.remove(_refreshTokenKey),
-        ]);
-        return;
-      }
-      try {
-        await Future.wait([
-          _storage.delete(key: _accessTokenKey),
-          _storage.delete(key: _refreshTokenKey),
-        ]);
-      } catch (e, st) {
-        _reportError(e, st, 'web_delete');
-      }
-      return;
-    }
-
-    try {
-      await Future.wait([
-        _storage.delete(key: _accessTokenKey),
-        _storage.delete(key: _refreshTokenKey),
-      ]);
-    } catch (e, st) {
-      _reportError(e, st, 'delete');
-    }
-
-    // Scrub any legacy plaintext entries from SharedPreferences if present.
-    if (prefs != null) {
-      try {
-        await Future.wait([
-          prefs!.remove(_accessTokenKey),
-          prefs!.remove(_refreshTokenKey),
-        ]);
-      } catch (e, st) {
-        _reportError(e, st, 'legacy_cleanup');
-      }
-    }
-  }
 
   @override
   Future<String?> getAccessToken() async {
@@ -182,7 +75,7 @@ class SecureTokenStorage implements TokenStorage {
     if (!_persistTokens) {
       return null;
     }
-    final value = await _readPersisted(_accessTokenKey);
+    final value = await _persistence.read(_accessTokenKey);
     if (value != null) {
       _inMemoryAccessToken = value;
     }
@@ -195,7 +88,7 @@ class SecureTokenStorage implements TokenStorage {
       _inMemoryAccessToken = token;
       return;
     }
-    await _writePersisted(_accessTokenKey, token);
+    await _persistence.write(_accessTokenKey, token);
     _inMemoryAccessToken = token;
   }
 
@@ -207,7 +100,7 @@ class SecureTokenStorage implements TokenStorage {
     if (!_persistTokens) {
       return null;
     }
-    final value = await _readPersisted(_refreshTokenKey);
+    final value = await _persistence.read(_refreshTokenKey);
     if (value != null) {
       _inMemoryRefreshToken = value;
     }
@@ -220,7 +113,7 @@ class SecureTokenStorage implements TokenStorage {
       _inMemoryRefreshToken = token;
       return;
     }
-    await _writePersisted(_refreshTokenKey, token);
+    await _persistence.write(_refreshTokenKey, token);
     _inMemoryRefreshToken = token;
   }
 
@@ -237,21 +130,21 @@ class SecureTokenStorage implements TokenStorage {
     if (!_persistTokens) {
       _inMemoryAccessToken = accessToken;
       _inMemoryRefreshToken = refreshToken;
-      await _deletePersisted();
+      await _persistence.deleteKeys(_tokenKeys);
       return;
     }
 
     try {
       await Future.wait([
-        _writePersisted(_accessTokenKey, accessToken),
-        _writePersisted(_refreshTokenKey, refreshToken),
+        _persistence.write(_accessTokenKey, accessToken),
+        _persistence.write(_refreshTokenKey, refreshToken),
       ]);
       _inMemoryAccessToken = accessToken;
       _inMemoryRefreshToken = refreshToken;
     } catch (_) {
       _inMemoryAccessToken = null;
       _inMemoryRefreshToken = null;
-      await _deletePersisted();
+      await _persistence.deleteKeys(_tokenKeys);
       rethrow;
     }
   }
@@ -261,6 +154,6 @@ class SecureTokenStorage implements TokenStorage {
     _inMemoryAccessToken = null;
     _inMemoryRefreshToken = null;
     _persistTokens = true;
-    await _deletePersisted();
+    await _persistence.deleteKeys(_tokenKeys);
   }
 }
