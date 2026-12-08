@@ -117,39 +117,9 @@ class ChargingStatusBatteryCard extends StatelessWidget {
               ),
               if (scheduledMessage != null) ...[
                 const SizedBox(height: 12),
-                Container(
-                  key: const Key('scheduled_start_message'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.accentTeal.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: palette.accentTeal.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.schedule_rounded,
-                        size: 16,
-                        color: palette.accentTeal,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          scheduledMessage,
-                          style: TextStyle(
-                            color: palette.primaryText,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                ChargingScheduledBanner(
+                  message: scheduledMessage,
+                  palette: palette,
                 ),
               ],
               const SizedBox(height: 18),
