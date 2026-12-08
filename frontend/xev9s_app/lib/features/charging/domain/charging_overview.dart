@@ -88,12 +88,11 @@ class ChargingOverview extends Equatable {
   }
 
   Map<String, dynamic> toJson() {
-    final scheduleJson = schedule?.toJson();
     return {
       if (batteryPercent != null) 'battery_percentage': batteryPercent,
       if (targetPercent != null) 'target_percentage': targetPercent,
       if (powerKw != null) 'charging_power_kw': powerKw,
-      if (scheduleJson != null) ...scheduleJson,
+      ...?schedule?.toJson(),
       'timezone': timezone,
       'stop_charging_at_target': stopChargingAtTarget,
       if (currentSessionId != null || sessionDurationSeconds != null)
