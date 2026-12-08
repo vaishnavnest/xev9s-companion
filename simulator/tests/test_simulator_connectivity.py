@@ -60,15 +60,14 @@ def test_simulator_publishes_initial_online_stops_during_offline_and_resumes():
         )
 
     # Tick 1: initial Online telemetry published.
-    # Tick 2 (t=10): Offline (no publish).
-    # Tick 3 (t=20): Offline (no publish).
-    # Tick 4 (t=30 >= 25): Restored Online (published).
+    # Tick 2-3: Offline (buffered in SQLite outbox, no publish).
+    # Tick 4 (t=30 >= 25): Restored Online (replays buffered + publishes current).
     # Tick 5 (t=40, COMPLETED): Online (published).
     telemetry_publishes = [
         call
         for call in mqtt_client.publish.call_args_list
         if call.args[0] == mqtt_client.telemetry_topic
     ]
-    assert len(telemetry_publishes) == 3
+    assert len(telemetry_publishes) == 5
     first_payload = json.loads(telemetry_publishes[0].args[1])
     assert first_payload["vehicle_id"] == "XEV9S-001"

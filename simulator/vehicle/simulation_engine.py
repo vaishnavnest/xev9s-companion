@@ -1,17 +1,18 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from math import isfinite
-from typing import Any
+from threading import RLock
+from typing import TYPE_CHECKING, Any
 
 from simulator.vehicle.charging_schedule import (
     is_within_charging_schedule,
     validate_timezone,
 )
-from simulator.vehicle.state import (
-    ChargingStatus,
-    OperatingState,
-    VehicleState,
-)
+from simulator.vehicle.driving_profile import advance_driving_step
+from simulator.vehicle.state import ChargingStatus, OperatingState, VehicleState
+
+if TYPE_CHECKING:
+    from simulator.vehicle.state_coordinator import StateCoordinator
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,9 +42,11 @@ class SimulationEngine:
         self,
         state: VehicleState,
         config: SimulationConfig | None = None,
+        coordinator: "StateCoordinator | None" = None,
     ) -> None:
         self.state = state
         self.config = config or SimulationConfig()
+        self._lock = coordinator.lock if coordinator is not None else RLock()
         self.target_percentage: float = 100.0
         self.stop_charging_at_target: bool = True
         self._target_preference_set: bool = False
@@ -52,6 +55,7 @@ class SimulationEngine:
         self.scheduled_end_time: str | None = None
         self.scheduled_days: list[str] = []
         self.timezone: str = "UTC"
+        self._driving_elapsed_seconds: float = 0.0
 
     def update_charging_preferences(self, preferences: dict[str, Any]) -> None:
         """Apply incoming charging preferences to the simulation engine."""
@@ -91,30 +95,26 @@ class SimulationEngine:
     def is_charging_allowed(self, current_time: datetime | None = None) -> bool:
         """Return whether charging is allowed at current_time."""
         return is_within_charging_schedule(
-            current_time,
-            self.schedule_enabled,
-            self.scheduled_start_time,
-            self.scheduled_end_time,
-            self.scheduled_days,
-            self.timezone,
+            current_time, self.schedule_enabled, self.scheduled_start_time,
+            self.scheduled_end_time, self.scheduled_days, self.timezone,
         )
 
-    def advance(
-        self,
-        elapsed_seconds: float,
-        current_time: datetime | None = None,
-    ) -> VehicleState:
+    def advance(self, elapsed_seconds: float, current_time: datetime | None = None) -> VehicleState:
         """Advance vehicle measurements by the specified elapsed time."""
         if not isfinite(elapsed_seconds) or elapsed_seconds <= 0:
             raise ValueError("elapsed_seconds must be finite and positive")
-        if self.state.operating_state == OperatingState.DRIVING:
-            self._advance_driving(elapsed_seconds)
-        elif self.state.operating_state == OperatingState.CHARGING:
-            self._advance_charging(elapsed_seconds, current_time=current_time)
-        return self.state
+        with self._lock:
+            if self.state.operating_state == OperatingState.DRIVING:
+                self._advance_driving(elapsed_seconds)
+            else:
+                self._driving_elapsed_seconds = 0.0
+                if self.state.operating_state == OperatingState.CHARGING:
+                    self._advance_charging(elapsed_seconds, current_time=current_time)
+            return self.state
 
     def _update_timestamp(self) -> None:
-        """Update timestamp without moving backwards in time."""
+        """Update timestamp and version without moving backwards in time."""
+        self.state.state_version += 1
         self.state.updated_at = max(datetime.now(UTC), self.state.updated_at)
 
     def _update_range(self) -> None:
@@ -126,7 +126,12 @@ class SimulationEngine:
         )
 
     def _advance_driving(self, elapsed_seconds: float) -> None:
-        distance = self.config.driving_speed_kph * elapsed_seconds / 3600
+        next_speed, distance, new_elapsed = advance_driving_step(
+            self.state.speed_kph,
+            self._driving_elapsed_seconds,
+            elapsed_seconds,
+            self.config.driving_speed_kph,
+        )
         energy_required = distance * self.config.energy_consumption_kwh_per_100km / 100
         available_energy = (
             self.state.battery_percentage * self.config.battery_capacity_kwh / 100
@@ -139,10 +144,12 @@ class SimulationEngine:
             self.state.battery_percentage = 0.0
             self.state.operating_state = OperatingState.PARKED
             self.state.speed_kph = 0.0
+            self._driving_elapsed_seconds = 0.0
         else:
             battery_drop = energy_required / self.config.battery_capacity_kwh * 100
             self.state.battery_percentage -= battery_drop
-            self.state.speed_kph = self.config.driving_speed_kph
+            self.state.speed_kph = next_speed
+            self._driving_elapsed_seconds = new_elapsed
 
         self.state.odometer_km += distance
         self._update_range()
@@ -181,7 +188,6 @@ class SimulationEngine:
 
     def _complete_charging(self) -> None:
         """Finish charging and return the vehicle to parked state."""
-
         self.state.operating_state = OperatingState.PARKED
         self.state.charging_status = ChargingStatus.DISCONNECTED
         self.state.charging_power_kw = 0.0

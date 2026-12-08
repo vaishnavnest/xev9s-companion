@@ -40,6 +40,7 @@ class VehicleState:
     charging_power_kw: float = 0.0
     cabin_preconditioning_active: bool = False
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    state_version: int = 0
 
     def __post_init__(self) -> None:
         """Validate vehicle identity, measurements and state consistency."""
@@ -133,3 +134,10 @@ class VehicleState:
             or self.updated_at.utcoffset() is None
         ):
             raise ValueError("updated_at must be timezone-aware")
+
+        if (
+            isinstance(self.state_version, bool)
+            or not isinstance(self.state_version, int)
+            or self.state_version < 0
+        ):
+            raise ValueError("state_version must be a non-negative integer")

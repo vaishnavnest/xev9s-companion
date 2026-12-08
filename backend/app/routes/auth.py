@@ -1,12 +1,18 @@
 from backend.app.core.dependencies import get_current_user
+from backend.app.core.security import create_simulator_token, verify_simulator_secret
 from backend.app.repositories.session_repository import SessionRepository
 from backend.app.repositories.user_repository import UserRepository
+from backend.app.repositories.vehicle_repository import VehicleRepository
 from backend.app.schemas.user import (
     RefreshTokenRequest,
     TokenResponse,
     UserCreate,
     UserLogin,
     UserResponse,
+)
+from backend.app.schemas.vehicle_state import (
+    SimulatorAuthRequest,
+    SimulatorTokenResponse,
 )
 from backend.app.services.auth_service import AuthService
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -99,3 +105,28 @@ def get_my_profile(
     current_user: dict = Depends(get_current_user),
 ):
     return current_user
+
+
+@router.post("/simulator/token", response_model=SimulatorTokenResponse)
+def issue_simulator_token(data: SimulatorAuthRequest, request: Request):
+    """Authenticate a vehicle simulator and issue a vehicle-scoped token."""
+    if not verify_simulator_secret(data.simulator_secret):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid simulator credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    database = request.app.state.database
+    vehicles = VehicleRepository(database["vehicles"], database["user_vehicles"])
+    if vehicles.get_active_vehicle_by_id(data.vehicle_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Vehicle is not registered or active",
+        )
+
+    return {
+        "access_token": create_simulator_token(data.vehicle_id),
+        "token_type": "bearer",
+        "vehicle_id": data.vehicle_id,
+    }

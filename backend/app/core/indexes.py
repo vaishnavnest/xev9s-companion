@@ -48,6 +48,22 @@ def ensure_database_indexes(database) -> None:
         name="idx_vehicle_telemetry_vehicle_timestamp",
     )
 
+    database["vehicle_telemetry"].create_index(
+        [
+            ("vehicle_id", ASCENDING),
+            ("event_id", ASCENDING),
+        ],
+        unique=True,
+        partialFilterExpression={"event_id": {"$type": "string"}},
+        name="uq_vehicle_telemetry_vehicle_event_id",
+    )
+
+    database["vehicle_states"].create_index(
+        [("vehicle_id", ASCENDING)],
+        unique=True,
+        name="uq_vehicle_states_vehicle_id",
+    )
+
     database["commands"].create_index(
         [("command_id", ASCENDING)],
         unique=True,

@@ -14,6 +14,9 @@ password_hash = PasswordHash.recommended()
 
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY") or os.getenv("JWT_SECRET")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "15"))
+SIMULATOR_TOKEN_EXPIRE_MINUTES = int(
+    os.getenv("SIMULATOR_TOKEN_EXPIRE_MINUTES", "1440")
+)
 VEHICLE_PAIRING_PEPPER = os.getenv("VEHICLE_PAIRING_PEPPER")
 
 if not JWT_SECRET_KEY or len(JWT_SECRET_KEY) < 32:
@@ -89,3 +92,36 @@ def hash_pairing_code(pairing_code: str) -> str:
         message,
         hashlib.sha256,
     ).hexdigest()
+
+
+def create_simulator_token(vehicle_id: str) -> str:
+    """Create a JWT token scoped to a specific vehicle simulator."""
+    now = datetime.now(UTC)
+    payload = {
+        "sub": vehicle_id,
+        "iat": now,
+        "exp": now + timedelta(minutes=SIMULATOR_TOKEN_EXPIRE_MINUTES),
+        "type": "simulator",
+    }
+    return jwt.encode(payload, JWT_SECRET_KEY, algorithm="HS256")
+
+
+def decode_simulator_token(token: str) -> dict:
+    """Decode and validate a simulator JWT token."""
+    payload = jwt.decode(
+        token,
+        JWT_SECRET_KEY,
+        algorithms=["HS256"],
+        options={"require": ["sub", "iat", "exp", "type"]},
+    )
+    if payload.get("type") != "simulator":
+        raise jwt.InvalidTokenError("Invalid token type")
+    return payload
+
+
+def verify_simulator_secret(secret: str) -> bool:
+    """Verify the shared simulator authentication secret in constant time."""
+    expected = os.getenv("SIMULATOR_AUTH_SECRET", "")
+    if not expected or len(expected) < 16 or not secret:
+        return False
+    return hmac.compare_digest(secret, expected)

@@ -10,6 +10,7 @@ def test_charging_indexes_are_created_centrally():
         "vehicles",
         "user_vehicles",
         "vehicle_telemetry",
+        "vehicle_states",
         "commands",
         "charging_preferences",
         "charging_sessions",

@@ -17,19 +17,8 @@ from backend.app.core.security_headers import configure_security_middleware
 from backend.app.repositories.command_repository import CommandRepository
 from backend.app.repositories.telemetry_repository import TelemetryRepository
 from backend.app.repositories.vehicle_repository import VehicleRepository
-from backend.app.routes.analytics import router as analytics_router
-from backend.app.routes.auth import router as auth_router
-from backend.app.routes.charging import router as charging_router
-from backend.app.routes.commands import router as commands_router
-from backend.app.routes.history import router as history_router
-from backend.app.routes.location import router as location_router
-from backend.app.routes.notifications import router as notifications_router
-from backend.app.routes.reports import router as reports_router
-from backend.app.routes.telemetry import router as telemetry_router
-from backend.app.routes.trips import router as trips_router
-from backend.app.routes.users import router as users_router
-from backend.app.routes.vehicles import router as vehicles_router
-from backend.app.routes.websocket import router as websocket_router
+from backend.app.repositories.vehicle_state_repository import VehicleStateRepository
+from backend.app.routes import ALL_ROUTERS
 from backend.app.services import notification_runtime
 from backend.app.services.charging_runtime import (
     create_charging_notification_callback,
@@ -68,6 +57,7 @@ async def lifespan(app: FastAPI):
         ensure_database_indexes(database)
 
         telemetry_repository = TelemetryRepository(database["vehicle_telemetry"])
+        vehicle_state_repository = VehicleStateRepository(database["vehicle_states"])
         vehicle_repository = VehicleRepository(
             database["vehicles"], database["user_vehicles"]
         )
@@ -100,6 +90,7 @@ async def lifespan(app: FastAPI):
             on_telemetry_ingested=telemetry_evaluator.evaluate,
             connectivity_service=connectivity_service,
             on_connectivity_restored=on_connectivity_restored,
+            vehicle_state_repository=vehicle_state_repository,
         )
         timeout_manager = CommandTimeoutManager(
             command_repository, on_command_timed_out=notif_cbs["command"]
@@ -173,11 +164,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 configure_security_middleware(app)
-for router in (
-    auth_router, users_router, vehicles_router, commands_router, telemetry_router,
-    charging_router, location_router, trips_router, analytics_router,
-    notifications_router, history_router, reports_router, websocket_router,
-):
+for router in ALL_ROUTERS:
     app.include_router(router)
 
 

@@ -91,6 +91,7 @@ def test_ensure_database_indexes():
         "vehicles": MagicMock(),
         "user_vehicles": MagicMock(),
         "vehicle_telemetry": MagicMock(),
+        "vehicle_states": MagicMock(),
         "commands": MagicMock(),
         "charging_preferences": MagicMock(),
         "charging_sessions": MagicMock(),

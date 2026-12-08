@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 from typing import TypedDict
 
 from simulator.vehicle.state import VehicleState
+from simulator.vehicle.state_coordinator import compute_state_hash
 
 
 class TelemetryPayload(TypedDict):
@@ -20,6 +21,8 @@ class TelemetryPayload(TypedDict):
     charging_status: str
     charging_power_kw: float
     cabin_preconditioning_active: bool
+    state_version: int
+    state_hash: str
 
 
 def generate_telemetry(state: VehicleState) -> TelemetryPayload:
@@ -41,4 +44,6 @@ def generate_telemetry(state: VehicleState) -> TelemetryPayload:
         "cabin_preconditioning_active": (
             state.cabin_preconditioning_active
         ),
+        "state_version": state.state_version,
+        "state_hash": compute_state_hash(state),
     }

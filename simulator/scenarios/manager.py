@@ -62,6 +62,7 @@ class ScenarioManager:
         candidate = copy_vehicle_state(self._baseline_state)
         candidate.odometer_km = max(candidate.odometer_km, self.state.odometer_km)
         candidate.is_locked = self.state.is_locked
+        candidate.state_version = max(candidate.state_version, self.state.state_version) + 1
         self._apply_initial_conditions(
             candidate,
             scenario,
@@ -158,7 +159,8 @@ class ScenarioManager:
                 self.state.battery_percentage, max(0.0, threshold - 1.0)
             )
 
-        self.state.updated_at = datetime.now(UTC)
+        self.state.state_version += 1
+        self.state.updated_at = max(datetime.now(UTC), self.state.updated_at)
         self.status = ScenarioStatus.RUNNING
 
     def stop(self) -> None:
@@ -172,7 +174,8 @@ class ScenarioManager:
         self.state.charging_power_kw = 0.0
         self.state.speed_kph = 0.0
         self.state.cabin_preconditioning_active = False
-        self.state.updated_at = datetime.now(UTC)
+        self.state.state_version += 1
+        self.state.updated_at = max(datetime.now(UTC), self.state.updated_at)
 
         self.status = ScenarioStatus.STOPPED
 
@@ -186,7 +189,9 @@ class ScenarioManager:
         if self._initial_state is None:
             raise ValueError("Select a scenario before resetting")
 
+        prev_version = self.state.state_version
         restore_vehicle_state(self.state, self._initial_state)
+        self.state.state_version = max(prev_version, self.state.state_version) + 1
         self.status = ScenarioStatus.IDLE
 
         return self.state

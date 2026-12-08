@@ -11,6 +11,7 @@ from backend.app.schemas.telemetry import TelemetryPayload
 from bson import ObjectId
 from pymongo import DESCENDING
 from pymongo.collection import Collection
+from pymongo.errors import DuplicateKeyError
 
 ALLOWED_TELEMETRY_SORT_FIELDS = frozenset({
     "timestamp",
@@ -42,14 +43,45 @@ class TelemetryRepository:
         raw_odometer_km: float | None = None,
     ) -> dict:
         """Persist a validated telemetry record."""
+        document, _ = self.save_telemetry_idempotent(
+            telemetry, raw_odometer_km=raw_odometer_km
+        )
+        return document
 
+    def save_telemetry_idempotent(
+        self,
+        telemetry: TelemetryPayload,
+        raw_odometer_km: float | None = None,
+    ) -> tuple[dict, bool]:
+        """Persist telemetry idempotently, returning (document, created)."""
         document = create_telemetry_document(telemetry)
         if raw_odometer_km is not None:
             document["raw_odometer_km"] = raw_odometer_km
-        result = self.collection.insert_one(document)
-        document["_id"] = result.inserted_id
+        try:
+            result = self.collection.insert_one(document)
+        except DuplicateKeyError:
+            if telemetry.event_id is None:
+                raise
+            existing = self.get_telemetry_by_event_id(
+                telemetry.vehicle_id, telemetry.event_id
+            )
+            if existing is None:
+                raise
+            return existing, False
 
-        return document
+        document["_id"] = result.inserted_id
+        return document, True
+
+    def get_telemetry_by_event_id(
+        self,
+        vehicle_id: str,
+        event_id: str,
+    ) -> dict | None:
+        """Retrieve a telemetry record by vehicle_id and event_id."""
+        doc = self.collection.find_one(
+            {"vehicle_id": vehicle_id, "event_id": event_id}
+        )
+        return _prepare_telemetry_doc(doc)
 
     def get_latest_telemetry(self, vehicle_id: str) -> dict | None:
         """Retrieve the latest telemetry record for a vehicle."""

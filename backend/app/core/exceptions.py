@@ -76,3 +76,19 @@ class ReportNotReadyError(Exception):
 
 class ReportDispatchError(Exception):
     """Raised when a report job cannot be dispatched to the worker queue."""
+
+
+class VehicleStateNotFoundError(Exception):
+    """Raised when no persisted vehicle state exists for a vehicle."""
+
+
+class StateVersionConflictError(Exception):
+    """Base error for vehicle-state version or hash conflicts."""
+
+
+class StaleStateVersionError(StateVersionConflictError):
+    """Raised when an incoming state version is older than the persisted state."""
+
+
+class StateHashConflictError(StateVersionConflictError):
+    """Raised when an incoming state has the same version but a different hash."""

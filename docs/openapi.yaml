@@ -291,6 +291,44 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPException'
 
+  /auth/simulator/token:
+    post:
+      tags: [Authentication]
+      summary: Issue simulator JWT token
+      description: Authenticates a vehicle simulator using its shared secret and issues a vehicle-scoped Bearer JWT.
+      operationId: issueSimulatorToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulatorAuthRequest'
+      responses:
+        '200':
+          description: Simulator authentication succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulatorTokenResponse'
+        '401':
+          description: Invalid simulator credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '403':
+          description: Vehicle is not registered or active.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '422':
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+
   /users/me:
     get:
       tags: [Users]
@@ -481,6 +519,102 @@ paths:
                 $ref: '#/components/schemas/HTTPException'
         '422':
           description: Request validation error (e.g. Empty fields or extraneous properties).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+
+  /vehicles/{vehicle_id}/state:
+    get:
+      tags: [Vehicle State]
+      summary: Get persisted vehicle state
+      description: Retrieves the latest persisted state snapshot for an active vehicle (accessible by an associated user or the vehicle's simulator).
+      operationId: getVehicleState
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: vehicle_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Latest persisted vehicle state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleStateResponse'
+        '401':
+          description: Invalid or expired authentication token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '403':
+          description: Vehicle is not active or access denied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '404':
+          description: No persisted state found for this vehicle (`VEHICLE_STATE_NOT_FOUND`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '422':
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags: [Vehicle State]
+      summary: Persist latest vehicle state
+      description: Atomically persists a newer vehicle state snapshot from an authenticated simulator with version and state-hash validation.
+      operationId: upsertVehicleState
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: vehicle_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleStateUpsertRequest'
+      responses:
+        '200':
+          description: Persisted vehicle state snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleStateResponse'
+        '401':
+          description: Invalid or expired simulator token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '403':
+          description: Simulator is not authorized or vehicle is inactive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '409':
+          description: Version or state-hash conflict (`STALE_STATE_VERSION` or `STATE_HASH_CONFLICT`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPException'
+        '422':
+          description: Validation error.
           content:
             application/json:
               schema:
@@ -3053,3 +3187,138 @@ components:
       properties:
         deleted_count:
           type: integer
+
+    SimulatorAuthRequest:
+      type: object
+      required: [vehicle_id, simulator_secret]
+      properties:
+        vehicle_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        simulator_secret:
+          type: string
+          minLength: 1
+          maxLength: 256
+
+    SimulatorTokenResponse:
+      type: object
+      required: [access_token, vehicle_id]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          default: bearer
+        vehicle_id:
+          type: string
+
+    VehicleStateUpsertRequest:
+      type: object
+      required:
+        - vehicle_id
+        - battery_percentage
+        - estimated_range_km
+        - odometer_km
+        - speed_kph
+        - operating_state
+        - is_locked
+        - charging_status
+        - charging_power_kw
+        - cabin_preconditioning_active
+        - state_version
+        - updated_at
+      properties:
+        vehicle_id:
+          type: string
+        battery_percentage:
+          type: number
+        estimated_range_km:
+          type: number
+        odometer_km:
+          type: number
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        speed_kph:
+          type: number
+        operating_state:
+          type: string
+          enum: [parked, driving, charging, interrupted]
+        is_locked:
+          type: boolean
+        charging_status:
+          type: string
+          enum: [disconnected, connected, charging, interrupted]
+        charging_power_kw:
+          type: number
+        cabin_preconditioning_active:
+          type: boolean
+        state_version:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        state_hash:
+          type: string
+          nullable: true
+
+    VehicleStateResponse:
+      type: object
+      required:
+        - vehicle_id
+        - battery_percentage
+        - estimated_range_km
+        - odometer_km
+        - speed_kph
+        - operating_state
+        - is_locked
+        - charging_status
+        - charging_power_kw
+        - cabin_preconditioning_active
+        - state_version
+        - updated_at
+        - persisted_at
+        - state_hash
+      properties:
+        vehicle_id:
+          type: string
+        battery_percentage:
+          type: number
+        estimated_range_km:
+          type: number
+        odometer_km:
+          type: number
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        speed_kph:
+          type: number
+        operating_state:
+          type: string
+          enum: [parked, driving, charging, interrupted]
+        is_locked:
+          type: boolean
+        charging_status:
+          type: string
+          enum: [disconnected, connected, charging, interrupted]
+        charging_power_kw:
+          type: number
+        cabin_preconditioning_active:
+          type: boolean
+        state_version:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        persisted_at:
+          type: string
+          format: date-time
+        state_hash:
+          type: string

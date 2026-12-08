@@ -22,10 +22,9 @@ class MQTTClient:
         vehicle_id: str = "XEV-001",
         message_callback: MessageCallback | None = None,
         on_connected: ConnectionCallback | None = None,
+        client_id: str | None = None,
     ) -> None:
-        if not vehicle_id.strip() or any(
-            character in vehicle_id for character in "/+#"
-        ):
+        if not vehicle_id.strip() or any(ch in vehicle_id for ch in "/+#"):
             raise ValueError("Vehicle ID is invalid for MQTT topics")
 
         host = os.getenv("MQTT_BROKER_HOST", "127.0.0.1")
@@ -40,7 +39,14 @@ class MQTTClient:
             raise ValueError("MQTT keepalive must be positive")
 
         self.vehicle_id = vehicle_id
-        self.client_id = f"xev9s-simulator-{vehicle_id}-{uuid4().hex[:8]}"
+        self.client_id = (
+            client_id.strip()
+            if isinstance(client_id, str) and client_id.strip()
+            else (
+                os.getenv("MQTT_CLIENT_ID", "").strip()
+                or f"xev9s-simulator-{vehicle_id}-{uuid4().hex[:8]}"
+            )
+        )
         self.host = host
         self.port = port
         self.keepalive = keepalive
@@ -51,6 +57,7 @@ class MQTTClient:
         self.client = mqtt.Client(
             callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
             client_id=self.client_id,
+            clean_session=False,
             protocol=mqtt.MQTTv311,
         )
         self.client.reconnect_delay_set(min_delay=1, max_delay=30)
@@ -78,6 +85,11 @@ class MQTTClient:
     def telemetry_topic(self) -> str:
         """Return this vehicle's telemetry publication topic."""
         return f"xev9s/vehicles/{self.vehicle_id}/telemetry"
+
+    @property
+    def telemetry_ack_topic(self) -> str:
+        """Return this vehicle's telemetry acknowledgement topic."""
+        return f"xev9s/vehicles/{self.vehicle_id}/telemetry/ack"
 
     @property
     def charging_events_topic(self) -> str:
@@ -127,14 +139,11 @@ class MQTTClient:
         self._connected = False
         logger.info("Disconnected from MQTT broker: %s", reason_code)
 
-    def _on_message(
-        self, client: mqtt.Client, userdata: object, message: mqtt.MQTTMessage,
-    ) -> None:
+    def _on_message(self, client: mqtt.Client, userdata: object, message: mqtt.MQTTMessage) -> None:
         """Forward received messages to the registered callback."""
         if self._message_callback is None:
             logger.warning("Received MQTT message without a callback")
             return
-
         self._message_callback(message.topic, message.payload)
 
     def _validate_topic_and_qos(self, topic: str, qos: int, action: str) -> None:
@@ -154,12 +163,7 @@ class MQTTClient:
             raise RuntimeError(f"MQTT subscription failed: {result}")
         logger.info("Subscribed to MQTT topic: %s", topic)
 
-    def publish(
-        self,
-        topic: str,
-        payload: bytes | str,
-        qos: int = 1,
-    ) -> mqtt.MQTTMessageInfo:
+    def publish(self, topic: str, payload: bytes | str, qos: int = 1) -> mqtt.MQTTMessageInfo:
         """Publish a message to an MQTT topic."""
         self._validate_topic_and_qos(topic, qos, "publication")
         if not self.client.is_connected():
@@ -174,16 +178,10 @@ class MQTTClient:
         """Connect to the broker and start the network loop."""
         if self.client.is_connected():
             return
-
         try:
             self.client.connect(self.host, self.port, self.keepalive)
         except OSError as exc:
-            logger.warning(
-                "MQTT broker unavailable at %s:%s (%s); retrying in background",
-                self.host,
-                self.port,
-                exc,
-            )
+            logger.warning("MQTT broker unavailable at %s:%s (%s); retrying", self.host, self.port, exc)
             self.client.connect_async(self.host, self.port, self.keepalive)
         self.client.loop_start()
 
@@ -191,6 +189,5 @@ class MQTTClient:
         """Disconnect from the broker and stop the network loop."""
         if self.client.is_connected():
             self.client.disconnect()
-
         self.client.loop_stop()
         self._connected = False

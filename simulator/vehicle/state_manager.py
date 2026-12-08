@@ -1,5 +1,7 @@
 
 from datetime import UTC, datetime
+from threading import RLock
+from typing import TYPE_CHECKING
 
 from simulator.vehicle.state import (
     ChargingStatus,
@@ -7,12 +9,21 @@ from simulator.vehicle.state import (
     VehicleState,
 )
 
+if TYPE_CHECKING:
+    from simulator.vehicle.state_coordinator import StateCoordinator
+
 
 class VehicleStateManager:
     """Controls valid state transitions for a simulated vehicle."""
 
-    def __init__(self, state: VehicleState) -> None:
+    def __init__(
+        self,
+        state: VehicleState,
+        coordinator: "StateCoordinator | None" = None,
+    ) -> None:
         self.state = state
+        self.coordinator = coordinator
+        self._lock = coordinator.lock if coordinator is not None else RLock()
 
     def _require_operating_state(self, expected: OperatingState) -> None:
         if self.state.operating_state != expected:
@@ -21,7 +32,8 @@ class VehicleStateManager:
             )
 
     def _finalize_transition(self) -> VehicleState:
-        self.state.updated_at = datetime.now(UTC)
+        self.state.state_version += 1
+        self.state.updated_at = max(datetime.now(UTC), self.state.updated_at)
         self.state.__post_init__()
         return self.state
 

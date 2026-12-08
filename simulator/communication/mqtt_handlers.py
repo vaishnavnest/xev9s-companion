@@ -3,6 +3,7 @@ import logging
 
 from simulator.communication.message_handler import MQTTMessageHandler
 from simulator.communication.mqtt_client import MQTTClient
+from simulator.communication.telemetry_publisher import TelemetryPublisher
 from simulator.scenarios.control_handler import ScenarioControlHandler
 from simulator.vehicle.simulation_engine import SimulationEngine
 
@@ -10,15 +11,17 @@ logger = logging.getLogger(__name__)
 
 
 def on_mqtt_connected(mqtt_client: MQTTClient) -> None:
-    """Subscribe to command, preferences, and scenario control topics."""
+    """Subscribe to command, preferences, scenario control, and telemetry ack topics."""
     mqtt_client.subscribe(mqtt_client.command_topic, qos=1)
     mqtt_client.subscribe(mqtt_client.charging_preferences_topic, qos=1)
     mqtt_client.subscribe(mqtt_client.scenario_control_topic, qos=1)
+    mqtt_client.subscribe(mqtt_client.telemetry_ack_topic, qos=1)
     logger.info(
-        "Listening on %s, %s, and %s",
+        "Listening on %s, %s, %s, and %s",
         mqtt_client.command_topic,
         mqtt_client.charging_preferences_topic,
         mqtt_client.scenario_control_topic,
+        mqtt_client.telemetry_ack_topic,
     )
 
 
@@ -57,8 +60,16 @@ def handle_mqtt_command(
     mqtt_client: MQTTClient,
     engine: SimulationEngine | None = None,
     scenario_control: ScenarioControlHandler | None = None,
+    telemetry_publisher: TelemetryPublisher | None = None,
 ) -> None:
-    """Execute an incoming command, preferences update, or scenario control."""
+    """Execute an incoming command, ack, preferences update, or scenario control."""
+    if (
+        telemetry_publisher is not None
+        and topic == getattr(mqtt_client, "telemetry_ack_topic", None)
+    ):
+        telemetry_publisher.handle_ack(payload)
+        return
+
     if (
         engine is not None
         and topic == mqtt_client.charging_preferences_topic
@@ -102,8 +113,9 @@ def publish_telemetry_and_events(
     telemetry: object,
     pending_events: object,
     pending_scenario_events: object | None = None,
+    telemetry_publisher: TelemetryPublisher | None = None,
 ) -> None:
-    """Publish scenario events, telemetry, and queued charging events."""
+    """Publish scenario events, durable telemetry, and queued charging events."""
     while pending_scenario_events:
         event = pending_scenario_events[0]
         try:
@@ -113,10 +125,13 @@ def publish_telemetry_and_events(
             logger.warning("Failed to publish scenario event; will retry")
             break
 
-    try:
-        mqtt_client.publish(mqtt_client.telemetry_topic, json.dumps(telemetry), qos=0)
-    except RuntimeError:
-        logger.warning("Failed to publish telemetry; broker disconnected")
+    if telemetry_publisher is not None:
+        telemetry_publisher.flush_pending()
+    else:
+        try:
+            mqtt_client.publish(mqtt_client.telemetry_topic, json.dumps(telemetry), qos=1)
+        except RuntimeError:
+            logger.warning("Failed to publish telemetry; broker disconnected")
 
     while pending_events:
         event = pending_events[0]
