@@ -85,16 +85,11 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
     return initial;
   }
 
-  VehicleLocation _applyOfflineStatus(VehicleLocation location) {
-    final status = ref.read(vehicleStatusProvider).asData?.value;
-    if (status != null &&
-        status.vehicleId == location.vehicleId &&
-        status.isOffline &&
-        location.isCurrent) {
-      return location.copyWith(isCurrent: false);
-    }
-    return location;
-  }
+  VehicleLocation _applyOfflineStatus(VehicleLocation location) =>
+      resolveLocationWithOfflineStatus(
+        location,
+        ref.read(vehicleStatusProvider).asData?.value,
+      );
 
   /// Refreshes vehicle location via REST while keeping previous data visible (no spinner flash).
   Future<void> refresh() async {
@@ -123,45 +118,22 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
   }
 
   void _handleRealtimeEvent(RealtimeEvent event) {
-    var incoming = parseLocationRealtimeEvent(event);
-    if (incoming == null) return;
-    incoming = _applyOfflineStatus(incoming);
+    final parsed = parseLocationRealtimeEvent(event);
+    if (parsed == null) return;
+    final incoming = _applyOfflineStatus(parsed);
 
-    final current = state.hasValue ? state.value : null;
-    if (current == null) {
-      if (incoming.description != null && incoming.hasCoordinates) {
-        _lastGeocodedLocation = incoming;
-      }
-      state = AsyncData(incoming);
-      if (incoming.description == null && incoming.hasCoordinates) {
-        _scheduleAddressFetch(incoming.vehicleId);
-      }
-      return;
-    }
+    final merged = mergeRealtimeLocation(
+      incoming: incoming,
+      current: state.hasValue ? state.value : null,
+      lastGeocoded: _lastGeocodedLocation,
+      addressRefreshDistanceMeters: _addressRefreshDistanceMeters,
+    );
+    if (merged == null) return;
 
-    final currentReported = current.reportedAt;
-    final newReported = incoming.reportedAt;
-    if (currentReported == null ||
-        (newReported != null && newReported.isAfter(currentReported))) {
-      final hadDescription = incoming.description != null;
-      final anchor = _lastGeocodedLocation ?? current;
-      final movedEnough = hasMovedBeyondAddressThreshold(
-        anchor,
-        incoming,
-        _addressRefreshDistanceMeters,
-      );
-      if (hadDescription && incoming.hasCoordinates) {
-        _lastGeocodedLocation = incoming;
-      } else if (!hadDescription && current.description != null) {
-        incoming = incoming.copyWith(description: current.description);
-      }
-      state = AsyncData(incoming);
-
-      if (!hadDescription &&
-          (incoming.description == null || movedEnough) &&
-          incoming.hasCoordinates) {
-        _scheduleAddressFetch(incoming.vehicleId);
-      }
+    _lastGeocodedLocation = merged.lastGeocoded;
+    state = AsyncData(merged.nextLocation);
+    if (merged.shouldFetchAddress) {
+      _scheduleAddressFetch(merged.nextLocation.vehicleId);
     }
   }
 
