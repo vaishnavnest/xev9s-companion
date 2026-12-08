@@ -29,7 +29,7 @@ class FakeTokenStorage implements TokenStorage {
   Future<void> saveRefreshToken(String token) async => refreshToken = token;
 
   @override
-  Future<void> saveTokens({required String accessToken, required String refreshToken}) async {
+  Future<void> saveTokens({required String accessToken, required String refreshToken, bool? persist}) async {
     this.accessToken = accessToken;
     this.refreshToken = refreshToken;
   }
@@ -97,7 +97,6 @@ void main() {
 
     final initialStatus = VehicleStatus(
       vehicleId: 'veh_01',
-      name: 'My XEV 9S',
       model: 'XEV 9S Performance',
       vehicleState: VehicleState.parked,
       connectivity: ConnectivityStatus.online,
@@ -302,7 +301,6 @@ void main() {
 
       final v2Status = initialStatus.copyWith(
         vehicleId: 'veh_02',
-        name: 'Second EV',
       );
       repo.statusResult = v2Status;
 

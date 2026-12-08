@@ -15,7 +15,7 @@ class MockRegisterAuthController extends AuthController {
   AuthState build() => const AuthUnauthenticated();
 
   @override
-  Future<void> register(String name, String email, String password) async {
+  Future<void> register(String name, String email, String password, {bool rememberMe = true}) async {
     if (onRegister != null) {
       await onRegister!(name, email, password);
     }

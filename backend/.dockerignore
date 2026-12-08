@@ -25,3 +25,7 @@ coverage.json
 .github
 .vscode
 .idea
+tests/
+.ruff_cache/
+requirement.md
+ruff.toml

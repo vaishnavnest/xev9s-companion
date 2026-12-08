@@ -6,7 +6,9 @@ import '../features/charging/presentation/charging_session_detail_page.dart';
 import '../features/charging/presentation/charging_sessions_page.dart';
 import '../features/controls/presentation/controls_history_page.dart';
 import '../features/controls/presentation/controls_page.dart';
+import '../features/dashboard/presentation/battery_info_page.dart';
 import '../features/dashboard/presentation/dashboard_page.dart';
+import '../features/dashboard/presentation/range_info_page.dart';
 import '../features/location/presentation/location_page.dart';
 import '../features/notifications/presentation/notification_detail_page.dart';
 import '../features/notifications/presentation/notifications_page.dart';
@@ -22,7 +24,20 @@ List<StatefulShellBranch> buildAppShellBranchRoutes() {
   return [
     StatefulShellBranch(
       routes: [
-        GoRoute(path: '/home', builder: (_, _) => const DashboardPage()),
+        GoRoute(
+          path: '/home',
+          builder: (_, _) => const DashboardPage(),
+          routes: [
+            GoRoute(
+              path: 'battery',
+              builder: (_, _) => const BatteryInfoPage(),
+            ),
+            GoRoute(
+              path: 'range',
+              builder: (_, _) => const RangeInfoPage(),
+            ),
+          ],
+        ),
       ],
     ),
     StatefulShellBranch(

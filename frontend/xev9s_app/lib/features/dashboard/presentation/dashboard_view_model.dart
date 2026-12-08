@@ -26,12 +26,11 @@ class DashboardViewModel {
   bool get isLiveValuesDimmed => status.showStale;
 
   // Header values
-  String get displayName =>
-      status.name != null && status.name!.trim().isNotEmpty
-      ? status.name!
-      : (status.model ?? 'XEV 9S');
+  String get displayName => modelName;
 
   String get modelName => status.model ?? 'XEV 9S';
+
+  String get vehicleIdDisplay => status.vehicleId;
 
   String get vehicleStateLabel {
     switch (status.vehicleState) {
@@ -106,6 +105,8 @@ class DashboardViewModel {
     }
     return 'Battery $batteryPercentDisplay, range $batteryRangeDisplay';
   }
+
+  String get rangeSemanticsLabel => 'Estimated range $batteryRangeDisplay';
 
   // Vehicle info card
   String get odometerDisplay => formatter.formatDistance(status.odometerKm);

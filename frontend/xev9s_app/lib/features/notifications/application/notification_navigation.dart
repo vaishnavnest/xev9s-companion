@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../app/widgets/app_notification_banner.dart';
 import '../../vehicles/application/vehicles_controller.dart';
 import '../../vehicles/selected_vehicle_provider.dart';
 import '../data/notification_repository.dart';
@@ -79,14 +80,14 @@ Future<void> openNotification(
     );
     if (context.mounted) {
       final messenger = ScaffoldMessenger.maybeOf(context);
-      messenger
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('Switched to $name'),
-            duration: const Duration(seconds: 3),
-          ),
+      if (messenger != null) {
+        showAppNotificationBanner(
+          messenger: messenger,
+          title: 'Switched to $name',
+          icon: Icons.directions_car_rounded,
+          duration: const Duration(seconds: 3),
         );
+      }
     }
   }
 

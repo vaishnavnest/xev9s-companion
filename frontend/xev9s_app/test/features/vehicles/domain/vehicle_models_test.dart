@@ -29,7 +29,6 @@ void main() {
     test('fromJson parses complete valid JSON with connectivity', () {
       final json = {
         'vehicleId': 'veh_9S0001',
-        'name': 'My Beast',
         'model': 'XEV 9S Performance AWD',
         'identifier': 'XEV9S-2026-0001',
         'associationStatus': 'ASSOCIATED',
@@ -39,8 +38,7 @@ void main() {
       final vehicle = VehicleSummary.fromJson(json);
 
       expect(vehicle.vehicleId, equals('veh_9S0001'));
-      expect(vehicle.name, equals('My Beast'));
-      expect(vehicle.displayName, equals('My Beast'));
+      expect(vehicle.displayName, equals('XEV 9S Performance AWD'));
       expect(vehicle.model, equals('XEV 9S Performance AWD'));
       expect(vehicle.identifier, equals('XEV9S-2026-0001'));
       expect(vehicle.associationStatus, equals(AssociationStatus.associated));
@@ -52,10 +50,9 @@ void main() {
       expect(vehicle.toJson(), equals(json));
     });
 
-    test('displayName falls back to model if name is empty', () {
-      final vehicle = VehicleSummary(
+    test('displayName returns model', () {
+      const vehicle = VehicleSummary(
         vehicleId: 'v1',
-        name: '   ',
         model: 'XEV 9S Alpha',
         identifier: 'ID1',
         associationStatus: AssociationStatus.associated,

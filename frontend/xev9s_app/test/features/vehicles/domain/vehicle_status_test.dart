@@ -32,7 +32,6 @@ void main() {
       final status = VehicleStatus.fromJson(completeJson);
 
       expect(status.vehicleId, 'veh_9S0001');
-      expect(status.name, 'Asha\'s XEV 9S');
       expect(status.model, 'XEV 9S AWD Performance');
       expect(status.vehicleState, VehicleState.parked);
       expect(status.connectivity, ConnectivityStatus.online);

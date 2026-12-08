@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/widgets/app_notification_banner.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/validators.dart';
@@ -110,11 +111,10 @@ class _TargetSliderSheetState extends ConsumerState<TargetSliderSheet> {
           ? 'Saved. It will apply when the vehicle is back online.'
           : 'Charging target set to ${updated.targetPercent ?? _selectedTarget}%.';
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(confirmation),
-          behavior: SnackBarBehavior.floating,
-        ),
+      showAppNotificationBanner(
+        messenger: ScaffoldMessenger.of(context),
+        title: confirmation,
+        icon: Icons.bolt_rounded,
       );
     } catch (e) {
       if (!mounted) return;
