@@ -13,15 +13,15 @@ class UserSummary extends Equatable {
   final String email;
 
   factory UserSummary.fromJson(Map<String, dynamic> json) {
-    final userId = (json['userId'] ?? json['id']) as String?;
-    final name = (json['name'] ?? json['full_name']) as String?;
+    final userId = json['id'] as String?;
+    final name = json['full_name'] as String?;
     final email = json['email'] as String?;
 
     if (userId == null || userId.isEmpty) {
-      throw const FormatException('Missing required field: userId');
+      throw const FormatException('Missing required field: id');
     }
     if (name == null) {
-      throw const FormatException('Missing required field: name');
+      throw const FormatException('Missing required field: full_name');
     }
     if (email == null || email.isEmpty) {
       throw const FormatException('Missing required field: email');
@@ -31,8 +31,8 @@ class UserSummary extends Equatable {
   }
 
   Map<String, dynamic> toJson() => {
-    'userId': userId,
-    'name': name,
+    'id': userId,
+    'full_name': name,
     'email': email,
   };
 

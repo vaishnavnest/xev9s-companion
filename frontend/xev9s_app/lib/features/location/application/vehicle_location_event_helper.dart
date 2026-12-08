@@ -18,16 +18,16 @@ VehicleLocation? parseLocationRealtimeEvent(RealtimeEvent event) {
       if (map['latitude'] is! num || map['longitude'] is! num) {
         return null;
       }
-      if (!map.containsKey('isCurrent') && !map.containsKey('is_current')) {
-        map['isCurrent'] = true;
+      if (!map.containsKey('is_current')) {
+        map['is_current'] = true;
       }
-      if (!map.containsKey('reportedAt') && !map.containsKey('timestamp')) {
-        map['reportedAt'] = event.timestamp.toUtc().toIso8601String();
+      if (!map.containsKey('timestamp')) {
+        map['timestamp'] = event.timestamp.toUtc().toIso8601String();
       }
     }
 
-    if (!map.containsKey('vehicleId') || map['vehicleId'] == null) {
-      map['vehicleId'] = event.vehicleId;
+    if (!map.containsKey('vehicle_id') || map['vehicle_id'] == null) {
+      map['vehicle_id'] = event.vehicleId;
     }
 
     final incoming = VehicleLocation.fromJson(map);

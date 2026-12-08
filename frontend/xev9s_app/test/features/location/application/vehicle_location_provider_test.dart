@@ -212,13 +212,13 @@ void main() {
         vehicleId: 'veh_9S0001',
         timestamp: newerTime,
         rawData: {
-          'vehicleId': 'veh_9S0001',
+          'vehicle_id': 'veh_9S0001',
           'latitude': 12.9730,
           'longitude': 77.5960,
           'description': 'Brigade Road',
-          'vehicleState': 'DRIVING',
-          'reportedAt': newerTime.toIso8601String(),
-          'isCurrent': true,
+          'operating_state': 'DRIVING',
+          'timestamp': newerTime.toIso8601String(),
+          'is_current': true,
         },
       );
 
@@ -238,7 +238,7 @@ void main() {
         vehicleId: 'veh_OTHER',
         timestamp: DateTime.parse('2026-11-23T10:05:00Z'),
         rawData: {
-          'vehicleId': 'veh_OTHER',
+          'vehicle_id': 'veh_OTHER',
           'latitude': 99.0,
           'longitude': 99.0,
         },
@@ -363,10 +363,10 @@ void main() {
         vehicleId: 'veh_9S0001',
         timestamp: olderTime,
         rawData: {
-          'vehicleId': 'veh_9S0001',
+          'vehicle_id': 'veh_9S0001',
           'latitude': 1.0,
           'longitude': 1.0,
-          'reportedAt': olderTime.toIso8601String(),
+          'timestamp': olderTime.toIso8601String(),
         },
       );
 
@@ -690,11 +690,11 @@ void main() {
           vehicleId: 'veh_9S0001',
           timestamp: ts1,
           rawData: {
-            'vehicleId': 'veh_9S0001',
+            'vehicle_id': 'veh_9S0001',
             'latitude': 12.9800,
             'longitude': 77.5946,
-            'reportedAt': ts1.toIso8601String(),
-            'isCurrent': true,
+            'timestamp': ts1.toIso8601String(),
+            'is_current': true,
           },
         ),
       );
@@ -727,11 +727,11 @@ void main() {
           vehicleId: 'veh_9S0002',
           timestamp: ts2,
           rawData: {
-            'vehicleId': 'veh_9S0002',
+            'vehicle_id': 'veh_9S0002',
             'latitude': 13.0050,
             'longitude': 77.6000,
-            'reportedAt': ts2.toIso8601String(),
-            'isCurrent': true,
+            'timestamp': ts2.toIso8601String(),
+            'is_current': true,
           },
         ),
       );

@@ -82,16 +82,16 @@ void main() {
 
     test('parses complete valid json', () {
       final json = {
-        'commandId': 'cmd_7731',
-        'vehicleId': 'veh_9S0001',
-        'commandType': 'LOCK',
+        'command_id': 'cmd_7731',
+        'vehicle_id': 'veh_9S0001',
+        'operation': 'LOCK',
         'status': 'SUCCEEDED',
-        'requestedAt': '2026-11-24T12:00:00Z',
-        'completedAt': '2026-11-24T12:00:03Z',
-        'failureReason': null,
-        'resultingState': {
-          'lockState': 'LOCKED',
-          'preconditioningState': 'INACTIVE',
+        'requested_at': '2026-11-24T12:00:00Z',
+        'completed_at': '2026-11-24T12:00:03Z',
+        'failure_reason': null,
+        'resulting_state': {
+          'lock_state': 'LOCKED',
+          'preconditioning_state': 'INACTIVE',
         },
       };
 
@@ -131,11 +131,11 @@ void main() {
 
     test('tolerates unknown enum strings without throwing', () {
       final json = {
-        'commandId': 'cmd_9999',
-        'vehicleId': 'veh_9S0001',
-        'commandType': 'HONK_HORN',
+        'command_id': 'cmd_9999',
+        'vehicle_id': 'veh_9S0001',
+        'operation': 'HONK_HORN',
         'status': 'PROCESSING',
-        'requestedAt': '2026-11-24T12:00:00Z',
+        'requested_at': '2026-11-24T12:00:00Z',
       };
 
       final cmd = Command.fromJson(json);
@@ -144,35 +144,35 @@ void main() {
     });
 
     test('throws FormatException on missing required fields', () {
-      // Missing commandId
+      // Missing command_id
       expect(
         () => Command.fromJson({
-          'vehicleId': 'veh_1',
-          'commandType': 'LOCK',
+          'vehicle_id': 'veh_1',
+          'operation': 'LOCK',
           'status': 'SUBMITTED',
-          'requestedAt': '2026-11-24T12:00:00Z',
+          'requested_at': '2026-11-24T12:00:00Z',
         }),
         throwsFormatException,
       );
 
-      // Missing vehicleId
+      // Missing vehicle_id
       expect(
         () => Command.fromJson({
-          'commandId': 'cmd_1',
-          'commandType': 'LOCK',
+          'command_id': 'cmd_1',
+          'operation': 'LOCK',
           'status': 'SUBMITTED',
-          'requestedAt': '2026-11-24T12:00:00Z',
+          'requested_at': '2026-11-24T12:00:00Z',
         }),
         throwsFormatException,
       );
 
-      // Missing commandType
+      // Missing operation
       expect(
         () => Command.fromJson({
-          'commandId': 'cmd_1',
-          'vehicleId': 'veh_1',
+          'command_id': 'cmd_1',
+          'vehicle_id': 'veh_1',
           'status': 'SUBMITTED',
-          'requestedAt': '2026-11-24T12:00:00Z',
+          'requested_at': '2026-11-24T12:00:00Z',
         }),
         throwsFormatException,
       );
@@ -180,33 +180,33 @@ void main() {
       // Missing status
       expect(
         () => Command.fromJson({
-          'commandId': 'cmd_1',
-          'vehicleId': 'veh_1',
-          'commandType': 'LOCK',
-          'requestedAt': '2026-11-24T12:00:00Z',
+          'command_id': 'cmd_1',
+          'vehicle_id': 'veh_1',
+          'operation': 'LOCK',
+          'requested_at': '2026-11-24T12:00:00Z',
         }),
         throwsFormatException,
       );
 
-      // Missing requestedAt
+      // Missing requested_at
       expect(
         () => Command.fromJson({
-          'commandId': 'cmd_1',
-          'vehicleId': 'veh_1',
-          'commandType': 'LOCK',
+          'command_id': 'cmd_1',
+          'vehicle_id': 'veh_1',
+          'operation': 'LOCK',
           'status': 'SUBMITTED',
         }),
         throwsFormatException,
       );
 
-      // Invalid requestedAt
+      // Invalid requested_at
       expect(
         () => Command.fromJson({
-          'commandId': 'cmd_1',
-          'vehicleId': 'veh_1',
-          'commandType': 'LOCK',
+          'command_id': 'cmd_1',
+          'vehicle_id': 'veh_1',
+          'operation': 'LOCK',
           'status': 'SUBMITTED',
-          'requestedAt': 'not-a-date',
+          'requested_at': 'not-a-date',
         }),
         throwsFormatException,
       );
@@ -226,9 +226,9 @@ void main() {
       expect(copy.commandId, 'cmd_1');
 
       final json = copy.toJson();
-      expect(json['commandId'], 'cmd_1');
+      expect(json['command_id'], 'cmd_1');
       expect(json['status'], 'SUCCEEDED');
-      expect(json['commandType'], 'UNLOCK');
+      expect(json['operation'], 'UNLOCK');
     });
   });
 }

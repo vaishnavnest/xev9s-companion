@@ -88,10 +88,10 @@ void main() {
       vehicleId: 'veh_9S0001',
       timestamp: eventTime,
       rawData: {
-        'state': 'CHARGING',
-        'batteryPercent': 52.0,
-        'powerKw': 11.2,
-        'targetPercent': 80,
+        'session': {'status': 'CHARGING'},
+        'battery_percentage': 52.0,
+        'charging_power_kw': 11.2,
+        'target_percentage': 80,
       },
     );
     eventController.add(event);
@@ -124,12 +124,12 @@ void main() {
       vehicleId: 'veh_9S0001',
       timestamp: drivingTime,
       rawData: {
-        'vehicleId': 'veh_9S0001',
-        'vehicleState': 'DRIVING',
-        'connectivity': 'ONLINE',
-        'speedKmh': 45.0,
-        'battery': {'percent': 52.0, 'level': 'NORMAL'},
-        'lastUpdatedAt': drivingTime.toUtc().toIso8601String(),
+        'vehicle_id': 'veh_9S0001',
+        'operating_state': 'DRIVING',
+        'connectivity_status': 'ONLINE',
+        'speed_kph': 45.0,
+        'battery_percentage': 52.0,
+        'timestamp': drivingTime.toUtc().toIso8601String(),
       },
     );
     eventController.add(drivingEvent);

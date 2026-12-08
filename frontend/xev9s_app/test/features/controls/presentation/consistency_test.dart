@@ -126,11 +126,11 @@ void main() {
         vehicleId: vehicleId,
         timestamp: updatedTime,
         rawData: {
-          'vehicleId': vehicleId,
-          'vehicleState': 'PARKED',
-          'connectivity': 'ONLINE',
-          'lockState': 'UNLOCKED',
-          'lastUpdatedAt': updatedTime.toIso8601String(),
+          'vehicle_id': vehicleId,
+          'operating_state': 'PARKED',
+          'connectivity_status': 'ONLINE',
+          'is_locked': false,
+          'timestamp': updatedTime.toIso8601String(),
         },
       ),
     );

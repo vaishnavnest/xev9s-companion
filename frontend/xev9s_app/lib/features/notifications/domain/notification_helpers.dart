@@ -101,8 +101,7 @@ NotificationLink? deriveLinkFromMetadata(
     case NotificationType.chargingStarted:
     case NotificationType.chargingCompleted:
     case NotificationType.chargingInterrupted:
-      final sessionId =
-          (metadata?['session_id'] ?? metadata?['sessionId']) as String?;
+      final sessionId = metadata?['session_id'] as String?;
       return NotificationLink(
         screen: AppScreen.charging,
         referenceId: (sessionId != null && sessionId.trim().isNotEmpty)
@@ -112,8 +111,7 @@ NotificationLink? deriveLinkFromMetadata(
     case NotificationType.vehicleUnlocked:
     case NotificationType.commandFailed:
     case NotificationType.commandTimedOut:
-      final commandId =
-          (metadata?['command_id'] ?? metadata?['commandId']) as String?;
+      final commandId = metadata?['command_id'] as String?;
       return NotificationLink(
         screen: AppScreen.controls,
         referenceId: (commandId != null && commandId.trim().isNotEmpty)
@@ -125,7 +123,7 @@ NotificationLink? deriveLinkFromMetadata(
     case NotificationType.connectivityRestored:
       return const NotificationLink(screen: AppScreen.home);
     case NotificationType.tripCompleted:
-      final tripId = (metadata?['trip_id'] ?? metadata?['tripId']) as String?;
+      final tripId = metadata?['trip_id'] as String?;
       return NotificationLink(
         screen: AppScreen.trips,
         referenceId: (tripId != null && tripId.trim().isNotEmpty)

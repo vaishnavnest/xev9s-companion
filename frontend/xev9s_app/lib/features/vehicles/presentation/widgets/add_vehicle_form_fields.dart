@@ -90,8 +90,7 @@ class AddVehicleFormFields extends StatelessWidget {
             hintText: 'e.g. XEV9S-2026-0001',
             prefixIcon: const Icon(Icons.pin_outlined),
             border: const OutlineInputBorder(),
-            errorText:
-                fieldErrors['vehicleIdentifier'] ?? fieldErrors['identifier'],
+            errorText: fieldErrors['vehicle_id'],
           ),
           validator: (val) => Validators.required(val, 'Vehicle identifier'),
           onFieldSubmitted: (_) => codeFocusNode.requestFocus(),
@@ -109,7 +108,7 @@ class AddVehicleFormFields extends StatelessWidget {
             hintText: '6-digit numeric code',
             prefixIcon: const Icon(Icons.lock_clock_outlined),
             border: const OutlineInputBorder(),
-            errorText: fieldErrors['pairingCode'],
+            errorText: fieldErrors['pairing_code'],
           ),
           validator: (val) =>
               Validators.required(val, 'Pairing code') ??

@@ -25,31 +25,25 @@ class AnalyticsSummaryMetrics extends Equatable {
   final double? efficiencyKwhPer100Km;
 
   factory AnalyticsSummaryMetrics.fromJson(Map<String, dynamic> json) {
-    final rawTripCount = json['trip_count'] ?? json['tripCount'];
+    final rawTripCount = json['tripCount'];
     if (rawTripCount is! num) {
-      throw const FormatException('Missing or invalid summary.trip_count');
+      throw const FormatException('Missing or invalid summary.tripCount');
     }
     final tripCount = rawTripCount.toInt();
     if (tripCount < 0) {
-      throw FormatException('Invalid negative trip_count: $tripCount');
+      throw FormatException('Invalid negative tripCount: $tripCount');
     }
 
     return AnalyticsSummaryMetrics(
-      totalDistanceKm: toAnalyticsDoubleOrNull(
-        json['total_distance_km'] ?? json['totalDistanceKm'],
-      ),
+      totalDistanceKm: toAnalyticsDoubleOrNull(json['totalDistanceKm']),
       tripCount: tripCount,
       totalDrivingTimeSeconds: toAnalyticsIntOrNull(
-        json['total_driving_time_seconds'] ?? json['totalDrivingTimeSeconds'],
+        json['totalDrivingTimeSeconds'],
       ),
-      averageSpeedKmh: toAnalyticsDoubleOrNull(
-        json['average_speed_kmh'] ?? json['averageSpeedKmh'],
-      ),
-      totalEnergyKwh: toAnalyticsDoubleOrNull(
-        json['total_energy_kwh'] ?? json['totalEnergyKwh'],
-      ),
+      averageSpeedKmh: toAnalyticsDoubleOrNull(json['averageSpeedKmh']),
+      totalEnergyKwh: toAnalyticsDoubleOrNull(json['totalEnergyKwh']),
       efficiencyKwhPer100Km: toAnalyticsDoubleOrNull(
-        json['efficiency_kwh_per_100km'] ?? json['efficiencyKwhPer100Km'],
+        json['efficiencyKwhPer100Km'],
       ),
     );
   }
@@ -84,19 +78,15 @@ class TrendPoint extends Equatable {
       json['date'],
       'trend.points[].date',
     );
-    final rawTripIds = json['trip_ids'] ?? json['tripIds'];
+    final rawTripIds = json['tripIds'];
     final tripIds = rawTripIds is List
         ? rawTripIds.whereType<String>().toList(growable: false)
         : const <String>[];
 
     return TrendPoint(
       date: date,
-      energyKwh: toAnalyticsDoubleOrNull(
-        json['energy_kwh'] ?? json['energyKwh'],
-      ),
-      distanceKm: toAnalyticsDoubleOrNull(
-        json['distance_km'] ?? json['distanceKm'],
-      ),
+      energyKwh: toAnalyticsDoubleOrNull(json['energyKwh']),
+      distanceKm: toAnalyticsDoubleOrNull(json['distanceKm']),
       tripIds: tripIds,
     );
   }

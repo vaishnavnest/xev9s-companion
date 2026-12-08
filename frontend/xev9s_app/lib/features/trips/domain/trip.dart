@@ -37,9 +37,9 @@ class Trip extends Equatable {
   }
 
   factory Trip.fromJson(Map<String, dynamic> json) {
-    final rawId = json['trip_id'] ?? json['tripId'];
+    final rawId = json['trip_id'];
     if (rawId is! String || rawId.trim().isEmpty) {
-      throw const FormatException('Missing required field: trip_id / tripId');
+      throw const FormatException('Missing required field: trip_id');
     }
 
     final rawStatus = json['status'];
@@ -47,41 +47,39 @@ class Trip extends Equatable {
       throw const FormatException('Missing required field: status');
     }
 
-    final rawStartedAt = json['started_at'] ?? json['startedAt'];
+    final rawStartedAt = json['started_at'];
     if (rawStartedAt is! String) {
-      throw const FormatException(
-        'Missing required field: started_at / startedAt',
-      );
+      throw const FormatException('Missing required field: started_at');
     }
     final startedAt = _parseUtcDateTime(rawStartedAt);
     if (startedAt == null) {
       throw FormatException('Invalid started_at timestamp: $rawStartedAt');
     }
 
-    final rawEndedAt = json['ended_at'] ?? json['endedAt'];
+    final rawEndedAt = json['ended_at'];
     final endedAt = rawEndedAt is String ? _parseUtcDateTime(rawEndedAt) : null;
 
-    final rawStartLoc = json['start_location'] ?? json['startLocation'];
+    final rawStartLoc = json['start_location'];
     final startLocation = rawStartLoc is Map<String, dynamic>
         ? TripLocation.fromJson(rawStartLoc)
         : const TripLocation();
 
-    final rawEndLoc = json['end_location'] ?? json['endLocation'];
+    final rawEndLoc = json['end_location'];
     final endLocation = rawEndLoc is Map<String, dynamic>
         ? TripLocation.fromJson(rawEndLoc)
         : null;
 
-    final rawDist = json['distance_km'] ?? json['distanceKm'];
+    final rawDist = json['distance_km'];
     final distanceKm = rawDist is num && rawDist.isFinite
         ? rawDist.toDouble()
         : null;
 
-    final rawDuration = json['duration_seconds'] ?? json['durationSeconds'];
+    final rawDuration = json['duration_seconds'];
     final durationSeconds = rawDuration is num && rawDuration.isFinite
         ? rawDuration.toInt()
         : null;
 
-    final rawEnergy = json['energy_consumed_kwh'] ?? json['energyConsumedKwh'];
+    final rawEnergy = json['energy_consumed_kwh'];
     final energyConsumedKwh = rawEnergy is num && rawEnergy.isFinite
         ? rawEnergy.toDouble()
         : null;

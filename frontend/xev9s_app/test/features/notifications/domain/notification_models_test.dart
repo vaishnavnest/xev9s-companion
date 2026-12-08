@@ -5,20 +5,15 @@ import 'package:xev9s_app/features/notifications/domain/notification_helpers.dar
 
 void main() {
   group('AppNotification.fromJson', () {
-    test('parses complete notification with link', () {
+    test('parses complete notification with metadata', () {
       final json = {
-        'notificationId': 'notif_001',
-        'vehicleId': 'veh_9S0001',
-        'type': 'CHARGING_COMPLETED',
-        'category': 'CHARGING',
-        'title': 'Charging completed',
+        'notification_id': 'notif_001',
+        'vehicle_id': 'veh_9S0001',
+        'event_type': 'CHARGING_COMPLETED',
         'message': 'Reached 80% target.',
-        'occurredAt': '2026-11-24T10:00:00.000Z',
-        'read': false,
-        'link': {
-          'screen': 'CHARGING',
-          'referenceId': 'ses_01',
-        },
+        'created_at': '2026-11-24T10:00:00.000Z',
+        'is_read': false,
+        'metadata': {'session_id': 'ses_01'},
       };
 
       final n = AppNotification.fromJson(json);
@@ -35,17 +30,15 @@ void main() {
       expect(n.copyWith(read: true).read, isTrue);
     });
 
-    test('parses null link and unknown enums without throwing', () {
+    test('parses null metadata and unknown enums without throwing', () {
       final json = {
-        'notificationId': 'notif_002',
-        'vehicleId': 'veh_9S0001',
-        'type': 'FUTURE_EVENT',
-        'category': 'FUTURE_CAT',
-        'title': 'Future event',
+        'notification_id': 'notif_002',
+        'vehicle_id': 'veh_9S0001',
+        'event_type': 'FUTURE_EVENT',
         'message': 'Details here.',
-        'occurredAt': '2026-11-24T10:00:00.000Z',
-        'read': true,
-        'link': null,
+        'created_at': '2026-11-24T10:00:00.000Z',
+        'is_read': true,
+        'metadata': null,
       };
 
       final n = AppNotification.fromJson(json);
@@ -56,23 +49,21 @@ void main() {
 
     test('throws FormatException when required fields are missing', () {
       final base = <String, dynamic>{
-        'notificationId': 'notif_003',
-        'vehicleId': 'veh_9S0001',
-        'type': 'LOW_BATTERY',
-        'category': 'BATTERY',
-        'title': 'Low battery',
+        'notification_id': 'notif_003',
+        'vehicle_id': 'veh_9S0001',
+        'event_type': 'LOW_BATTERY',
         'message': 'Battery at 15%',
-        'occurredAt': '2026-11-24T10:00:00.000Z',
-        'read': false,
+        'created_at': '2026-11-24T10:00:00.000Z',
+        'is_read': false,
       };
 
       for (final key in [
-        'notificationId',
-        'vehicleId',
-        'type',
+        'notification_id',
+        'vehicle_id',
+        'event_type',
         'message',
-        'occurredAt',
-        'read',
+        'created_at',
+        'is_read',
       ]) {
         final copy = Map<String, dynamic>.from(base)..remove(key);
         expect(

@@ -27,16 +27,12 @@ class ApiVehicleRepository implements VehicleRepository {
     return apiClient.get<List<VehicleSummary>>(
       '/vehicles',
       parse: (json) {
-        List<dynamic> list;
-        if (json is List) {
-          list = json;
-        } else if (json is Map<String, dynamic> && json['vehicles'] is List) {
-          list = json['vehicles'] as List;
-        } else {
+        if (json is! Map<String, dynamic> || json['vehicles'] is! List) {
           throw const FormatException(
-            'Expected JSON list or {vehicles: [...]} for VehicleList',
+            'Expected {vehicles: [...]} for VehicleList',
           );
         }
+        final list = json['vehicles'] as List;
         return list
             .map(
               (item) => VehicleSummary.fromJson(item as Map<String, dynamic>),
@@ -63,16 +59,12 @@ class ApiVehicleRepository implements VehicleRepository {
       '/vehicles/associate',
       body: body,
       parse: (json) {
-        List<dynamic> list;
-        if (json is List) {
-          list = json;
-        } else if (json is Map<String, dynamic> && json['vehicles'] is List) {
-          list = json['vehicles'] as List;
-        } else {
+        if (json is! Map<String, dynamic> || json['vehicles'] is! List) {
           throw const FormatException(
-            'Expected JSON list or {vehicles: [...]} for VehicleList',
+            'Expected {vehicles: [...]} for VehicleList',
           );
         }
+        final list = json['vehicles'] as List;
         return list
             .map(
               (item) => VehicleSummary.fromJson(item as Map<String, dynamic>),

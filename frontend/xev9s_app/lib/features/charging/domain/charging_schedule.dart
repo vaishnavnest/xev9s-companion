@@ -64,11 +64,9 @@ class ChargingSchedule extends Equatable {
   final Set<DayOfWeek> daysOfWeek;
 
   factory ChargingSchedule.fromJson(Map<String, dynamic> json) {
-    final enabled =
-        (json['enabled'] ?? json['schedule_enabled']) as bool? ?? false;
-    final startStr =
-        (json['startTime'] ?? json['scheduled_start_time']) as String?;
-    final endStr = (json['endTime'] ?? json['scheduled_end_time']) as String?;
+    final enabled = json['schedule_enabled'] as bool? ?? false;
+    final startStr = json['scheduled_start_time'] as String?;
+    final endStr = json['scheduled_end_time'] as String?;
 
     final ScheduleTime? start = startStr != null
         ? ScheduleTime.parse(startStr)
@@ -77,8 +75,7 @@ class ChargingSchedule extends Equatable {
         ? ScheduleTime.parse(endStr)
         : null;
 
-    final daysList =
-        (json['daysOfWeek'] ?? json['scheduled_days']) as List<dynamic>?;
+    final daysList = json['scheduled_days'] as List<dynamic>?;
     final Set<DayOfWeek> days;
     if (daysList != null) {
       days = daysList
@@ -99,10 +96,10 @@ class ChargingSchedule extends Equatable {
 
   Map<String, dynamic> toJson() {
     return {
-      'enabled': enabled,
-      if (startTime != null) 'startTime': startTime!.toApi(),
-      if (endTime != null) 'endTime': endTime!.toApi(),
-      'daysOfWeek': daysOfWeek.map((d) => d.toApi()).toList(),
+      'schedule_enabled': enabled,
+      if (startTime != null) 'scheduled_start_time': startTime!.toApi(),
+      if (endTime != null) 'scheduled_end_time': endTime!.toApi(),
+      'scheduled_days': daysOfWeek.map((d) => d.toApi()).toList(),
     };
   }
 
