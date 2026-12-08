@@ -36,7 +36,6 @@ class _FakeVehiclesController extends VehiclesController {
   FutureOr<List<VehicleSummary>> build() async => const [
         VehicleSummary(
           vehicleId: 'veh_1',
-          name: 'XEV One',
           model: 'XEV 9S',
           identifier: 'veh_1',
           associationStatus: AssociationStatus.associated,

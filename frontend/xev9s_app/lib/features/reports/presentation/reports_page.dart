@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/widgets/app_notification_banner.dart';
 import '../../../../core/network/api_exception.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/async_value_view.dart';
 import '../../../../shared/widgets/confirm_dialog.dart';
 import '../../../../shared/widgets/empty_state.dart';
@@ -85,14 +87,22 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         .retryFailedReport(report);
     if (!mounted) return;
     if (created != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('New report requested')));
+      showAppNotificationBanner(
+        messenger: ScaffoldMessenger.of(context),
+        title: 'New report requested',
+        icon: Icons.description_outlined,
+      );
     } else {
       final err = ref.read(reportRequestControllerProvider).error;
       final msg = err is AppError
           ? err.displayMessage
           : 'Failed to request report. Please try again.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      showAppNotificationBanner(
+        messenger: ScaffoldMessenger.of(context),
+        title: msg,
+        icon: Icons.error_outline_rounded,
+        accentColor: AppTheme.errorColor,
+      );
     }
   }
 
@@ -105,18 +115,16 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
       if (completed != null &&
           completed != prev?.asData?.value.recentlyCompletedReport) {
         ref.read(reportsProvider.notifier).clearRecentlyCompletedReport();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Report ready'),
-            action: SnackBarAction(
-              label: 'Download',
-              onPressed: () {
-                ref
-                    .read(reportDownloadControllerProvider.notifier)
-                    .download(completed.reportId, reportHint: completed);
-              },
-            ),
-          ),
+        showAppNotificationBanner(
+          messenger: ScaffoldMessenger.of(context),
+          title: 'Report ready',
+          icon: Icons.file_download_done_rounded,
+          actionLabel: 'Download',
+          onAction: () {
+            ref
+                .read(reportDownloadControllerProvider.notifier)
+                .download(completed.reportId, reportHint: completed);
+          },
         );
       }
     });

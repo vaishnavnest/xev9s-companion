@@ -13,7 +13,6 @@ abstract class VehicleRepository {
   Future<List<VehicleSummary>> associateVehicle({
     required String identifier,
     required String pairingCode,
-    String? name,
   });
 }
 
@@ -51,7 +50,6 @@ class ApiVehicleRepository implements VehicleRepository {
   Future<List<VehicleSummary>> associateVehicle({
     required String identifier,
     required String pairingCode,
-    String? name,
   }) async {
     final trimmedIdentifier = identifier.trim();
     final trimmedPairingCode = pairingCode.trim();

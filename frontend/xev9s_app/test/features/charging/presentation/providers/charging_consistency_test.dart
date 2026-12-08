@@ -39,7 +39,6 @@ void main() {
 
     final initialStatus = VehicleStatus(
       vehicleId: 'veh_9S0001',
-      name: 'Test XEV',
       model: 'XEV 9S',
       vehicleState: VehicleState.parked,
       connectivity: ConnectivityStatus.online,

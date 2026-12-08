@@ -39,7 +39,6 @@ void main() {
 
   const v1 = VehicleSummary(
     vehicleId: 'veh_001',
-    name: 'Stealth Black',
     model: 'XEV 9S AWD',
     identifier: 'VIN-001',
     associationStatus: AssociationStatus.associated,
@@ -47,7 +46,6 @@ void main() {
 
   const v2 = VehicleSummary(
     vehicleId: 'veh_002',
-    name: 'Glacier White',
     model: 'XEV 9S RWD',
     identifier: 'VIN-002',
     associationStatus: AssociationStatus.associated,
@@ -84,15 +82,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Switch Vehicle'), findsOneWidget);
-      expect(find.text('Stealth Black'), findsOneWidget);
-      expect(find.text('Glacier White'), findsOneWidget);
+      expect(find.text('XEV 9S AWD'), findsOneWidget);
+      expect(find.text('XEV 9S RWD'), findsOneWidget);
 
       // Tap second vehicle
-      await tester.tap(find.text('Glacier White'));
+      await tester.tap(find.text('XEV 9S RWD'));
       await tester.pumpAndSettle();
 
       expect(container.read(selectedVehicleProvider), equals('veh_002'));
-      expect(container.read(currentVehicleProvider)?.displayName, equals('Glacier White'));
+      expect(container.read(currentVehicleProvider)?.displayName, equals('XEV 9S RWD'));
     });
   });
 }

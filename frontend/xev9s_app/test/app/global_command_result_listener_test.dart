@@ -28,7 +28,6 @@ void main() {
 
   const dummyVehicle = VehicleSummary(
     vehicleId: vehicleId,
-    name: 'My Falcon 9S',
     model: '9S',
     identifier: 'VIN1234567890',
     associationStatus: AssociationStatus.associated,
@@ -101,7 +100,7 @@ void main() {
       // Snackbar is shown with View action
       expect(find.byType(SnackBar), findsOneWidget);
       expect(
-        find.text('Unlock succeeded for My Falcon 9S'),
+        find.text('Unlock succeeded for 9S'),
         findsOneWidget,
       );
       expect(find.text('View'), findsOneWidget);

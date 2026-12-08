@@ -15,7 +15,6 @@ const _statusSentinel = Object();
 class VehicleStatus extends Equatable {
   const VehicleStatus({
     required this.vehicleId,
-    this.name,
     this.model,
     required this.vehicleState,
     required this.connectivity,
@@ -31,7 +30,6 @@ class VehicleStatus extends Equatable {
   });
 
   final String vehicleId;
-  final String? name;
   final String? model;
   final VehicleState vehicleState;
   final ConnectivityStatus connectivity;
@@ -76,7 +74,6 @@ class VehicleStatus extends Equatable {
 
   Map<String, dynamic> toJson() => {
     'vehicleId': vehicleId,
-    if (name != null) 'name': name,
     if (model != null) 'model': model,
     'vehicleState': vehicleState.wireValue,
     'connectivity': connectivity.wireValue,
@@ -94,7 +91,6 @@ class VehicleStatus extends Equatable {
 
   VehicleStatus copyWith({
     String? vehicleId,
-    String? name,
     String? model,
     VehicleState? vehicleState,
     ConnectivityStatus? connectivity,
@@ -110,7 +106,6 @@ class VehicleStatus extends Equatable {
   }) {
     return VehicleStatus(
       vehicleId: vehicleId ?? this.vehicleId,
-      name: name ?? this.name,
       model: model ?? this.model,
       vehicleState: vehicleState ?? this.vehicleState,
       connectivity: connectivity ?? this.connectivity,
@@ -147,7 +142,6 @@ class VehicleStatus extends Equatable {
       return this;
     }
     return newer.copyWith(
-      name: newer.name ?? name,
       model: newer.model ?? model,
       connectivity: newer.connectivity == ConnectivityStatus.unknown
           ? connectivity
@@ -158,7 +152,6 @@ class VehicleStatus extends Equatable {
   @override
   List<Object?> get props => [
     vehicleId,
-    name,
     model,
     vehicleState,
     connectivity,

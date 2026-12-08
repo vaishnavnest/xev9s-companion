@@ -2,6 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'token_persistence.dart';
+
+export 'token_persistence.dart' show TokenStorageException;
+
 /// Abstract interface for storing authentication tokens securely.
 /// Allows unit and widget tests to inject in-memory fakes.
 abstract class TokenStorage {
@@ -14,116 +18,142 @@ abstract class TokenStorage {
   Future<void> saveTokens({
     required String accessToken,
     required String refreshToken,
+    bool? persist,
   });
 
   Future<void> clearTokens();
 }
 
-/// Production implementation backed by [FlutterSecureStorage] on mobile (Keystore/Keychain)
-/// and [SharedPreferences] / fallback on Web (Local Storage).
+/// Production implementation backed by [FlutterSecureStorage] on mobile
+/// (Keystore/Keychain) and [SharedPreferences] (`window.localStorage`) on Web.
 ///
-/// NOTE on Web:
-/// On Web platforms, WebCrypto / SubtleCrypto in [FlutterSecureStorage] can fail with
-/// DOMException [OperationError] when running on non-HTTPS origins, incognito mode,
-/// or specific browser security sandboxes. On Web, [SharedPreferences] (window.localStorage)
-/// is used reliably with graceful error recovery.
+/// Supports both persistent sessions (Remember Me checked) and in-memory-only
+/// sessions (Remember Me unchecked).
+///
+/// Security notes:
+/// - On Android/iOS, [FlutterSecureStorage] is the ONLY persistent store.
+///   Plaintext [SharedPreferences] is never written to or read from on mobile.
+///   If secure storage fails on mobile, the error is reported safely and
+///   never downgraded to plaintext storage.
+/// - On Web, [SharedPreferences] (`window.localStorage`) is used because
+///   SubtleCrypto in [FlutterSecureStorage] can fail on non-HTTPS origins,
+///   incognito mode, or restricted browser sandboxes. As `localStorage` is
+///   readable by same-origin scripts, Web deployments must enforce strict CSP
+///   and XSS protections.
 class SecureTokenStorage implements TokenStorage {
-  SecureTokenStorage({FlutterSecureStorage? storage, this.prefs})
-    : _storage = storage ?? const FlutterSecureStorage();
+  SecureTokenStorage({
+    FlutterSecureStorage? storage,
+    this.prefs,
+    this.isWeb = kIsWeb,
+    this.onError,
+  }) : _persistence = TokenPersistence(
+         storage: storage ?? const FlutterSecureStorage(),
+         prefs: prefs,
+         isWeb: isWeb,
+         onError: onError,
+       );
 
-  final FlutterSecureStorage _storage;
   final SharedPreferences? prefs;
+  final bool isWeb;
+  final void Function(Object error, StackTrace stackTrace, String operation)?
+  onError;
+  final TokenPersistence _persistence;
 
   static const _accessTokenKey = 'xev9s_access_token';
   static const _refreshTokenKey = 'xev9s_refresh_token';
+  static const _tokenKeys = [_accessTokenKey, _refreshTokenKey];
+
+  bool _persistTokens = true;
+  String? _inMemoryAccessToken;
+  String? _inMemoryRefreshToken;
 
   @override
   Future<String?> getAccessToken() async {
-    if (kIsWeb && prefs != null) {
-      return prefs!.getString(_accessTokenKey);
+    if (_inMemoryAccessToken != null) {
+      return _inMemoryAccessToken;
     }
-    try {
-      final value = await _storage.read(key: _accessTokenKey);
-      if (value != null) return value;
-    } catch (_) {
-      // Fallback on WebCrypto OperationError or KeyStore corruption
+    if (!_persistTokens) {
+      return null;
     }
-    return prefs?.getString(_accessTokenKey);
+    final value = await _persistence.read(_accessTokenKey);
+    if (value != null) {
+      _inMemoryAccessToken = value;
+    }
+    return value;
   }
 
   @override
   Future<void> saveAccessToken(String token) async {
-    if (kIsWeb && prefs != null) {
-      await prefs!.setString(_accessTokenKey, token);
+    if (!_persistTokens) {
+      _inMemoryAccessToken = token;
       return;
     }
-    try {
-      await _storage.write(key: _accessTokenKey, value: token);
-    } catch (_) {
-      // Fallback if secure storage is unavailable
-    }
-    await prefs?.setString(_accessTokenKey, token);
+    await _persistence.write(_accessTokenKey, token);
+    _inMemoryAccessToken = token;
   }
 
   @override
   Future<String?> getRefreshToken() async {
-    if (kIsWeb && prefs != null) {
-      return prefs!.getString(_refreshTokenKey);
+    if (_inMemoryRefreshToken != null) {
+      return _inMemoryRefreshToken;
     }
-    try {
-      final value = await _storage.read(key: _refreshTokenKey);
-      if (value != null) return value;
-    } catch (_) {
-      // Fallback on WebCrypto OperationError or KeyStore corruption
+    if (!_persistTokens) {
+      return null;
     }
-    return prefs?.getString(_refreshTokenKey);
+    final value = await _persistence.read(_refreshTokenKey);
+    if (value != null) {
+      _inMemoryRefreshToken = value;
+    }
+    return value;
   }
 
   @override
   Future<void> saveRefreshToken(String token) async {
-    if (kIsWeb && prefs != null) {
-      await prefs!.setString(_refreshTokenKey, token);
+    if (!_persistTokens) {
+      _inMemoryRefreshToken = token;
       return;
     }
-    try {
-      await _storage.write(key: _refreshTokenKey, value: token);
-    } catch (_) {
-      // Fallback if secure storage is unavailable
-    }
-    await prefs?.setString(_refreshTokenKey, token);
+    await _persistence.write(_refreshTokenKey, token);
+    _inMemoryRefreshToken = token;
   }
 
   @override
   Future<void> saveTokens({
     required String accessToken,
     required String refreshToken,
+    bool? persist,
   }) async {
-    await Future.wait([
-      saveAccessToken(accessToken),
-      saveRefreshToken(refreshToken),
-    ]);
+    if (persist != null) {
+      _persistTokens = persist;
+    }
+
+    if (!_persistTokens) {
+      _inMemoryAccessToken = accessToken;
+      _inMemoryRefreshToken = refreshToken;
+      await _persistence.deleteKeys(_tokenKeys);
+      return;
+    }
+
+    try {
+      await Future.wait([
+        _persistence.write(_accessTokenKey, accessToken),
+        _persistence.write(_refreshTokenKey, refreshToken),
+      ]);
+      _inMemoryAccessToken = accessToken;
+      _inMemoryRefreshToken = refreshToken;
+    } catch (_) {
+      _inMemoryAccessToken = null;
+      _inMemoryRefreshToken = null;
+      await _persistence.deleteKeys(_tokenKeys);
+      rethrow;
+    }
   }
 
   @override
   Future<void> clearTokens() async {
-    if (kIsWeb && prefs != null) {
-      await Future.wait([
-        prefs!.remove(_accessTokenKey),
-        prefs!.remove(_refreshTokenKey),
-      ]);
-      return;
-    }
-    try {
-      await Future.wait([
-        _storage.delete(key: _accessTokenKey),
-        _storage.delete(key: _refreshTokenKey),
-      ]);
-    } catch (_) {
-      // Ignore cleanup exceptions
-    }
-    await Future.wait([
-      prefs?.remove(_accessTokenKey) ?? Future.value(),
-      prefs?.remove(_refreshTokenKey) ?? Future.value(),
-    ]);
+    _inMemoryAccessToken = null;
+    _inMemoryRefreshToken = null;
+    _persistTokens = true;
+    await _persistence.deleteKeys(_tokenKeys);
   }
 }

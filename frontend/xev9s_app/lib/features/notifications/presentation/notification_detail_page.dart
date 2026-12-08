@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_notification_banner.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/async_value_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../vehicles/application/vehicles_controller.dart';
@@ -26,11 +28,15 @@ class NotificationDetailPage extends ConsumerWidget {
         .read(notificationDetailProvider(notificationId).notifier)
         .setRead(!notification.read);
     if (!ok && context.mounted) {
-      ScaffoldMessenger.maybeOf(context)
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text("Couldn't update. Try again.")),
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      if (messenger != null) {
+        showAppNotificationBanner(
+          messenger: messenger,
+          title: "Couldn't update. Try again.",
+          icon: Icons.error_outline_rounded,
+          accentColor: AppTheme.errorColor,
         );
+      }
     }
   }
 
@@ -55,14 +61,15 @@ class NotificationDetailPage extends ConsumerWidget {
           notification.vehicleId,
         );
         if (context.mounted) {
-          ScaffoldMessenger.maybeOf(context)
-            ?..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text('Switched to $name'),
-                duration: const Duration(seconds: 3),
-              ),
+          final messenger = ScaffoldMessenger.maybeOf(context);
+          if (messenger != null) {
+            showAppNotificationBanner(
+              messenger: messenger,
+              title: 'Switched to $name',
+              icon: Icons.directions_car_rounded,
+              duration: const Duration(seconds: 3),
             );
+          }
         }
       }
     }

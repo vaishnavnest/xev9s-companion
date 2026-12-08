@@ -110,4 +110,27 @@ class ChargingDisplayHelpers {
 
     return '$timeStr, $daysStr';
   }
+
+  /// Returns a message indicating when scheduled charging will start if the
+  /// vehicle is waiting outside its active charging window, or null otherwise.
+  static String? scheduledStartMessage({
+    required ChargingState state,
+    required double? powerKw,
+    required ChargingSchedule? schedule,
+  }) {
+    if (schedule == null || !schedule.enabled || schedule.startTime == null) {
+      return null;
+    }
+
+    final isWaitingState =
+        state == ChargingState.charging ||
+        state == ChargingState.connected ||
+        state == ChargingState.paused;
+    if (!isWaitingState) return null;
+
+    final isDeliveringPower = powerKw != null && powerKw > 0;
+    if (isDeliveringPower) return null;
+
+    return 'Charging will start at ${schedule.startTime!.toApi()}';
+  }
 }

@@ -149,6 +149,71 @@ void main() {
       expect(find.text('45%'), findsOneWidget);
       expect(find.text('-'), findsNWidgets(3));
     });
+
+    testWidgets('shows scheduled start message when charging is waiting for schedule window', (tester) async {
+      const state = ChargingViewState(
+        state: ChargingState.charging,
+        batteryPercent: 50.0,
+        targetPercent: 80,
+        powerKw: 0.0,
+        schedule: ChargingSchedule(
+          enabled: true,
+          startTime: ScheduleTime(hour: 22, minute: 30),
+          endTime: ScheduleTime(hour: 6, minute: 0),
+          daysOfWeek: {DayOfWeek.mon},
+        ),
+      );
+
+      await tester.pumpWidget(
+        buildTestableWidget(null, viewStateOverride: const AsyncData(state)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('scheduled_start_message')), findsOneWidget);
+      expect(find.text('Charging will start at 22:30'), findsOneWidget);
+    });
+
+    testWidgets('hides scheduled start message when charging is actively delivering power', (tester) async {
+      const state = ChargingViewState(
+        state: ChargingState.charging,
+        batteryPercent: 50.0,
+        targetPercent: 80,
+        powerKw: 7.2,
+        schedule: ChargingSchedule(
+          enabled: true,
+          startTime: ScheduleTime(hour: 22, minute: 30),
+          endTime: ScheduleTime(hour: 6, minute: 0),
+          daysOfWeek: {DayOfWeek.mon},
+        ),
+      );
+
+      await tester.pumpWidget(
+        buildTestableWidget(null, viewStateOverride: const AsyncData(state)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('scheduled_start_message')), findsNothing);
+    });
+
+    testWidgets('duration ticks from 0 when CHARGING starts without server duration', (tester) async {
+      const state = ChargingViewState(
+        state: ChargingState.charging,
+        batteryPercent: 50.0,
+        powerKw: 7.2,
+        sessionDurationSeconds: null,
+      );
+
+      await tester.pumpWidget(
+        buildTestableWidget(null, viewStateOverride: const AsyncData(state)),
+      );
+      await tester.pump();
+
+      expect(find.text('0m'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 61));
+
+      expect(find.text('1m'), findsOneWidget);
+    });
   });
 }
 

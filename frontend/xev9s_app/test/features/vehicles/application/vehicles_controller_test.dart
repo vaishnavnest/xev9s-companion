@@ -23,10 +23,10 @@ class FakeAuthController extends Notifier<AuthState> implements AuthController {
   Future<void> checkSession() async {}
 
   @override
-  Future<void> login(String identifier, String password) async {}
+  Future<void> login(String identifier, String password, {bool rememberMe = true}) async {}
 
   @override
-  Future<void> register(String name, String email, String password) async {}
+  Future<void> register(String name, String email, String password, {bool rememberMe = true}) async {}
 
   @override
   Future<void> logout() async {}
@@ -71,7 +71,6 @@ void main() {
 
   const v1 = VehicleSummary(
     vehicleId: 'veh_001',
-    name: 'Primary Car',
     model: 'XEV 9S Performance',
     identifier: 'VIN-001',
     associationStatus: AssociationStatus.associated,
@@ -80,7 +79,6 @@ void main() {
 
   const v2 = VehicleSummary(
     vehicleId: 'veh_002',
-    name: 'Secondary Car',
     model: 'XEV 9S Base',
     identifier: 'VIN-002',
     associationStatus: AssociationStatus.associated,
@@ -88,7 +86,6 @@ void main() {
 
   const vPending = VehicleSummary(
     vehicleId: 'veh_pending',
-    name: 'Pending Car',
     model: 'XEV 9S Alpha',
     identifier: 'VIN-P',
     associationStatus: AssociationStatus.pending,
@@ -169,7 +166,6 @@ void main() {
       final updated = await container.read(vehiclesControllerProvider.notifier).associate(
             identifier: 'VIN-002',
             pairingCode: '123456',
-            name: 'Secondary Car',
           );
 
       expect(updated.length, equals(2));

@@ -31,9 +31,9 @@ class _FakeAuthController extends Notifier<AuthState> implements AuthController 
   @override
   Future<void> checkSession() async {}
   @override
-  Future<void> login(String identifier, String password) async {}
+  Future<void> login(String identifier, String password, {bool rememberMe = true}) async {}
   @override
-  Future<void> register(String name, String email, String password) async {}
+  Future<void> register(String name, String email, String password, {bool rememberMe = true}) async {}
   @override
   Future<void> logout() async {
     logoutCalled = true;
@@ -96,7 +96,6 @@ void main() {
   final vehicles = [
     const VehicleSummary(
       vehicleId: 'v1',
-      name: 'My XEV 9S',
       model: 'XEV 9S Pack Three',
       identifier: 'VIN-001',
       associationStatus: AssociationStatus.associated,
@@ -104,7 +103,6 @@ void main() {
     ),
     const VehicleSummary(
       vehicleId: 'v2',
-      name: 'City EV',
       model: 'XEV 9S Pack Two',
       identifier: 'VIN-002',
       associationStatus: AssociationStatus.associated,
@@ -210,8 +208,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('profile_member_since_text')), findsNothing);
-      expect(find.text('My XEV 9S'), findsOneWidget);
-      expect(find.text('City EV'), findsOneWidget);
+      expect(find.text('XEV 9S Pack Three'), findsOneWidget);
+      expect(find.text('XEV 9S Pack Two'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('profile_vehicle_row_v2')));
       await tester.pumpAndSettle();

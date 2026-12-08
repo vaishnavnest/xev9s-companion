@@ -51,9 +51,9 @@ class _FakeAuthController extends Notifier<AuthState> implements AuthController 
   @override
   Future<void> checkSession() async {}
   @override
-  Future<void> login(String identifier, String password) async {}
+  Future<void> login(String identifier, String password, {bool rememberMe = true}) async {}
   @override
-  Future<void> register(String name, String email, String password) async {}
+  Future<void> register(String name, String email, String password, {bool rememberMe = true}) async {}
   @override
   Future<void> logout() async {}
   @override
@@ -80,7 +80,6 @@ class _FakeVehiclesController extends AsyncNotifier<List<VehicleSummary>>
   Future<List<VehicleSummary>> build() async => const [
         VehicleSummary(
           vehicleId: 'veh_1',
-          name: 'XEV 9S',
           model: 'Pack 3',
           identifier: 'VIN1',
           associationStatus: AssociationStatus.associated,

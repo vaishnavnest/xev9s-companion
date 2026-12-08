@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_notification_banner.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/async_value_view.dart';
 import '../application/vehicles_controller.dart';
 import '../domain/vehicle_summary.dart';
@@ -120,12 +122,12 @@ class VehicleSwitcherContent extends ConsumerWidget {
                         enabled: v.isAssociated,
                         onTap: () async {
                           if (!v.isAssociated) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
+                            showAppNotificationBanner(
+                              messenger: ScaffoldMessenger.of(context),
+                              title:
                                   'This vehicle is still pending association.',
-                                ),
-                              ),
+                              icon: Icons.info_outline_rounded,
+                              accentColor: AppTheme.warningColor,
                             );
                             return;
                           }

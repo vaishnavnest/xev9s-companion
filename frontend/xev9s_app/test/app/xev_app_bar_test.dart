@@ -49,7 +49,6 @@ void main() {
 
   const testVehicle = VehicleSummary(
     vehicleId: 'veh_001',
-    name: "Asha's XEV 9S",
     model: 'XEV 9S AWD Performance',
     identifier: 'VIN-9S-88219',
     associationStatus: AssociationStatus.associated,
@@ -106,7 +105,7 @@ void main() {
       expect(notificationTapped, isTrue);
 
       // 5. Rightmost vehicle button with selected car name
-      expect(find.text("Asha's XEV 9S"), findsOneWidget);
+      expect(find.text('XEV 9S AWD Performance'), findsOneWidget);
 
       // Tap logo
       await tester.tap(find.byType(XevAppLogo));
@@ -147,7 +146,7 @@ void main() {
       // Theme toggle is no longer in the wide Web AppBar (moved to Preferences)
       expect(find.byType(CarThemeToggleButton), findsNothing);
       // Vehicle name
-      expect(find.text("Asha's XEV 9S"), findsOneWidget);
+      expect(find.text('XEV 9S AWD Performance'), findsOneWidget);
     });
 
     testWidgets('falls back to "Select vehicle" when no vehicle is selected',
@@ -285,7 +284,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap the vehicle switcher button in the AppBar
-      await tester.tap(find.text("Asha's XEV 9S"));
+      await tester.tap(find.text('XEV 9S AWD Performance'));
       await tester.pumpAndSettle();
 
       // Switcher sheet is displayed

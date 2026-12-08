@@ -96,12 +96,11 @@ void main() {
       final vehicles = await repo.associateVehicle(
         identifier: '  XEV9S-2026-0002  ',
         pairingCode: '  123456  ',
-        name: '  Second Car  ',
       );
 
       expect(vehicles.length, equals(2));
       expect(vehicles.last.vehicleId, equals('veh_9S0002'));
-      expect(vehicles.last.name, equals('Second Car'));
+      expect(vehicles.last.model, equals('Model 2'));
     });
   });
 }

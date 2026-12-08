@@ -78,6 +78,8 @@ class AppShell extends ConsumerWidget {
     final currentIndex = navigationShell.currentIndex;
     final routePath = GoRouterState.of(context).uri.path;
     final currentTitle = switch (routePath) {
+      '/home/battery' => 'Battery Information',
+      '/home/range' => 'Range Information',
       '/profile/preferences' => 'Preferences',
       '/profile/edit' => 'Edit Profile',
       _ => _getScreenTitle(currentIndex),

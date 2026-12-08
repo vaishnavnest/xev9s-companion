@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:xev9s_app/core/network/api_client.dart';
 import 'package:xev9s_app/core/network/api_response.dart';
+import 'package:xev9s_app/features/charging/data/charging_api_mapper.dart';
 import 'package:xev9s_app/features/charging/data/charging_repository.dart';
 import 'package:xev9s_app/features/charging/domain/charging_overview.dart';
 import 'package:xev9s_app/features/charging/domain/charging_schedule.dart';
@@ -173,6 +174,18 @@ void main() {
           parse: any(named: 'parse'),
         ),
       ).called(1);
+    });
+  });
+
+  group('resolveLocalIanaTimezone', () {
+    test('returns UTC for UTC DateTime', () {
+      expect(resolveLocalIanaTimezone(DateTime.utc(2026, 12, 7, 12, 0)), 'UTC');
+    });
+
+    test('resolves local DateTime to a valid non-empty IANA timezone', () {
+      final tz = resolveLocalIanaTimezone();
+      expect(tz, isNotEmpty);
+      expect(tz == 'UTC' || tz.contains('/'), isTrue);
     });
   });
 }

@@ -8,6 +8,7 @@ import 'dashboard_charging_card.dart';
 import 'dashboard_footer_row.dart';
 import 'dashboard_header.dart';
 import 'dashboard_quick_actions.dart';
+import 'dashboard_range_card.dart';
 import 'dashboard_vehicle_info_card.dart';
 
 class DashboardContent extends StatelessWidget {
@@ -80,6 +81,8 @@ class DashboardContent extends StatelessWidget {
                     if (!isWide) ...[
                       DashboardBatteryCard(vm: vm),
                       const SizedBox(height: 12),
+                      DashboardRangeCard(vm: vm),
+                      const SizedBox(height: 12),
                       DashboardVehicleInfoCard(vm: vm),
                       const SizedBox(height: 12),
                       DashboardChargingCard(vm: vm),
@@ -91,6 +94,8 @@ class DashboardContent extends StatelessWidget {
                             child: Column(
                               children: [
                                 DashboardBatteryCard(vm: vm),
+                                const SizedBox(height: 12),
+                                DashboardRangeCard(vm: vm),
                                 const SizedBox(height: 12),
                                 DashboardChargingCard(vm: vm),
                               ],

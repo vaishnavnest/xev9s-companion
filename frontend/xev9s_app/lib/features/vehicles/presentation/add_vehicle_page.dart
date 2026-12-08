@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_notification_banner.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/utils/validators.dart';
@@ -83,8 +84,11 @@ class _AddVehiclePageState extends ConsumerState<AddVehiclePage> {
           );
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Vehicle added')));
+      showAppNotificationBanner(
+        messenger: ScaffoldMessenger.of(context),
+        title: 'Vehicle added',
+        icon: Icons.directions_car_rounded,
+      );
       context.pop();
     } on AppError catch (e) {
       if (!mounted) return;

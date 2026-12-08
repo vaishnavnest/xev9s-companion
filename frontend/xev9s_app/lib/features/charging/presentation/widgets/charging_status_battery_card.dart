@@ -28,6 +28,11 @@ class ChargingStatusBatteryCard extends StatelessWidget {
       isDark,
       theme,
     );
+    final scheduledMessage = ChargingDisplayHelpers.scheduledStartMessage(
+      state: data.state,
+      powerKw: data.powerKw,
+      schedule: data.schedule,
+    );
 
     return Card(
       elevation: 0,
@@ -110,6 +115,13 @@ class ChargingStatusBatteryCard extends StatelessWidget {
                     ),
                 ],
               ),
+              if (scheduledMessage != null) ...[
+                const SizedBox(height: 12),
+                ChargingScheduledBanner(
+                  message: scheduledMessage,
+                  palette: palette,
+                ),
+              ],
               const SizedBox(height: 18),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,

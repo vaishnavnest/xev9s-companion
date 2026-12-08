@@ -20,9 +20,10 @@ class DashboardBatteryCard extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Semantics(
         label: vm.batterySemanticsLabel,
+        button: true,
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => context.go('/charging'),
+          onTap: () => context.go('/home/battery'),
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -32,8 +33,7 @@ class DashboardBatteryCard extends StatelessWidget {
                 const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Text(
                       vm.batteryPercentDisplay,
@@ -45,30 +45,9 @@ class DashboardBatteryCard extends StatelessWidget {
                             : colors.slideColor,
                       ),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          'ESTIMATED RANGE',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          vm.batteryRangeDisplay,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: vm.isLiveValuesDimmed
-                                ? theme.colorScheme.onSurface.withValues(
-                                    alpha: 0.4,
-                                  )
-                                : theme.colorScheme.onSurface,
-                          ),
-                        ),
-                      ],
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Colors.grey,
                     ),
                   ],
                 ),
