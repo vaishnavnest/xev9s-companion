@@ -108,4 +108,73 @@ void main() {
       );
     });
   });
+
+  group('ChargingDisplayHelpers.scheduledStartMessage', () {
+    const enabledSchedule = ChargingSchedule(
+      enabled: true,
+      startTime: ScheduleTime(hour: 22, minute: 0),
+      endTime: ScheduleTime(hour: 6, minute: 0),
+      daysOfWeek: {DayOfWeek.mon},
+    );
+
+    test('returns message when simulator is charging with 0 kW and schedule enabled', () {
+      expect(
+        ChargingDisplayHelpers.scheduledStartMessage(
+          state: ChargingState.charging,
+          powerKw: 0.0,
+          schedule: enabledSchedule,
+        ),
+        'Charging will start at 22:00',
+      );
+    });
+
+    test('returns message when connected or paused with 0 kW and schedule enabled', () {
+      expect(
+        ChargingDisplayHelpers.scheduledStartMessage(
+          state: ChargingState.connected,
+          powerKw: null,
+          schedule: enabledSchedule,
+        ),
+        'Charging will start at 22:00',
+      );
+      expect(
+        ChargingDisplayHelpers.scheduledStartMessage(
+          state: ChargingState.paused,
+          powerKw: 0.0,
+          schedule: enabledSchedule,
+        ),
+        'Charging will start at 22:00',
+      );
+    });
+
+    test('returns null when actively delivering power', () {
+      expect(
+        ChargingDisplayHelpers.scheduledStartMessage(
+          state: ChargingState.charging,
+          powerKw: 7.2,
+          schedule: enabledSchedule,
+        ),
+        isNull,
+      );
+    });
+
+    test('returns null when not connected or schedule disabled', () {
+      expect(
+        ChargingDisplayHelpers.scheduledStartMessage(
+          state: ChargingState.notConnected,
+          powerKw: 0.0,
+          schedule: enabledSchedule,
+        ),
+        isNull,
+      );
+      expect(
+        ChargingDisplayHelpers.scheduledStartMessage(
+          state: ChargingState.charging,
+          powerKw: 0.0,
+          schedule: const ChargingSchedule(enabled: false),
+        ),
+        isNull,
+      );
+    });
+  });
 }

@@ -33,14 +33,12 @@ class _FakeVehiclesController extends VehiclesController {
   FutureOr<List<VehicleSummary>> build() async => const [
         VehicleSummary(
           vehicleId: 'veh_1',
-          name: 'XEV One',
           model: 'XEV 9S',
           identifier: 'veh_1',
           associationStatus: AssociationStatus.associated,
         ),
         VehicleSummary(
           vehicleId: 'veh_2',
-          name: 'XEV Two',
           model: 'XEV 9S',
           identifier: 'veh_2',
           associationStatus: AssociationStatus.associated,
@@ -133,7 +131,7 @@ void main() {
 
     expect(capturedRef.read(selectedVehicleProvider), 'veh_2');
     expect(navigatedTo, '/trips/trp_1');
-    expect(find.text('Switched to XEV Two'), findsOneWidget);
+    expect(find.text('Switched to XEV 9S'), findsOneWidget);
     verify(() => repo.setRead('n1', true)).called(1);
   });
 

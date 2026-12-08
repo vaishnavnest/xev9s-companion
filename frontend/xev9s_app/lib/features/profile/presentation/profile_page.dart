@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_notification_banner.dart';
 import '../../../shared/widgets/async_value_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../auth/application/auth_controller.dart';
@@ -43,8 +44,11 @@ class ProfilePage extends ConsumerWidget {
   Future<void> _copyEmail(BuildContext context, String email) async {
     await Clipboard.setData(ClipboardData(text: email));
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Email copied')));
+      showAppNotificationBanner(
+        messenger: ScaffoldMessenger.of(context),
+        title: 'Email copied',
+        icon: Icons.copy_rounded,
+      );
     }
   }
 

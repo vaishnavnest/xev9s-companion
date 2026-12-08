@@ -10,7 +10,9 @@ import 'package:xev9s_app/core/realtime/realtime_service.dart';
 import 'package:xev9s_app/core/storage/token_storage.dart';
 import 'package:xev9s_app/features/auth/application/auth_controller.dart';
 import 'package:xev9s_app/features/auth/domain/user_summary.dart';
+import 'package:xev9s_app/features/dashboard/presentation/battery_info_page.dart';
 import 'package:xev9s_app/features/dashboard/presentation/dashboard_page.dart';
+import 'package:xev9s_app/features/dashboard/presentation/range_info_page.dart';
 import 'package:xev9s_app/features/vehicles/application/vehicle_status_provider.dart';
 import 'package:xev9s_app/features/vehicles/domain/realtime_event.dart';
 import 'package:xev9s_app/features/vehicles/domain/vehicle_status.dart';
@@ -29,7 +31,7 @@ class FakeTokenStorage implements TokenStorage {
   @override
   Future<void> saveRefreshToken(String token) async {}
   @override
-  Future<void> saveTokens({required String accessToken, required String refreshToken}) async {}
+  Future<void> saveTokens({required String accessToken, required String refreshToken, bool? persist}) async {}
   @override
   Future<void> clearTokens() async {}
 }
@@ -110,7 +112,6 @@ void main() {
 
     final baseStatus = VehicleStatus(
       vehicleId: 'veh_01',
-      name: 'Asha\'s XEV 9S',
       model: 'XEV 9S AWD Performance',
       vehicleState: VehicleState.parked,
       connectivity: ConnectivityStatus.online,
@@ -145,6 +146,16 @@ void main() {
               GoRoute(
                 path: '/home',
                 builder: (context, state) => const DashboardPage(),
+                routes: [
+                  GoRoute(
+                    path: 'battery',
+                    builder: (context, state) => const BatteryInfoPage(),
+                  ),
+                  GoRoute(
+                    path: 'range',
+                    builder: (context, state) => const RangeInfoPage(),
+                  ),
+                ],
               ),
               GoRoute(
                 path: '/location',
@@ -255,8 +266,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Vehicle header
-      expect(find.text('Asha\'s XEV 9S'), findsOneWidget);
       expect(find.text('XEV 9S AWD Performance'), findsOneWidget);
+      expect(find.text('veh_01'), findsOneWidget);
 
       // Battery & Range card
       expect(find.text('-'), findsWidgets); // Speed, battery, charging power all return '-'
@@ -305,11 +316,57 @@ void main() {
       expect(find.text('Charging Page'), findsOneWidget);
     });
 
+    testWidgets('tapping battery card navigates to Battery Information', (tester) async {
+      await tester.pumpWidget(createWidget(statusValue: AsyncData(baseStatus)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Battery'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BatteryInfoPage), findsOneWidget);
+      expect(find.text('Battery Status'), findsOneWidget);
+      expect(find.text('75%'), findsOneWidget);
+
+      await tester.tap(find.text('Back to Dashboard'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DashboardPage), findsOneWidget);
+    });
+
+    testWidgets('tapping range card navigates to Range Information', (tester) async {
+      await tester.pumpWidget(createWidget(statusValue: AsyncData(baseStatus)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Estimated Range'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RangeInfoPage), findsOneWidget);
+      expect(find.text('Driving & Distance Context'), findsOneWidget);
+      expect(find.text('340.0 km'), findsOneWidget);
+
+      await tester.tap(find.text('Back to Dashboard'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DashboardPage), findsOneWidget);
+    });
+
+    testWidgets('tapping vehicle name opens vehicle switcher', (tester) async {
+      await tester.pumpWidget(createWidget(statusValue: AsyncData(baseStatus)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('XEV 9S AWD Performance'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Switch Vehicle'), findsOneWidget);
+    });
+
     testWidgets('tapping quick action buttons navigate to respective routes', (tester) async {
       await tester.pumpWidget(createWidget(statusValue: AsyncData(baseStatus)));
       await tester.pumpAndSettle();
 
       // Tap Location button
+      await tester.ensureVisible(find.text('Location'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Location'));
       await tester.pumpAndSettle();
       expect(find.text('Location Page'), findsOneWidget);
@@ -324,14 +381,14 @@ void main() {
       await tester.pumpWidget(createWidget(statusValue: AsyncData(baseStatus)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Asha\'s XEV 9S'), findsOneWidget);
+      expect(find.text('XEV 9S AWD Performance'), findsOneWidget);
 
       // 2. Wide viewport (>= 720)
       tester.view.physicalSize = const Size(1024, 900);
       await tester.pumpWidget(createWidget(statusValue: AsyncData(baseStatus)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Asha\'s XEV 9S'), findsOneWidget);
+      expect(find.text('XEV 9S AWD Performance'), findsOneWidget);
     });
   });
 }

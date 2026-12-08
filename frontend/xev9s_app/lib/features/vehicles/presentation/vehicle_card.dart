@@ -53,16 +53,6 @@ class VehicleCard extends StatelessWidget {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        if (vehicle.name.trim().isNotEmpty &&
-                            vehicle.name != vehicle.model) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            vehicle.name,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
                         const SizedBox(height: 8),
                         Wrap(
                           crossAxisAlignment: WrapCrossAlignment.center,

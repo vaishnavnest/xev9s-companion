@@ -17,7 +17,6 @@ void main() {
     }) {
       return VehicleStatus(
         vehicleId: 'veh_9S0001',
-        name: 'My XEV 9S',
         model: '9S',
         vehicleState: vehicleState,
         connectivity: connectivity,

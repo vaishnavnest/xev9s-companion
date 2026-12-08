@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/widgets/app_notification_banner.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/confirm_dialog.dart';
@@ -88,11 +89,10 @@ Future<String?> saveChargingSchedule({
     final confirmation = isVehicleOffline
         ? 'Saved. It will apply when the vehicle is back online.'
         : 'Charging schedule saved.';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(confirmation),
-        behavior: SnackBarBehavior.floating,
-      ),
+    showAppNotificationBanner(
+      messenger: ScaffoldMessenger.of(context),
+      title: confirmation,
+      icon: Icons.check_circle_rounded,
     );
     return null;
   } catch (e) {
@@ -135,11 +135,10 @@ Future<String?> deleteChargingSchedule({
     final confirmation = isVehicleOffline
         ? 'Saved. It will apply when the vehicle is back online.'
         : 'Charging schedule deleted.';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(confirmation),
-        behavior: SnackBarBehavior.floating,
-      ),
+    showAppNotificationBanner(
+      messenger: ScaffoldMessenger.of(context),
+      title: confirmation,
+      icon: Icons.check_circle_rounded,
     );
     return null;
   } catch (e) {

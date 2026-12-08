@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: report-worker
+  namespace: xev9s
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: report-worker
+  template:
+    metadata:
+      labels:
+        app: report-worker
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: report-worker
+          image: xev9s-report-worker:latest
+          env:
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: xev9s-secrets
+                  key: MONGODB_URI
+            - name: MONGODB_DATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: xev9s-config
+                  key: MONGODB_DATABASE
+            - name: WORKER_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: xev9s-config
+                  key: WORKER_MODE
+            - name: LOCAL_REPORTS_DIR
+              valueFrom:
+                configMapKeyRef:
+                  name: xev9s-config
+                  key: LOCAL_REPORTS_DIR
+            - name: POLL_INTERVAL
+              valueFrom:
+                configMapKeyRef:
+                  name: xev9s-config
+                  key: POLL_INTERVAL
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+          readinessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - "import pathlib, sys; sys.exit(0 if any('main.py' in p.read_text(errors='ignore') for p in pathlib.Path('/proc').glob('[0-9]*/cmdline')) else 1)"
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - "import pathlib, sys; sys.exit(0 if any('main.py' in p.read_text(errors='ignore') for p in pathlib.Path('/proc').glob('[0-9]*/cmdline')) else 1)"
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          volumeMounts:
+            - name: reports-storage
+              mountPath: /data/reports
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: reports-storage
+          persistentVolumeClaim:
+            claimName: reports-pvc
+        - name: tmp
+          emptyDir: {}

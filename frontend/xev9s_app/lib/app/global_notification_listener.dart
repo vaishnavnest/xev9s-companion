@@ -2,14 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/realtime/realtime_providers.dart';
+import '../core/theme/app_theme.dart';
 import '../features/auth/application/auth_controller.dart';
 import '../features/notifications/application/notification_detail_provider.dart';
 import '../features/notifications/application/unread_count_provider.dart';
 import '../features/notifications/domain/app_notification.dart';
+import '../features/notifications/domain/notification_enums.dart';
+import '../features/notifications/domain/notification_helpers.dart';
+import '../features/notifications/presentation/notification_icons.dart';
 import '../features/vehicles/domain/realtime_event.dart';
 import 'announced_command_ids_provider.dart';
 import 'notification_banner_coordinator.dart';
 import 'router.dart';
+import 'widgets/app_notification_banner.dart';
 
 export 'notification_banner_coordinator.dart';
 
@@ -89,32 +94,28 @@ class _GlobalNotificationListenerState
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
 
-    final contentText = payload.isBurst
-        ? payload.title
-        : '${payload.title}: ${payload.message}';
+    final severity = severityOf(payload.type);
+    final Color accentColor;
+    switch (severity) {
+      case NotificationSeverity.warning:
+        accentColor = payload.type == NotificationType.commandFailed
+            ? AppTheme.errorColor
+            : AppTheme.warningColor;
+        break;
+      case NotificationSeverity.success:
+      case NotificationSeverity.info:
+        accentColor = AppTheme.accentColor;
+        break;
+    }
 
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 4),
-          showCloseIcon: true,
-          content: Semantics(
-            liveRegion: true,
-            child: Text(
-              contentText,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          action: SnackBarAction(
-            label: 'View',
-            onPressed: () {
-              messenger.hideCurrentSnackBar();
-              ref.read(routerProvider).go(payload.targetRoute);
-            },
-          ),
-        ),
-      );
+    showAppNotificationBanner(
+      messenger: messenger,
+      title: payload.title,
+      message: payload.isBurst ? null : payload.message,
+      icon: notificationIconOf(payload.type),
+      accentColor: accentColor,
+      actionLabel: 'View',
+      onAction: () => ref.read(routerProvider).go(payload.targetRoute),
+    );
   }
 }

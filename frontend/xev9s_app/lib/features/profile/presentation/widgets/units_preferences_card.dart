@@ -8,12 +8,10 @@ class UnitsPreferencesCard extends StatelessWidget {
     super.key,
     required this.units,
     required this.onDistanceChanged,
-    required this.onTemperatureChanged,
   });
 
   final UnitPreferences units;
   final ValueChanged<DistanceUnit> onDistanceChanged;
-  final ValueChanged<TemperatureUnit> onTemperatureChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -64,24 +62,6 @@ class UnitsPreferencesCard extends StatelessWidget {
               selected: {units.distance},
               onSelectionChanged: (sel) => onDistanceChanged(sel.first),
             ),
-            const SizedBox(height: 16),
-            Text('Temperature', style: theme.textTheme.labelLarge),
-            const SizedBox(height: 8),
-            SegmentedButton<TemperatureUnit>(
-              key: const Key('prefs_temperature_unit_selector'),
-              segments: const [
-                ButtonSegment(
-                  value: TemperatureUnit.celsius,
-                  label: Text('Celsius (°C)'),
-                ),
-                ButtonSegment(
-                  value: TemperatureUnit.fahrenheit,
-                  label: Text('Fahrenheit (°F)'),
-                ),
-              ],
-              selected: {units.temperature},
-              onSelectionChanged: (sel) => onTemperatureChanged(sel.first),
-            ),
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -90,7 +70,7 @@ class UnitsPreferencesCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
-                '${ProfileViewModel.distancePreviewLine(units.distance)}  •  ${ProfileViewModel.temperaturePreviewLine(units.temperature)}',
+                ProfileViewModel.distancePreviewLine(units.distance),
                 key: const Key('prefs_units_preview'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colors.onSurfaceVariant,

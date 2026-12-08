@@ -292,10 +292,10 @@ class FakeAuthController extends Notifier<AuthState> implements AuthController {
   Future<void> checkSession() async {}
 
   @override
-  Future<void> login(String identifier, String password) async {}
+  Future<void> login(String identifier, String password, {bool rememberMe = true}) async {}
 
   @override
-  Future<void> register(String name, String email, String password) async {}
+  Future<void> register(String name, String email, String password, {bool rememberMe = true}) async {}
 
   @override
   Future<void> logout() async {}

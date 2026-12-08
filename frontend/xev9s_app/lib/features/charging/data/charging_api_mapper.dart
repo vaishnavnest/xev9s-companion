@@ -4,6 +4,44 @@ import '../domain/charging_overview.dart';
 import '../domain/charging_schedule.dart';
 import '../domain/charging_session.dart';
 
+/// Resolves the device's local timezone to an IANA identifier accepted by
+/// Python `ZoneInfo` on the backend and simulator.
+String resolveLocalIanaTimezone([DateTime? localNow]) {
+  final local = localNow ?? DateTime.now();
+  final name = local.timeZoneName.trim();
+  if (name == 'UTC' || name.contains('/')) {
+    return name;
+  }
+
+  final totalMinutes = local.timeZoneOffset.inMinutes;
+  if (totalMinutes == 0) return 'UTC';
+
+  const fractionalOffsets = <int, String>{
+    330: 'Asia/Kolkata',
+    345: 'Asia/Kathmandu',
+    210: 'Asia/Tehran',
+    270: 'Asia/Kabul',
+    390: 'Asia/Yangon',
+    525: 'Australia/Eucla',
+    570: 'Australia/Darwin',
+    630: 'Australia/Lord_Howe',
+    765: 'Pacific/Chatham',
+    -210: 'America/St_Johns',
+  };
+  final mapped = fractionalOffsets[totalMinutes];
+  if (mapped != null) return mapped;
+
+  if (totalMinutes % 60 == 0) {
+    final hours = totalMinutes ~/ 60;
+    if (hours >= -12 && hours <= 14) {
+      // Etc/GMT uses POSIX inverted signs: UTC+5 is Etc/GMT-5.
+      return hours > 0 ? 'Etc/GMT-$hours' : 'Etc/GMT+${hours.abs()}';
+    }
+  }
+
+  return 'UTC';
+}
+
 /// Builds the JSON payload for `PUT /vehicles/{id}/charging/preferences`.
 Map<String, dynamic> buildChargingPreferencesPayload({
   required int targetPercent,

@@ -107,7 +107,7 @@ class DashboardBatteryCardHeader extends StatelessWidget {
               const SizedBox(width: 10),
               Flexible(
                 child: Text(
-                  'Battery & Range',
+                  'Battery',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),

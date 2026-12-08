@@ -91,3 +91,49 @@ class ChargingFooterMetric extends StatelessWidget {
     );
   }
 }
+
+class ChargingScheduledBanner extends StatelessWidget {
+  const ChargingScheduledBanner({
+    super.key,
+    required this.message,
+    required this.palette,
+  });
+
+  final String message;
+  final ChargingCardPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('scheduled_start_message'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: palette.accentTeal.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: palette.accentTeal.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.schedule_rounded,
+            size: 16,
+            color: palette.accentTeal,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: palette.primaryText,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

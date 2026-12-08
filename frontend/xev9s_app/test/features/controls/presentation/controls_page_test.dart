@@ -86,7 +86,6 @@ void main() {
         (tester) async {
       final status = VehicleStatus(
         vehicleId: vehicleId,
-        name: 'My XEV 9S',
         model: '9S',
         vehicleState: VehicleState.parked,
         connectivity: VehicleConnectivity.online,
@@ -121,7 +120,6 @@ void main() {
         (tester) async {
       final status = VehicleStatus(
         vehicleId: vehicleId,
-        name: 'My XEV 9S',
         model: '9S',
         vehicleState: VehicleState.offline,
         connectivity: VehicleConnectivity.offline,
@@ -162,7 +160,6 @@ void main() {
         (tester) async {
       final status = VehicleStatus(
         vehicleId: vehicleId,
-        name: 'My XEV 9S',
         model: '9S',
         vehicleState: VehicleState.parked,
         connectivity: VehicleConnectivity.online,
@@ -231,7 +228,6 @@ void main() {
         (tester) async {
       final statusLocked = VehicleStatus(
         vehicleId: vehicleId,
-        name: 'My XEV 9S',
         model: '9S',
         vehicleState: VehicleState.parked,
         connectivity: VehicleConnectivity.online,
@@ -303,7 +299,6 @@ void main() {
         (tester) async {
       final status = VehicleStatus(
         vehicleId: vehicleId,
-        name: 'My XEV 9S',
         model: '9S',
         vehicleState: VehicleState.parked,
         connectivity: VehicleConnectivity.online,

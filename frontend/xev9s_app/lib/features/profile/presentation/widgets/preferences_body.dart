@@ -19,7 +19,6 @@ class PreferencesBody extends StatelessWidget {
     required this.onRetrySave,
     required this.onThresholdChanged,
     required this.onDistanceChanged,
-    required this.onTemperatureChanged,
     required this.onThemeModeChanged,
     required this.onToggleAllTypes,
     required this.onToggleType,
@@ -33,7 +32,6 @@ class PreferencesBody extends StatelessWidget {
   final VoidCallback onRetrySave;
   final ValueChanged<int> onThresholdChanged;
   final ValueChanged<DistanceUnit> onDistanceChanged;
-  final ValueChanged<TemperatureUnit> onTemperatureChanged;
   final ValueChanged<ThemeMode> onThemeModeChanged;
   final ValueChanged<bool> onToggleAllTypes;
   final void Function(NotificationType type, bool enabled) onToggleType;
@@ -80,7 +78,6 @@ class PreferencesBody extends StatelessWidget {
               UnitsPreferencesCard(
                 units: draft.units,
                 onDistanceChanged: onDistanceChanged,
-                onTemperatureChanged: onTemperatureChanged,
               ),
               const SizedBox(height: 16),
               AppearancePreferencesCard(
