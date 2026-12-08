@@ -80,43 +80,68 @@ class BatteryRangeProgressBar extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [0, 20, 40, 60, 80, 100].map((val) {
-                final isAccent = val == 60;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: isAccent ? 2.0 : 1.5,
-                      height: isAccent ? 6.0 : 4.0,
-                      decoration: BoxDecoration(
-                        color: isAccent
-                            ? slideColor
-                            : theme.colorScheme.onSurfaceVariant.withValues(
-                                alpha: 0.35,
-                              ),
-                        borderRadius: BorderRadius.circular(1),
+            SizedBox(
+              height: 22,
+              width: totalWidth,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [0, 20, 40, 60, 80, 100].map((val) {
+                  final tick = Container(
+                    width: 1.5,
+                    height: 4.0,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.35,
+                      ),
+                      borderRadius: BorderRadius.circular(1),
+                    ),
+                  );
+                  final label = Text(
+                    '$val%',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w500,
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.7,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$val%',
-                      style: TextStyle(
-                        fontSize: isAccent ? 11 : 10,
-                        fontWeight: isAccent
-                            ? FontWeight.bold
-                            : FontWeight.w500,
-                        color: isAccent
-                            ? slideColor
-                            : theme.colorScheme.onSurfaceVariant.withValues(
-                                alpha: 0.7,
-                              ),
+                  );
+
+                  if (val == 0) {
+                    return Positioned(
+                      left: 0,
+                      top: 0,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [tick, const SizedBox(height: 2), label],
+                      ),
+                    );
+                  }
+                  if (val == 100) {
+                    return Positioned(
+                      right: 0,
+                      top: 0,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [tick, const SizedBox(height: 2), label],
+                      ),
+                    );
+                  }
+                  return Positioned(
+                    left: totalWidth * (val / 100.0),
+                    top: 0,
+                    child: FractionalTranslation(
+                      translation: const Offset(-0.5, 0),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [tick, const SizedBox(height: 2), label],
                       ),
                     ),
-                  ],
-                );
-              }).toList(),
+                  );
+                }).toList(),
+              ),
             ),
           ],
         );
