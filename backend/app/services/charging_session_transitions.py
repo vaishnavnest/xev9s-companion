@@ -1,5 +1,4 @@
 from datetime import UTC, datetime
-from math import isfinite
 
 from backend.app.core.exceptions import (
     InvalidChargingTransitionError,
@@ -54,70 +53,6 @@ class ChargingSessionTransitions:
         )
 
         return {"session_id": event.session_id, "status": "active"}
-
-    def update_progress(
-        self,
-        event: ChargingEvent,
-        active_session: dict,
-        session,
-    ) -> dict:
-        """Update battery and charging power measurements."""
-
-        if (
-            event.battery_percentage is None
-            or event.charging_power_kw is None
-            or not isfinite(event.charging_power_kw)
-            or event.charging_power_kw < 0
-        ):
-            raise InvalidChargingTransitionError(
-                "Charging progress requires valid battery and power values"
-            )
-
-        self.require_status(active_session, ChargingSessionStatus.ACTIVE)
-
-        started_at = normalize_utc_datetime(active_session["started_at"])
-        event_timestamp = normalize_utc_datetime(event.timestamp)
-
-        if event_timestamp < started_at:
-            raise InvalidChargingTransitionError(
-                "Event timestamp cannot precede session start"
-            )
-
-        previous_average = active_session.get("average_charging_power_kw")
-        if previous_average is None:
-            sample_count = 0
-            previous_average = 0.0
-        else:
-            sample_count = active_session.get("power_sample_count", 1)
-
-        average = (previous_average * sample_count + event.charging_power_kw) / (
-            sample_count + 1
-        )
-        previous_peak = active_session.get("peak_charging_power_kw")
-        peak_power = max(
-            previous_peak if previous_peak is not None else 0.0,
-            event.charging_power_kw,
-        )
-        duration_seconds = (event_timestamp - started_at).total_seconds()
-
-        self.session_repository.update_session(
-            event.session_id,
-            {
-                "ending_battery_percentage": event.battery_percentage,
-                "charging_power_kw": event.charging_power_kw,
-                "average_charging_power_kw": average,
-                "peak_charging_power_kw": peak_power,
-                "power_sample_count": sample_count + 1,
-                "duration_seconds": duration_seconds,
-            },
-            session=session,
-        )
-
-        return {
-            "session_id": event.session_id,
-            "status": "active",
-            "duration_seconds": duration_seconds,
-        }
 
     def close(
         self,
