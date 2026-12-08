@@ -3,31 +3,31 @@ import 'package:xev9s_app/features/analytics/domain/analytics_summary.dart';
 
 void main() {
   group('AnalyticsSummary.fromJson', () {
-    test('parses full snake_case payload with trend points', () {
+    test('parses full camelCase payload with trend points', () {
       final summary = AnalyticsSummary.fromJson({
         'period': {'type': 'week', 'from': '2026-11-10', 'to': '2026-11-16'},
         'summary': {
-          'total_distance_km': 124.5,
-          'trip_count': 8,
-          'total_driving_time_seconds': 10800,
-          'average_speed_kmh': 41.5,
-          'total_energy_kwh': 21.3,
-          'efficiency_kwh_per_100km': 17.1,
+          'totalDistanceKm': 124.5,
+          'tripCount': 8,
+          'totalDrivingTimeSeconds': 10800,
+          'averageSpeedKmh': 41.5,
+          'totalEnergyKwh': 21.3,
+          'efficiencyKwhPer100Km': 17.1,
         },
         'trend': {
           'granularity': 'day',
           'points': [
             {
               'date': '2026-11-10',
-              'energy_kwh': 3.1,
-              'distance_km': 18.2,
-              'trip_ids': ['t1', 't2'],
+              'energyKwh': 3.1,
+              'distanceKm': 18.2,
+              'tripIds': ['t1', 't2'],
             },
             {
               'date': '2026-11-11',
-              'energy_kwh': null,
-              'distance_km': null,
-              'trip_ids': <String>[],
+              'energyKwh': null,
+              'distanceKm': null,
+              'tripIds': <String>[],
             },
           ],
         },
@@ -49,12 +49,12 @@ void main() {
       final summary = AnalyticsSummary.fromJson({
         'period': {'type': 'custom', 'from': '2020-01-01', 'to': '2020-01-07'},
         'summary': {
-          'total_distance_km': null,
-          'trip_count': 0,
-          'total_driving_time_seconds': null,
-          'average_speed_kmh': null,
-          'total_energy_kwh': null,
-          'efficiency_kwh_per_100km': null,
+          'totalDistanceKm': null,
+          'tripCount': 0,
+          'totalDrivingTimeSeconds': null,
+          'averageSpeedKmh': null,
+          'totalEnergyKwh': null,
+          'efficiencyKwhPer100Km': null,
         },
       });
 
@@ -71,14 +71,14 @@ void main() {
     test('maps unknown granularity safely', () {
       final summary = AnalyticsSummary.fromJson({
         'period': {'type': 'DAY', 'from': '2026-11-10', 'to': '2026-11-10'},
-        'summary': {'trip_count': 1},
+        'summary': {'tripCount': 1},
         'trend': {'granularity': 'QUARTER', 'points': []},
       });
       expect(summary.period.type, AnalyticsPeriodType.day);
       expect(summary.trend.granularity, Granularity.unknown);
     });
 
-    test('throws FormatException when trip_count or period is missing', () {
+    test('throws FormatException when tripCount or period is missing', () {
       expect(
         () => AnalyticsSummary.fromJson({
           'period': {'type': 'week', 'from': '2026-11-10', 'to': '2026-11-16'},
@@ -88,21 +88,21 @@ void main() {
       );
       expect(
         () => AnalyticsSummary.fromJson({
-          'summary': {'trip_count': 1},
+          'summary': {'tripCount': 1},
         }),
         throwsFormatException,
       );
       expect(
         () => AnalyticsSummary.fromJson({
           'period': {'type': 'week', 'from': '2026-11-10', 'to': '2026-11-16'},
-          'summary': {'trip_count': -1},
+          'summary': {'tripCount': -1},
         }),
         throwsFormatException,
       );
       expect(
         () => AnalyticsSummary.fromJson({
           'period': {'type': 'invalid', 'from': '2026-11-10', 'to': '2026-11-16'},
-          'summary': {'trip_count': 1},
+          'summary': {'tripCount': 1},
         }),
         throwsFormatException,
       );

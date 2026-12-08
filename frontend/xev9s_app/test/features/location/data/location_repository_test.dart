@@ -34,13 +34,13 @@ void main() {
         getHandler: (path, _) async {
           expect(path, equals('/vehicles/veh_9S0001/location'));
           return {
-            'vehicleId': 'veh_9S0001',
+            'vehicle_id': 'veh_9S0001',
             'latitude': 12.9716,
             'longitude': 77.5946,
             'description': 'MG Road, Bengaluru',
-            'vehicleState': 'PARKED',
-            'reportedAt': '2026-11-20T10:00:00Z',
-            'isCurrent': true,
+            'operating_state': 'PARKED',
+            'timestamp': '2026-11-20T10:00:00Z',
+            'is_current': true,
           };
         },
       );

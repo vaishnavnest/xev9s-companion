@@ -36,17 +36,17 @@ void main() {
             'to': '2026-11-29T23:59:59Z',
           },
           'summary': {
-            'trip_count': 4,
-            'total_distance_km': 120.5,
-            'total_energy_kwh': 22.0,
+            'tripCount': 4,
+            'totalDistanceKm': 120.5,
+            'totalEnergyKwh': 22.0,
           },
           'trend': {
             'granularity': 'day',
             'points': [
               {
                 'date': '2026-11-24T00:00:00Z',
-                'energy_kwh': 10.0,
-                'distance_km': 50.0,
+                'energyKwh': 10.0,
+                'distanceKm': 50.0,
               },
             ],
           },

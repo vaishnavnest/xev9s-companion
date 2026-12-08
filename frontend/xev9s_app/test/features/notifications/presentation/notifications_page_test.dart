@@ -341,14 +341,12 @@ void main() {
         vehicleId: 'veh_1',
         timestamp: DateTime.utc(2026, 11, 30, 12),
         rawData: {
-          'notificationId': 'live_new',
-          'vehicleId': 'veh_1',
-          'type': 'LOW_BATTERY',
-          'category': 'BATTERY',
-          'title': 'Live Alert',
+          'notification_id': 'live_new',
+          'vehicle_id': 'veh_1',
+          'event_type': 'LOW_BATTERY',
           'message': 'Battery 15%',
-          'occurredAt': '2026-11-30T12:00:00.000Z',
-          'read': false,
+          'created_at': '2026-11-30T12:00:00.000Z',
+          'is_read': false,
         },
       ),
     );
@@ -358,7 +356,7 @@ void main() {
     // Tap chip to jump to top
     await tester.tap(find.byKey(const Key('new_notifications_chip')));
     await tester.pumpAndSettle();
-    expect(find.text('Live Alert'), findsOneWidget);
+    expect(find.text('Battery 15%'), findsOneWidget);
   });
 
   testWidgets('deletes individual notification via menu and bulk deletes via selection mode', (tester) async {

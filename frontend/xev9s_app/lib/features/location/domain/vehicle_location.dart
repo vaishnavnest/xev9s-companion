@@ -72,11 +72,11 @@ class VehicleLocation extends Equatable {
   }
 
   factory VehicleLocation.fromJson(Map<String, dynamic> json) {
-    final rawVehicleId = json['vehicleId'] ?? json['vehicle_id'];
+    final rawVehicleId = json['vehicle_id'];
     if (rawVehicleId == null ||
         rawVehicleId is! String ||
         rawVehicleId.trim().isEmpty) {
-      throw const FormatException('Missing required field: vehicleId');
+      throw const FormatException('Missing required field: vehicle_id');
     }
 
     final rawLat = json['latitude'];
@@ -86,10 +86,8 @@ class VehicleLocation extends Equatable {
     final double? latitude = (rawLat is num) ? rawLat.toDouble() : null;
     final double? longitude = (rawLng is num) ? rawLng.toDouble() : null;
 
-    final rawState =
-        (json['vehicleState'] ?? json['operating_state']) as String?;
-    final rawConnectivity =
-        (json['connectivity_status'] ?? json['connectivityStatus']) as String?;
+    final rawState = json['operating_state'] as String?;
+    final rawConnectivity = json['connectivity_status'] as String?;
     final vehicleState = rawState != null && rawState.trim().isNotEmpty
         ? VehicleState.fromString(rawState)
         : (rawConnectivity?.trim().toLowerCase() == 'offline'
@@ -97,14 +95,13 @@ class VehicleLocation extends Equatable {
               : VehicleState.unknown);
 
     DateTime? reportedAt;
-    final rawReported = (json['reportedAt'] ?? json['timestamp']) as String?;
+    final rawReported = json['timestamp'] as String?;
     if (rawReported != null) {
       reportedAt = DateTime.tryParse(rawReported);
     }
 
     final isCurrent =
-        (json['isCurrent'] ?? json['is_current']) as bool? ??
-        (json.containsKey('received_at') ? true : false);
+        json['is_current'] as bool? ?? (json['received_at'] != null);
 
     return VehicleLocation(
       vehicleId: rawVehicleId.trim(),
@@ -119,13 +116,13 @@ class VehicleLocation extends Equatable {
 
   Map<String, dynamic> toJson() {
     return {
-      'vehicleId': vehicleId,
+      'vehicle_id': vehicleId,
       'latitude': latitude,
       'longitude': longitude,
       'description': description,
-      'vehicleState': vehicleState.wireValue,
-      'reportedAt': reportedAt?.toIso8601String(),
-      'isCurrent': isCurrent,
+      'operating_state': vehicleState.wireValue,
+      'timestamp': reportedAt?.toIso8601String(),
+      'is_current': isCurrent,
     };
   }
 

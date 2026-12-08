@@ -35,8 +35,8 @@ class UserProfile extends Equatable {
   }
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
-    final userId = (json['userId'] ?? json['id'] ?? json['user_id']) as String?;
-    final name = (json['name'] ?? json['full_name']) as String?;
+    final userId = json['userId'] as String?;
+    final name = json['name'] as String?;
     final email = json['email'] as String?;
 
     if (userId == null || userId.trim().isEmpty) {
@@ -49,7 +49,7 @@ class UserProfile extends Equatable {
       throw const FormatException('Missing required field: email');
     }
 
-    final rawCreatedAt = (json['createdAt'] ?? json['created_at']) as String?;
+    final rawCreatedAt = json['createdAt'] as String?;
     final createdAt = rawCreatedAt != null
         ? DateTime.tryParse(rawCreatedAt)
         : null;

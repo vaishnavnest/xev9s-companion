@@ -45,16 +45,16 @@ void main() {
       final client = FakeVehicleApiClient(
         getHandler: (path, _) async {
           expect(path, equals('/vehicles'));
-          return [
-            {
-              'vehicleId': 'veh_9S0001',
-              'name': 'My Beast',
-              'model': 'XEV 9S Performance',
-              'identifier': 'XEV9S-2026-0001',
-              'associationStatus': 'ASSOCIATED',
-              'connectivity': 'ONLINE',
-            },
-          ];
+          return {
+            'vehicles': [
+              {
+                'vehicle_id': 'veh_9S0001',
+                'model': 'XEV 9S Performance',
+                'association_status': 'ASSOCIATED',
+                'connectivity_status': 'ONLINE',
+              },
+            ],
+          };
         },
       );
 
@@ -73,22 +73,20 @@ void main() {
           expect(body['vehicle_id'], equals('XEV9S-2026-0002'));
           expect(body['pairing_code'], equals('123456'));
 
-          return [
-            {
-              'vehicleId': 'veh_9S0001',
-              'name': 'Car 1',
-              'model': 'Model 1',
-              'identifier': 'ID1',
-              'associationStatus': 'ASSOCIATED',
-            },
-            {
-              'vehicleId': 'veh_9S0002',
-              'name': 'Second Car',
-              'model': 'Model 2',
-              'identifier': 'XEV9S-2026-0002',
-              'associationStatus': 'ASSOCIATED',
-            },
-          ];
+          return {
+            'vehicles': [
+              {
+                'vehicle_id': 'veh_9S0001',
+                'model': 'Model 1',
+                'association_status': 'ASSOCIATED',
+              },
+              {
+                'vehicle_id': 'veh_9S0002',
+                'model': 'Model 2',
+                'association_status': 'ASSOCIATED',
+              },
+            ],
+          };
         },
       );
 

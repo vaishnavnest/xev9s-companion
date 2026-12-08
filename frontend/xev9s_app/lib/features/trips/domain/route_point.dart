@@ -19,8 +19,8 @@ class RoutePoint extends Equatable {
   static RoutePoint? tryFromJson(Object? raw) {
     if (raw is! Map<String, dynamic>) return null;
 
-    final rawLat = raw['latitude'] ?? raw['lat'];
-    final rawLng = raw['longitude'] ?? raw['lng'] ?? raw['lon'];
+    final rawLat = raw['latitude'];
+    final rawLng = raw['longitude'];
     if (rawLat is! num || rawLng is! num) return null;
 
     final lat = rawLat.toDouble();
@@ -30,10 +30,10 @@ class RoutePoint extends Equatable {
       return null;
     }
 
-    final rawTs = raw['timestamp'] ?? raw['recorded_at'] ?? raw['recordedAt'];
+    final rawTs = raw['timestamp'];
     final ts = rawTs is String ? DateTime.tryParse(rawTs) : null;
 
-    final rawSpeed = raw['speed_kmh'] ?? raw['speedKmh'] ?? raw['speed_kph'];
+    final rawSpeed = raw['speed_kmh'];
     final speed = rawSpeed is num && rawSpeed.isFinite
         ? rawSpeed.toDouble()
         : null;

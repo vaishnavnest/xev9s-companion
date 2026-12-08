@@ -62,30 +62,23 @@ class ApiTripRepository implements TripRepository {
       '/vehicles/$vehicleId/trips',
       query: query,
       parse: (json) {
-        List<dynamic> rawItems;
-        Pagination? pagination;
-
-        if (json is List) {
-          rawItems = json;
-        } else if (json is Map<String, dynamic>) {
-          final listField = json['trips'] ?? json['items'] ?? json['data'];
-          if (listField is! List) {
-            throw const FormatException(
-              'Expected trips/items list in paginated trip response',
-            );
-          }
-          rawItems = listField;
-          final rawPagination = json['pagination'];
-          if (rawPagination is Map<String, dynamic>) {
-            pagination = _parsePagination(rawPagination);
-          }
-        } else {
+        if (json is! Map<String, dynamic>) {
           throw FormatException(
-            'Expected JSON map or list for trips, got ${json.runtimeType}',
+            'Expected JSON map for trips, got ${json.runtimeType}',
           );
         }
+        final listField = json['trips'];
+        if (listField is! List) {
+          throw const FormatException(
+            'Expected trips list in paginated trip response',
+          );
+        }
+        final rawPagination = json['pagination'];
+        final pagination = rawPagination is Map<String, dynamic>
+            ? _parsePagination(rawPagination)
+            : null;
 
-        final items = rawItems
+        final items = listField
             .map((item) {
               if (item is! Map<String, dynamic>) {
                 throw const FormatException('Expected JSON map for Trip');
@@ -116,12 +109,9 @@ class ApiTripRepository implements TripRepository {
     return Pagination(
       page: (json['page'] as num?)?.toInt() ?? 1,
       pageSize:
-          ((json['page_size'] ?? json['pageSize']) as num?)?.toInt() ??
-          AppConstants.tripsPageSize,
-      totalItems:
-          ((json['total_items'] ?? json['totalItems']) as num?)?.toInt() ?? 0,
-      totalPages:
-          ((json['total_pages'] ?? json['totalPages']) as num?)?.toInt() ?? 1,
+          (json['page_size'] as num?)?.toInt() ?? AppConstants.tripsPageSize,
+      totalItems: (json['total_items'] as num?)?.toInt() ?? 0,
+      totalPages: (json['total_pages'] as num?)?.toInt() ?? 1,
     );
   }
 }

@@ -6,13 +6,13 @@ void main() {
   group('VehicleLocation Domain Tests', () {
     test('VehicleLocation.fromJson parses complete payload correctly', () {
       final json = {
-        'vehicleId': 'veh_9S0001',
+        'vehicle_id': 'veh_9S0001',
         'latitude': 12.9716,
         'longitude': 77.5946,
         'description': 'MG Road, Bengaluru',
-        'vehicleState': 'DRIVING',
-        'reportedAt': '2026-11-23T09:30:00Z',
-        'isCurrent': true,
+        'operating_state': 'DRIVING',
+        'timestamp': '2026-11-23T09:30:00Z',
+        'is_current': true,
       };
 
       final location = VehicleLocation.fromJson(json);
@@ -29,13 +29,13 @@ void main() {
 
     test('VehicleLocation.fromJson handles null coordinates properly', () {
       final json = {
-        'vehicleId': 'veh_9S0001',
+        'vehicle_id': 'veh_9S0001',
         'latitude': null,
         'longitude': null,
         'description': null,
-        'vehicleState': 'PARKED',
-        'reportedAt': null,
-        'isCurrent': false,
+        'operating_state': 'PARKED',
+        'timestamp': null,
+        'is_current': false,
       };
 
       final location = VehicleLocation.fromJson(json);
@@ -50,11 +50,11 @@ void main() {
 
     test('Null is never turned into 0.0 coordinates', () {
       final json = {
-        'vehicleId': 'veh_9S0001',
+        'vehicle_id': 'veh_9S0001',
         'latitude': null,
         'longitude': null,
-        'vehicleState': 'PARKED',
-        'isCurrent': false,
+        'operating_state': 'PARKED',
+        'is_current': false,
       };
 
       final location = VehicleLocation.fromJson(json);
@@ -68,12 +68,12 @@ void main() {
 
     test('Explicit 0.0, 0.0 sent as numbers is treated as valid coordinates', () {
       final json = {
-        'vehicleId': 'veh_9S0001',
+        'vehicle_id': 'veh_9S0001',
         'latitude': 0.0,
         'longitude': 0.0,
         'description': 'Null Island',
-        'vehicleState': 'PARKED',
-        'isCurrent': true,
+        'operating_state': 'PARKED',
+        'is_current': true,
       };
 
       final location = VehicleLocation.fromJson(json);
@@ -86,57 +86,57 @@ void main() {
     test('Out-of-range coordinates count as NO coordinates and do not crash', () {
       // Latitude > 90
       final loc1 = VehicleLocation.fromJson({
-        'vehicleId': 'veh_9S0001',
+        'vehicle_id': 'veh_9S0001',
         'latitude': 91.5,
         'longitude': 77.0,
-        'isCurrent': true,
+        'is_current': true,
       });
       expect(loc1.hasCoordinates, isFalse);
 
       // Latitude < -90
       final loc2 = VehicleLocation.fromJson({
-        'vehicleId': 'veh_9S0001',
+        'vehicle_id': 'veh_9S0001',
         'latitude': -95.0,
         'longitude': 77.0,
-        'isCurrent': true,
+        'is_current': true,
       });
       expect(loc2.hasCoordinates, isFalse);
 
       // Longitude > 180
       final loc3 = VehicleLocation.fromJson({
-        'vehicleId': 'veh_9S0001',
+        'vehicle_id': 'veh_9S0001',
         'latitude': 12.0,
         'longitude': 185.0,
-        'isCurrent': true,
+        'is_current': true,
       });
       expect(loc3.hasCoordinates, isFalse);
 
       // Longitude < -180
       final loc4 = VehicleLocation.fromJson({
-        'vehicleId': 'veh_9S0001',
+        'vehicle_id': 'veh_9S0001',
         'latitude': 12.0,
         'longitude': -185.0,
-        'isCurrent': true,
+        'is_current': true,
       });
       expect(loc4.hasCoordinates, isFalse);
 
       // One coordinate null while other valid
       final loc5 = VehicleLocation.fromJson({
-        'vehicleId': 'veh_9S0001',
+        'vehicle_id': 'veh_9S0001',
         'latitude': 12.0,
         'longitude': null,
-        'isCurrent': true,
+        'is_current': true,
       });
       expect(loc5.hasCoordinates, isFalse);
     });
 
     test('Unknown vehicleState string parses tolerantly to VehicleState.unknown', () {
       final json = {
-        'vehicleId': 'veh_9S0001',
+        'vehicle_id': 'veh_9S0001',
         'latitude': 12.9716,
         'longitude': 77.5946,
-        'vehicleState': 'HOVERING',
-        'isCurrent': true,
+        'operating_state': 'HOVERING',
+        'is_current': true,
       };
 
       final location = VehicleLocation.fromJson(json);
@@ -210,8 +210,8 @@ void main() {
       expect(updated.vehicleId, 'veh_1');
 
       final json = updated.toJson();
-      expect(json['vehicleId'], 'veh_1');
-      expect(json['isCurrent'], isFalse);
+      expect(json['vehicle_id'], 'veh_1');
+      expect(json['is_current'], isFalse);
       expect(json['description'], 'Updated');
     });
 
@@ -237,6 +237,24 @@ void main() {
 
       expect(loc1, equals(loc2));
       expect(loc1, isNot(equals(loc3)));
+    });
+
+    test('infers isCurrent from non-null received_at when isCurrent/is_current are absent', () {
+      final withReceivedAt = VehicleLocation.fromJson({
+        'vehicle_id': 'veh_9S0001',
+        'latitude': 12.9716,
+        'longitude': 77.5946,
+        'received_at': '2026-11-23T09:30:00Z',
+      });
+      expect(withReceivedAt.isCurrent, isTrue);
+
+      final withNullReceivedAt = VehicleLocation.fromJson({
+        'vehicle_id': 'veh_9S0001',
+        'latitude': 12.9716,
+        'longitude': 77.5946,
+        'received_at': null,
+      });
+      expect(withNullReceivedAt.isCurrent, isFalse);
     });
   });
 }

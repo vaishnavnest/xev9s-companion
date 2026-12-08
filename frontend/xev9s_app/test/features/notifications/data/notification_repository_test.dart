@@ -18,15 +18,12 @@ void main() {
   });
 
   final sampleJson = <String, dynamic>{
-    'notificationId': 'notif_1',
-    'vehicleId': 'veh_1',
-    'type': 'LOW_BATTERY',
-    'category': 'BATTERY',
-    'title': 'Low battery',
+    'notification_id': 'notif_1',
+    'vehicle_id': 'veh_1',
+    'event_type': 'LOW_BATTERY',
     'message': '18% left',
-    'occurredAt': '2026-11-30T10:00:00.000Z',
-    'read': false,
-    'link': {'screen': 'CHARGING', 'referenceId': null},
+    'created_at': '2026-11-30T10:00:00.000Z',
+    'is_read': false,
   };
 
   test('list parses paginated response with filters', () async {
@@ -41,9 +38,9 @@ void main() {
         'notifications': [sampleJson],
         'pagination': {
           'page': 1,
-          'pageSize': 20,
-          'totalItems': 1,
-          'totalPages': 1,
+          'page_size': 20,
+          'total_items': 1,
+          'total_pages': 1,
         },
       });
     });
@@ -70,7 +67,7 @@ void main() {
           parse: any(named: 'parse'),
         )).thenAnswer((invocation) async {
       final parse = invocation.namedArguments[#parse] as int Function(Object?);
-      return parse({'unreadCount': 7});
+      return parse({'unread_count': 7});
     });
 
     when(() => apiClient.post<int>(
@@ -79,7 +76,7 @@ void main() {
           parse: any(named: 'parse'),
         )).thenAnswer((invocation) async {
       final parse = invocation.namedArguments[#parse] as int Function(Object?);
-      return parse({'updatedCount': 7});
+      return parse({'updated_count': 7});
     });
 
     when(() => apiClient.get<AppNotification>(
@@ -98,7 +95,7 @@ void main() {
         )).thenAnswer((invocation) async {
       final parse =
           invocation.namedArguments[#parse] as AppNotification Function(Object?);
-      return parse({...sampleJson, 'read': true});
+      return parse({...sampleJson, 'is_read': true});
     });
 
     expect(await repo.unreadCount(), 7);

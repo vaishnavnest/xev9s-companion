@@ -31,14 +31,14 @@ void main() {
 
     test('maps unknown enums safely and throws on missing required fields', () {
       final report = Report.fromJson({
-        'reportId': 'rpt_2',
-        'vehicleId': 'veh_1',
-        'reportType': 'CUSTOM_UNKNOWN',
+        'report_id': 'rpt_2',
+        'vehicle_id': 'veh_1',
+        'report_type': 'CUSTOM_UNKNOWN',
         'format': 'XLSX',
         'from': '2026-11-10',
         'to': '2026-11-16',
         'status': 'QUEUED',
-        'requestedAt': '2026-11-16T10:00:00Z',
+        'requested_at': '2026-11-16T10:00:00Z',
       });
       expect(report.reportType, ReportType.unknown);
       expect(report.format, ReportFormat.unknown);

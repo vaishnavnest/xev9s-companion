@@ -23,24 +23,14 @@ class ChargingOverviewLite extends Equatable {
         : null;
 
     final rawState =
-        (json['state'] ??
-                sessionMap?['status'] ??
+        (sessionMap?['status'] ??
                 eventMap?['event_type'] ??
                 json['charging_status'])
             as String?;
     final power =
-        (json['powerKw'] ??
-                json['charging_power_kw'] ??
-                eventMap?['charging_power_kw'] ??
-                sessionMap?['charging_power_kw'])
-            as num?;
+        (json['charging_power_kw'] ?? eventMap?['charging_power_kw']) as num?;
     final battery =
-        (json['batteryPercent'] ??
-                json['battery_percentage'] ??
-                eventMap?['battery_percentage'] ??
-                sessionMap?['ending_battery_percentage'] ??
-                sessionMap?['starting_battery_percentage'])
-            as num?;
+        (json['battery_percentage'] ?? eventMap?['battery_percentage']) as num?;
 
     return ChargingOverviewLite(
       state: rawState != null

@@ -53,16 +53,13 @@ class ApiAuthRepository implements AuthRepository {
       '/auth/login',
       body: {
         'email': trimmedIdentifier,
-        'identifier': trimmedIdentifier,
         'password': password,
       },
       parse: _expectJsonMap,
     );
 
-    final accessToken =
-        (tokenData['access_token'] ?? tokenData['accessToken']) as String?;
-    final refreshToken =
-        (tokenData['refresh_token'] ?? tokenData['refreshToken']) as String?;
+    final accessToken = tokenData['access_token'] as String?;
+    final refreshToken = tokenData['refresh_token'] as String?;
 
     if (accessToken == null || refreshToken == null) {
       throw const FormatException('Missing required tokens in login response');
@@ -90,7 +87,6 @@ class ApiAuthRepository implements AuthRepository {
       '/auth/register',
       body: {
         'full_name': trimmedName,
-        'name': trimmedName,
         'email': trimmedEmail,
         'password': password,
         'confirm_password': password,
@@ -98,10 +94,8 @@ class ApiAuthRepository implements AuthRepository {
       parse: _expectJsonMap,
     );
 
-    final accessToken =
-        (resp['access_token'] ?? resp['accessToken']) as String?;
-    final refreshToken =
-        (resp['refresh_token'] ?? resp['refreshToken']) as String?;
+    final accessToken = resp['access_token'] as String?;
+    final refreshToken = resp['refresh_token'] as String?;
 
     if (accessToken != null && refreshToken != null) {
       return _buildAndPersistSession(
@@ -129,10 +123,8 @@ class ApiAuthRepository implements AuthRepository {
     required String refreshToken,
     required bool rememberMe,
   }) async {
-    final expiresIn =
-        ((data['expires_in'] ?? data['expiresIn']) as num?)?.toInt() ?? 900;
-    final tokenType =
-        (data['token_type'] ?? data['tokenType']) as String? ?? 'Bearer';
+    final expiresIn = (data['expires_in'] as num?)?.toInt() ?? 900;
+    final tokenType = data['token_type'] as String? ?? 'Bearer';
 
     final user = data['user'] is Map<String, dynamic>
         ? UserSummary.fromJson(data['user'] as Map<String, dynamic>)
@@ -177,7 +169,7 @@ class ApiAuthRepository implements AuthRepository {
       if (refreshToken != null && refreshToken.isNotEmpty) {
         await apiClient.post<void>(
           '/auth/logout',
-          body: {'refresh_token': refreshToken, 'refreshToken': refreshToken},
+          body: {'refresh_token': refreshToken},
           parse: (_) {},
         );
       }

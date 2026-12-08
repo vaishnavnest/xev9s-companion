@@ -73,20 +73,21 @@ class VehicleStatus extends Equatable {
       parseVehicleStatusFromJson(json);
 
   Map<String, dynamic> toJson() => {
-    'vehicleId': vehicleId,
-    if (model != null) 'model': model,
-    'vehicleState': vehicleState.wireValue,
-    'connectivity': connectivity.wireValue,
-    if (battery != null) 'battery': battery!.toJson(),
-    if (range != null) 'range': range!.toJson(),
-    if (odometerKm != null) 'odometerKm': odometerKm,
-    if (speedKmh != null) 'speedKmh': speedKmh,
-    if (lockState != null) 'lockState': lockState!.wireValue,
+    'vehicle_id': vehicleId,
+    'operating_state': vehicleState.wireValue,
+    'connectivity_status': connectivity.wireValue,
+    if (battery?.percent != null) 'battery_percentage': battery!.percent,
+    if (range?.estimatedKm != null) 'estimated_range_km': range!.estimatedKm,
+    if (odometerKm != null) 'odometer_km': odometerKm,
+    if (speedKmh != null) 'speed_kph': speedKmh,
+    if (lockState != null) 'is_locked': lockState == LockState.locked,
     if (preconditioningState != null)
-      'preconditioningState': preconditioningState!.wireValue,
-    if (charging != null) 'charging': charging!.toJson(),
-    'lastUpdatedAt': lastUpdatedAt.toUtc().toIso8601String(),
-    'isStale': isStale,
+      'cabin_preconditioning_active':
+          preconditioningState == PreconditioningState.active,
+    if (charging != null) 'charging_status': charging!.state.wireValue,
+    if (charging?.powerKw != null) 'charging_power_kw': charging!.powerKw,
+    'timestamp': lastUpdatedAt.toUtc().toIso8601String(),
+    'is_stale': isStale,
   };
 
   VehicleStatus copyWith({

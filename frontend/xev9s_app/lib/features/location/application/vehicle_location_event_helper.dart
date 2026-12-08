@@ -1,6 +1,7 @@
 import 'package:latlong2/latlong.dart';
 
 import '../../vehicles/domain/realtime_event.dart';
+import '../../vehicles/domain/vehicle_status.dart';
 import '../domain/vehicle_location.dart';
 
 /// Parses a `vehicle.location` or `vehicle.status` [RealtimeEvent] into a
@@ -18,16 +19,16 @@ VehicleLocation? parseLocationRealtimeEvent(RealtimeEvent event) {
       if (map['latitude'] is! num || map['longitude'] is! num) {
         return null;
       }
-      if (!map.containsKey('isCurrent') && !map.containsKey('is_current')) {
-        map['isCurrent'] = true;
+      if (!map.containsKey('is_current')) {
+        map['is_current'] = true;
       }
-      if (!map.containsKey('reportedAt') && !map.containsKey('timestamp')) {
-        map['reportedAt'] = event.timestamp.toUtc().toIso8601String();
+      if (!map.containsKey('timestamp')) {
+        map['timestamp'] = event.timestamp.toUtc().toIso8601String();
       }
     }
 
-    if (!map.containsKey('vehicleId') || map['vehicleId'] == null) {
-      map['vehicleId'] = event.vehicleId;
+    if (!map.containsKey('vehicle_id') || map['vehicle_id'] == null) {
+      map['vehicle_id'] = event.vehicleId;
     }
 
     final incoming = VehicleLocation.fromJson(map);
@@ -55,4 +56,86 @@ bool hasMovedBeyondAddressThreshold(
     LatLng(next.latitude!, next.longitude!),
   );
   return meters >= thresholdMeters;
+}
+
+/// Forces `isCurrent` to `false` when the vehicle status is already offline.
+VehicleLocation resolveLocationWithOfflineStatus(
+  VehicleLocation location,
+  VehicleStatus? status,
+) {
+  if (status != null &&
+      status.vehicleId == location.vehicleId &&
+      status.isOffline &&
+      location.isCurrent) {
+    return location.copyWith(isCurrent: false);
+  }
+  return location;
+}
+
+/// Result of merging an incoming realtime [VehicleLocation] into existing state.
+class LocationMergeResult {
+  const LocationMergeResult({
+    required this.nextLocation,
+    required this.lastGeocoded,
+    required this.shouldFetchAddress,
+  });
+
+  final VehicleLocation nextLocation;
+  final VehicleLocation? lastGeocoded;
+  final bool shouldFetchAddress;
+}
+
+/// Merges a realtime [incoming] location with [current] and [lastGeocoded],
+/// returning `null` if [incoming] is older than [current].
+LocationMergeResult? mergeRealtimeLocation({
+  required VehicleLocation incoming,
+  required VehicleLocation? current,
+  required VehicleLocation? lastGeocoded,
+  required double addressRefreshDistanceMeters,
+}) {
+  if (current == null) {
+    final geocoded = (incoming.description != null && incoming.hasCoordinates)
+        ? incoming
+        : lastGeocoded;
+    return LocationMergeResult(
+      nextLocation: incoming,
+      lastGeocoded: geocoded,
+      shouldFetchAddress:
+          incoming.description == null && incoming.hasCoordinates,
+    );
+  }
+
+  final currentReported = current.reportedAt;
+  final newReported = incoming.reportedAt;
+  if (currentReported != null &&
+      (newReported == null || !newReported.isAfter(currentReported))) {
+    return null;
+  }
+
+  final hadDescription = incoming.description != null;
+  final anchor = lastGeocoded ?? current;
+  final movedEnough = hasMovedBeyondAddressThreshold(
+    anchor,
+    incoming,
+    addressRefreshDistanceMeters,
+  );
+
+  var next = incoming;
+  var nextGeocoded = lastGeocoded;
+  if (hadDescription && incoming.hasCoordinates) {
+    nextGeocoded = incoming;
+  } else if (!hadDescription && current.description != null) {
+    next = incoming.copyWith(description: current.description);
+  }
+
+  final shouldFetch =
+      !hadDescription &&
+      (next.description == null || movedEnough) &&
+      next.hasCoordinates;
+
+  return LocationMergeResult(
+    nextLocation: next,
+    lastGeocoded: nextGeocoded,
+    shouldFetchAddress: shouldFetch,
+  );
 }

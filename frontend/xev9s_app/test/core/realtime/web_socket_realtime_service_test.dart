@@ -149,7 +149,7 @@ void main() {
       final eventFuture = service.events.first;
 
       channel.streamController.add(
-        '{"event":"vehicle.status","vehicleId":"veh_9S0001","timestamp":"2026-11-18T05:00:00Z","data":{"vehicleId":"veh_9S0001","vehicleState":"PARKED","connectivity":"ONLINE","lastUpdatedAt":"2026-11-18T05:00:00Z"}}',
+        '{"event":"vehicle.status","vehicle_id":"veh_9S0001","timestamp":"2026-11-18T05:00:00Z","data":{"vehicle_id":"veh_9S0001","operating_state":"PARKED","connectivity_status":"ONLINE","timestamp":"2026-11-18T05:00:00Z"}}',
       );
 
       final event = await eventFuture;

@@ -56,10 +56,10 @@ void main() {
   group('ChargingSchedule model', () {
     test('fromJson and toJson with zero-padded times and day mapping', () {
       final json = {
-        'enabled': true,
-        'startTime': '22:00',
-        'endTime': '06:00',
-        'daysOfWeek': ['MON', 'TUE', 'WED', 'THU', 'FRI'],
+        'schedule_enabled': true,
+        'scheduled_start_time': '22:00',
+        'scheduled_end_time': '06:00',
+        'scheduled_days': ['MON', 'TUE', 'WED', 'THU', 'FRI'],
       };
 
       final schedule = ChargingSchedule.fromJson(json);
@@ -75,14 +75,14 @@ void main() {
       });
 
       final serialized = schedule.toJson();
-      expect(serialized['enabled'], isTrue);
-      expect(serialized['startTime'], '22:00');
-      expect(serialized['endTime'], '06:00');
-      expect(serialized['daysOfWeek'], ['MON', 'TUE', 'WED', 'THU', 'FRI']);
+      expect(serialized['schedule_enabled'], isTrue);
+      expect(serialized['scheduled_start_time'], '22:00');
+      expect(serialized['scheduled_end_time'], '06:00');
+      expect(serialized['scheduled_days'], ['MON', 'TUE', 'WED', 'THU', 'FRI']);
     });
 
     test('handles empty and null fields gracefully', () {
-      final schedule = ChargingSchedule.fromJson({'enabled': false});
+      final schedule = ChargingSchedule.fromJson({'schedule_enabled': false});
       expect(schedule.enabled, isFalse);
       expect(schedule.startTime, isNull);
       expect(schedule.endTime, isNull);
@@ -91,7 +91,10 @@ void main() {
 
     test('throws FormatException if time strings in json are malformed', () {
       expect(
-        () => ChargingSchedule.fromJson({'enabled': true, 'startTime': 'invalid'}),
+        () => ChargingSchedule.fromJson({
+          'schedule_enabled': true,
+          'scheduled_start_time': 'invalid',
+        }),
         throwsFormatException,
       );
     });
@@ -100,18 +103,18 @@ void main() {
   group('ChargingOverview model', () {
     test('deserializes complete json payload', () {
       final json = {
-        'state': 'CHARGING',
-        'batteryPercent': 64.0,
-        'targetPercent': 80,
-        'powerKw': 11.2,
-        'sessionDurationSeconds': 1260,
-        'schedule': {
-          'enabled': true,
-          'startTime': '22:00',
-          'endTime': '06:00',
-          'daysOfWeek': ['MON', 'FRI'],
+        'battery_percentage': 64.0,
+        'target_percentage': 80,
+        'charging_power_kw': 11.2,
+        'schedule_enabled': true,
+        'scheduled_start_time': '22:00',
+        'scheduled_end_time': '06:00',
+        'scheduled_days': ['MON', 'FRI'],
+        'active_session': {
+          'session_id': 'chs_0042',
+          'status': 'CHARGING',
+          'duration_seconds': 1260,
         },
-        'currentSessionId': 'chs_0042',
       };
 
       final overview = ChargingOverview.fromJson(json);
@@ -124,14 +127,16 @@ void main() {
       expect(overview.currentSessionId, 'chs_0042');
 
       final serialized = overview.toJson();
-      expect(serialized['state'], 'CHARGING');
-      expect(serialized['batteryPercent'], 64.0);
-      expect(serialized['targetPercent'], 80);
-      expect(serialized['powerKw'], 11.2);
+      expect(serialized['active_session']['status'], 'CHARGING');
+      expect(serialized['battery_percentage'], 64.0);
+      expect(serialized['target_percentage'], 80);
+      expect(serialized['charging_power_kw'], 11.2);
     });
 
     test('handles nulls and unknown charging state', () {
-      final overview = ChargingOverview.fromJson({'state': 'SOME_NEW_STATE'});
+      final overview = ChargingOverview.fromJson({
+        'active_session': {'status': 'SOME_NEW_STATE'},
+      });
       expect(overview.state, ChargingState.unknown);
       expect(overview.batteryPercent, isNull);
       expect(overview.targetPercent, isNull);
@@ -227,16 +232,16 @@ void main() {
 
     test('deserializes and serializes session json', () {
       final json = {
-        'sessionId': 'chs_101',
-        'vehicleId': 'veh_9S0001',
-        'startedAt': '2026-11-20T10:00:00.000Z',
-        'endedAt': '2026-11-20T11:45:00.000Z',
-        'durationSeconds': 6300,
-        'startBatteryPercent': 20.0,
-        'endBatteryPercent': 80.0,
-        'targetPercent': 80,
-        'avgPowerKw': 10.8,
-        'maxPowerKw': 11.2,
+        'session_id': 'chs_101',
+        'vehicle_id': 'veh_9S0001',
+        'started_at': '2026-11-20T10:00:00.000Z',
+        'ended_at': '2026-11-20T11:45:00.000Z',
+        'duration_seconds': 6300,
+        'starting_battery_percentage': 20.0,
+        'ending_battery_percentage': 80.0,
+        'target_percentage': 80,
+        'average_charging_power_kw': 10.8,
+        'peak_charging_power_kw': 11.2,
         'status': 'COMPLETED',
       };
 
@@ -247,7 +252,7 @@ void main() {
       expect(session.status, ChargingState.completed);
 
       final serialized = session.toJson();
-      expect(serialized['sessionId'], 'chs_101');
+      expect(serialized['session_id'], 'chs_101');
       expect(serialized['status'], 'COMPLETED');
     });
   });

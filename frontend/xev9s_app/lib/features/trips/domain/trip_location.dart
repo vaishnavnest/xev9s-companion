@@ -19,9 +19,9 @@ class TripLocation extends Equatable {
   }
 
   factory TripLocation.fromJson(Map<String, dynamic> json) {
-    final rawLat = json['latitude'] ?? json['lat'];
-    final rawLng = json['longitude'] ?? json['lng'] ?? json['lon'];
-    final rawDesc = json['description'] ?? json['address'] ?? json['name'];
+    final rawLat = json['latitude'];
+    final rawLng = json['longitude'];
+    final rawDesc = json['description'];
 
     return TripLocation(
       latitude: rawLat is num ? rawLat.toDouble() : null,

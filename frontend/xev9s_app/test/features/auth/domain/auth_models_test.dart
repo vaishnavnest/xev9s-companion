@@ -6,8 +6,8 @@ void main() {
   group('UserSummary', () {
     test('fromJson parses complete valid JSON', () {
       final json = {
-        'userId': 'usr_001',
-        'name': 'Aarav Sharma',
+        'id': 'usr_001',
+        'full_name': 'Aarav Sharma',
         'email': 'aarav@example.com',
       };
 
@@ -21,15 +21,15 @@ void main() {
 
     test('fromJson throws FormatException on missing required fields', () {
       expect(
-        () => UserSummary.fromJson({'name': 'Test', 'email': 't@example.com'}),
+        () => UserSummary.fromJson({'full_name': 'Test', 'email': 't@example.com'}),
         throwsA(isA<FormatException>()),
       );
       expect(
-        () => UserSummary.fromJson({'userId': 'u1', 'email': 't@example.com'}),
+        () => UserSummary.fromJson({'id': 'u1', 'email': 't@example.com'}),
         throwsA(isA<FormatException>()),
       );
       expect(
-        () => UserSummary.fromJson({'userId': 'u1', 'name': 'Test'}),
+        () => UserSummary.fromJson({'id': 'u1', 'full_name': 'Test'}),
         throwsA(isA<FormatException>()),
       );
     });
@@ -38,13 +38,13 @@ void main() {
   group('AuthSession', () {
     test('fromJson parses complete valid JSON', () {
       final json = {
-        'accessToken': 'access_123',
-        'refreshToken': 'refresh_456',
-        'expiresIn': 900,
-        'tokenType': 'Bearer',
+        'access_token': 'access_123',
+        'refresh_token': 'refresh_456',
+        'expires_in': 900,
+        'token_type': 'Bearer',
         'user': {
-          'userId': 'usr_001',
-          'name': 'Aarav',
+          'id': 'usr_001',
+          'full_name': 'Aarav',
           'email': 'aarav@example.com',
         },
       };
@@ -62,25 +62,25 @@ void main() {
     test('fromJson throws FormatException on missing required tokens or user', () {
       expect(
         () => AuthSession.fromJson({
-          'refreshToken': 'ref',
-          'expiresIn': 900,
-          'user': {'userId': 'u', 'name': 'n', 'email': 'e@e.com'}
+          'refresh_token': 'ref',
+          'expires_in': 900,
+          'user': {'id': 'u', 'full_name': 'n', 'email': 'e@e.com'}
         }),
         throwsA(isA<FormatException>()),
       );
       expect(
         () => AuthSession.fromJson({
-          'accessToken': 'acc',
-          'expiresIn': 900,
-          'user': {'userId': 'u', 'name': 'n', 'email': 'e@e.com'}
+          'access_token': 'acc',
+          'expires_in': 900,
+          'user': {'id': 'u', 'full_name': 'n', 'email': 'e@e.com'}
         }),
         throwsA(isA<FormatException>()),
       );
       expect(
         () => AuthSession.fromJson({
-          'accessToken': 'acc',
-          'refreshToken': 'ref',
-          'expiresIn': 900,
+          'access_token': 'acc',
+          'refresh_token': 'ref',
+          'expires_in': 900,
         }),
         throwsA(isA<FormatException>()),
       );

@@ -96,14 +96,12 @@ void main() {
       vehicleId: 'veh_1',
       timestamp: DateTime.utc(2026, 11, 30),
       rawData: {
-        'notificationId': id,
-        'vehicleId': 'veh_1',
-        'type': 'LOW_BATTERY',
-        'category': 'BATTERY',
-        'title': 'Low battery',
+        'notification_id': id,
+        'vehicle_id': 'veh_1',
+        'event_type': 'LOW_BATTERY',
         'message': '15%',
-        'occurredAt': '2026-11-30T10:00:00.000Z',
-        'read': read,
+        'created_at': '2026-11-30T10:00:00.000Z',
+        'is_read': read,
       },
     );
   }

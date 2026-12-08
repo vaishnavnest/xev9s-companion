@@ -4,39 +4,28 @@ import 'package:xev9s_app/features/vehicles/domain/vehicle_status.dart';
 void main() {
   group('VehicleStatus Model Tests', () {
     final completeJson = {
-      'vehicleId': 'veh_9S0001',
-      'name': 'Asha\'s XEV 9S',
-      'model': 'XEV 9S AWD Performance',
-      'vehicleState': 'PARKED',
-      'connectivity': 'ONLINE',
-      'battery': {
-        'percent': 64.0,
-        'level': 'NORMAL',
-      },
-      'range': {
-        'estimatedKm': 312.5,
-      },
-      'odometerKm': 12874.3,
-      'speedKmh': 0.0,
-      'lockState': 'LOCKED',
-      'preconditioningState': 'INACTIVE',
-      'charging': {
-        'state': 'NOT_CONNECTED',
-        'powerKw': null,
-      },
-      'lastUpdatedAt': '2026-11-18T04:30:00.000Z',
-      'isStale': false,
+      'vehicle_id': 'veh_9S0001',
+      'operating_state': 'PARKED',
+      'connectivity_status': 'ONLINE',
+      'battery_percentage': 64.0,
+      'estimated_range_km': 312.5,
+      'odometer_km': 12874.3,
+      'speed_kph': 0.0,
+      'is_locked': true,
+      'cabin_preconditioning_active': false,
+      'charging_status': 'NOT_CONNECTED',
+      'charging_power_kw': null,
+      'timestamp': '2026-11-18T04:30:00.000Z',
+      'is_stale': false,
     };
 
     test('fromJson parses complete JSON accurately', () {
       final status = VehicleStatus.fromJson(completeJson);
 
       expect(status.vehicleId, 'veh_9S0001');
-      expect(status.model, 'XEV 9S AWD Performance');
       expect(status.vehicleState, VehicleState.parked);
       expect(status.connectivity, ConnectivityStatus.online);
       expect(status.battery?.percent, 64.0);
-      expect(status.battery?.level, BatteryLevel.normal);
       expect(status.range?.estimatedKm, 312.5);
       expect(status.odometerKm, 12874.3);
       expect(status.speedKmh, 0.0);
@@ -50,17 +39,18 @@ void main() {
       expect(status.showStale, isFalse);
     });
 
-    test('fromJson parses offline variant with null speed/power and isStale=true', () {
+    test('fromJson parses offline variant with null speed/power and is_stale=true', () {
       final offlineJson = {
-        'vehicleId': 'veh_9S0001',
-        'vehicleState': 'OFFLINE',
-        'connectivity': 'OFFLINE',
-        'battery': {'percent': 42.0},
-        'odometerKm': 12874.3,
-        'speedKmh': null,
-        'charging': {'state': 'NOT_CONNECTED', 'powerKw': null},
-        'lastUpdatedAt': '2026-11-18T02:00:00.000Z',
-        'isStale': true,
+        'vehicle_id': 'veh_9S0001',
+        'operating_state': 'OFFLINE',
+        'connectivity_status': 'OFFLINE',
+        'battery_percentage': 42.0,
+        'odometer_km': 12874.3,
+        'speed_kph': null,
+        'charging_status': 'NOT_CONNECTED',
+        'charging_power_kw': null,
+        'timestamp': '2026-11-18T02:00:00.000Z',
+        'is_stale': true,
       };
 
       final status = VehicleStatus.fromJson(offlineJson);
@@ -76,41 +66,31 @@ void main() {
 
     test('unknown enum values fallback to unknown without throwing', () {
       final unknownEnumsJson = {
-        'vehicleId': 'veh_9S0001',
-        'vehicleState': 'FLYING_FUTURE_STATE',
-        'connectivity': 'SATELLITE_MESH',
-        'lockState': 'CYBER_LOCKED',
-        'preconditioningState': 'TURBO_HEATING',
-        'charging': {'state': 'SUPER_CHARGING_LEVEL_9'},
-        'battery': {'level': 'SUPER_CRITICAL'},
-        'lastUpdatedAt': '2026-11-18T04:30:00.000Z',
+        'vehicle_id': 'veh_9S0001',
+        'operating_state': 'FLYING_FUTURE_STATE',
+        'connectivity_status': 'SATELLITE_MESH',
+        'charging_status': 'SUPER_CHARGING_LEVEL_9',
+        'timestamp': '2026-11-18T04:30:00.000Z',
       };
 
       final status = VehicleStatus.fromJson(unknownEnumsJson);
 
       expect(status.vehicleState, VehicleState.unknown);
       expect(status.connectivity, ConnectivityStatus.unknown);
-      expect(status.lockState, LockState.unknown);
-      expect(status.preconditioningState, PreconditioningState.unknown);
       expect(status.charging?.state, ChargingState.unknown);
-      expect(status.battery?.level, BatteryLevel.unknown);
     });
 
     test('missing required fields throw FormatException', () {
       expect(
-        () => VehicleStatus.fromJson(Map.from(completeJson)..remove('vehicleId')),
+        () => VehicleStatus.fromJson(Map.from(completeJson)..remove('vehicle_id')),
         throwsA(isA<FormatException>()),
       );
       expect(
-        () => VehicleStatus.fromJson(Map.from(completeJson)..remove('vehicleState')),
+        () => VehicleStatus.fromJson(Map.from(completeJson)..remove('operating_state')),
         throwsA(isA<FormatException>()),
       );
       expect(
-        () => VehicleStatus.fromJson(Map.from(completeJson)..remove('connectivity')),
-        throwsA(isA<FormatException>()),
-      );
-      expect(
-        () => VehicleStatus.fromJson(Map.from(completeJson)..remove('lastUpdatedAt')),
+        () => VehicleStatus.fromJson(Map.from(completeJson)..remove('timestamp')),
         throwsA(isA<FormatException>()),
       );
     });
@@ -144,38 +124,38 @@ void main() {
     });
 
     group('effectiveBatteryLevel', () {
-      test('uses server level when available and recognized', () {
-        final status = VehicleStatus.fromJson(Map.from(completeJson)
-          ..['battery'] = {'percent': 10.0, 'level': 'NORMAL'});
-        expect(status.effectiveBatteryLevel, BatteryLevel.normal);
-      });
-
-      test('derives unavailable when battery or percent is null', () {
-        final statusNoBattery = VehicleStatus.fromJson(Map.from(completeJson)..remove('battery'));
+      test('derives unavailable when battery_percentage is null or missing', () {
+        final statusNoBattery =
+            VehicleStatus.fromJson(Map.from(completeJson)..remove('battery_percentage'));
         expect(statusNoBattery.effectiveBatteryLevel, BatteryLevel.unavailable);
 
-        final statusNullPct = VehicleStatus.fromJson(Map.from(completeJson)
-          ..['battery'] = {'percent': null});
+        final statusNullPct = VehicleStatus.fromJson(
+          Map.from(completeJson)..['battery_percentage'] = null,
+        );
         expect(statusNullPct.effectiveBatteryLevel, BatteryLevel.unavailable);
       });
 
-      test('derives warning when percent <= 20% and server level unknown or missing', () {
-        final status20 = VehicleStatus.fromJson(Map.from(completeJson)
-          ..['battery'] = {'percent': 20.0});
+      test('derives warning when percent <= 20%', () {
+        final status20 = VehicleStatus.fromJson(
+          Map.from(completeJson)..['battery_percentage'] = 20.0,
+        );
         expect(status20.effectiveBatteryLevel, BatteryLevel.warning);
 
-        final status15 = VehicleStatus.fromJson(Map.from(completeJson)
-          ..['battery'] = {'percent': 15.0});
+        final status15 = VehicleStatus.fromJson(
+          Map.from(completeJson)..['battery_percentage'] = 15.0,
+        );
         expect(status15.effectiveBatteryLevel, BatteryLevel.warning);
       });
 
-      test('derives normal when percent > 20% and server level unknown or missing', () {
-        final status21 = VehicleStatus.fromJson(Map.from(completeJson)
-          ..['battery'] = {'percent': 21.0});
+      test('derives normal when percent > 20%', () {
+        final status21 = VehicleStatus.fromJson(
+          Map.from(completeJson)..['battery_percentage'] = 21.0,
+        );
         expect(status21.effectiveBatteryLevel, BatteryLevel.normal);
 
-        final status80 = VehicleStatus.fromJson(Map.from(completeJson)
-          ..['battery'] = {'percent': 80.0});
+        final status80 = VehicleStatus.fromJson(
+          Map.from(completeJson)..['battery_percentage'] = 80.0,
+        );
         expect(status80.effectiveBatteryLevel, BatteryLevel.normal);
       });
     });

@@ -79,8 +79,7 @@ class ApiNotificationRepository implements NotificationRepository {
         query: query.isEmpty ? null : query,
         parse: (json) => parseNotificationCount(
           json,
-          camelKey: 'unreadCount',
-          snakeKey: 'unread_count',
+          key: 'unread_count',
           contextName: 'unreadCount',
         ),
       );
@@ -104,7 +103,7 @@ class ApiNotificationRepository implements NotificationRepository {
   @override
   Future<int> markAllRead({String? vehicleId}) async {
     final body = <String, dynamic>{
-      if (vehicleId != null && vehicleId.isNotEmpty) 'vehicleId': vehicleId,
+      if (vehicleId != null && vehicleId.isNotEmpty) 'vehicle_id': vehicleId,
     };
 
     return apiClient.post<int>(
@@ -112,8 +111,7 @@ class ApiNotificationRepository implements NotificationRepository {
       body: body,
       parse: (json) => parseNotificationCount(
         json,
-        camelKey: 'updatedCount',
-        snakeKey: 'updated_count',
+        key: 'updated_count',
         contextName: 'markAllRead',
       ),
     );
@@ -161,10 +159,10 @@ class ApiNotificationRepository implements NotificationRepository {
   Future<int> deleteMany(List<String> ids) async {
     return apiClient.post<int>(
       '/notifications/delete',
-      body: {'notificationIds': ids},
+      body: {'notification_ids': ids},
       parse: (json) {
         if (json is! Map<String, dynamic>) return ids.length;
-        final count = json['deletedCount'] ?? json['deleted_count'];
+        final count = json['deleted_count'];
         if (count is num) return count.toInt().clamp(0, 1 << 30);
         return ids.length;
       },

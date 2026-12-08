@@ -112,7 +112,7 @@ void main() {
     expect(result.pagination?.totalPages, 2);
   });
 
-  test('listReports parses bare list response', () async {
+  test('listReports rejects bare list response', () async {
     final adapter = _StubAdapter(
       (_) => ResponseBody.fromString(
         jsonEncode([_reportJson(id: 'rep_3')]),
@@ -124,9 +124,7 @@ void main() {
     );
     final repo = ApiReportRepository(apiClient: _clientWith(adapter));
 
-    final result = await repo.listReports();
-    expect(result.items.single.reportId, 'rep_3');
-    expect(result.pagination, isNull);
+    await expectLater(repo.listReports(), throwsA(anything));
   });
 
   test('getReport fetches single report by id', () async {

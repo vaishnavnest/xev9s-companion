@@ -31,13 +31,11 @@ void main() {
         getHandler: (path, _) async {
           expect(path, equals('/vehicles/veh_9S0001/telemetry/latest'));
           return {
-            'vehicleId': 'veh_9S0001',
-            'name': 'My EV',
-            'model': 'XEV 9S Performance',
-            'vehicleState': 'PARKED',
-            'connectivity': 'ONLINE',
-            'battery': {'percent': 80.0, 'level': 'NORMAL'},
-            'lastUpdatedAt': '2026-11-18T05:00:00Z',
+            'vehicle_id': 'veh_9S0001',
+            'operating_state': 'PARKED',
+            'connectivity_status': 'ONLINE',
+            'battery_percentage': 80.0,
+            'timestamp': '2026-11-18T05:00:00Z',
           };
         },
       );

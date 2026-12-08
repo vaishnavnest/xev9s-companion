@@ -35,7 +35,7 @@ void main() {
     final adapter = _StubAdapter(
       (_) => ResponseBody.fromString(
         jsonEncode({
-          'user_id': 'u1',
+          'userId': 'u1',
           'name': 'Alex',
           'email': 'alex@example.com',
         }),
@@ -59,7 +59,7 @@ void main() {
     final adapter = _StubAdapter(
       (_) => ResponseBody.fromString(
         jsonEncode({
-          'user_id': 'u1',
+          'userId': 'u1',
           'name': 'Alex Updated',
           'email': 'alex@example.com',
         }),

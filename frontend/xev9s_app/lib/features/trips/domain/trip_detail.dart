@@ -36,7 +36,7 @@ class TripDetail extends Equatable {
   factory TripDetail.fromJson(Map<String, dynamic> json) {
     final trip = Trip.fromJson(json);
 
-    final rawAvgSpeed = json['average_speed_kmh'] ?? json['averageSpeedKmh'];
+    final rawAvgSpeed = json['average_speed_kmh'];
     final averageSpeedKmh = rawAvgSpeed is num && rawAvgSpeed.isFinite
         ? rawAvgSpeed.toDouble()
         : null;
@@ -45,9 +45,8 @@ class TripDetail extends Equatable {
     double? batteryEnd;
     final rawBattery = json['battery'];
     if (rawBattery is Map<String, dynamic>) {
-      final rawStart =
-          rawBattery['start_percent'] ?? rawBattery['startPercent'];
-      final rawEnd = rawBattery['end_percent'] ?? rawBattery['endPercent'];
+      final rawStart = rawBattery['start_percent'];
+      final rawEnd = rawBattery['end_percent'];
       if (rawStart is num && rawStart.isFinite) {
         batteryStart = rawStart.toDouble();
       }

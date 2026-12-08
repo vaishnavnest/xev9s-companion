@@ -28,34 +28,25 @@ class VehicleSummary extends Equatable {
   bool get isOffline => connectivity == VehicleConnectivity.offline;
 
   factory VehicleSummary.fromJson(Map<String, dynamic> json) {
-    final vehicleId = (json['vehicleId'] ?? json['vehicle_id']) as String?;
+    final vehicleId = json['vehicle_id'] as String?;
     final model = json['model'] as String?;
-    final identifier =
-        (json['identifier'] ??
-                (json.containsKey('vehicle_id') ? json['vehicle_id'] : null))
-            as String?;
-    final rawStatus =
-        (json['associationStatus'] ?? json['association_status']) as String?;
-    final rawConnectivity =
-        (json['connectivity'] ?? json['connectivity_status']) as String?;
+    final rawStatus = json['association_status'] as String?;
+    final rawConnectivity = json['connectivity_status'] as String?;
 
     if (vehicleId == null || vehicleId.isEmpty) {
-      throw const FormatException('Missing required field: vehicleId');
+      throw const FormatException('Missing required field: vehicle_id');
     }
     if (model == null || model.isEmpty) {
       throw const FormatException('Missing required field: model');
     }
-    if (identifier == null || identifier.isEmpty) {
-      throw const FormatException('Missing required field: identifier');
-    }
     if (rawStatus == null || rawStatus.isEmpty) {
-      throw const FormatException('Missing required field: associationStatus');
+      throw const FormatException('Missing required field: association_status');
     }
 
     return VehicleSummary(
       vehicleId: vehicleId,
       model: model,
-      identifier: identifier,
+      identifier: vehicleId,
       associationStatus: AssociationStatus.fromString(rawStatus),
       connectivity: rawConnectivity != null
           ? VehicleConnectivity.fromString(rawConnectivity)
@@ -64,11 +55,10 @@ class VehicleSummary extends Equatable {
   }
 
   Map<String, dynamic> toJson() => {
-    'vehicleId': vehicleId,
+    'vehicle_id': vehicleId,
     'model': model,
-    'identifier': identifier,
-    'associationStatus': associationStatus.wireValue,
-    if (connectivity != null) 'connectivity': connectivity!.wireValue,
+    'association_status': associationStatus.wireValue,
+    if (connectivity != null) 'connectivity_status': connectivity!.wireValue,
   };
 
   @override

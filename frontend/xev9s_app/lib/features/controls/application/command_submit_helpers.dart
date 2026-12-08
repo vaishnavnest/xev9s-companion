@@ -122,8 +122,8 @@ Command? parseRealtimeCommandEvent(RealtimeEvent event) {
   if (event.rawData == null) return null;
   try {
     final map = Map<String, dynamic>.from(event.rawData!);
-    if (!map.containsKey('vehicleId') || map['vehicleId'] == null) {
-      map['vehicleId'] = event.vehicleId;
+    if (!map.containsKey('vehicle_id') || map['vehicle_id'] == null) {
+      map['vehicle_id'] = event.vehicleId;
     }
     return Command.fromJson(map);
   } catch (_) {

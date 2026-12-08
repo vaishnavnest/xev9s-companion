@@ -37,15 +37,9 @@ class Report extends Equatable {
   final String? downloadUrl;
 
   factory Report.fromJson(Map<String, dynamic> json) {
-    final reportId = _requireNonEmptyString(
-      json['report_id'] ?? json['reportId'],
-      'report_id',
-    );
-    final vehicleId = _requireNonEmptyString(
-      json['vehicle_id'] ?? json['vehicleId'],
-      'vehicle_id',
-    );
-    final rawType = json['report_type'] ?? json['reportType'];
+    final reportId = _requireNonEmptyString(json['report_id'], 'report_id');
+    final vehicleId = _requireNonEmptyString(json['vehicle_id'], 'vehicle_id');
+    final rawType = json['report_type'];
     if (rawType is! String || rawType.trim().isEmpty) {
       throw const FormatException('Missing or invalid report_type');
     }
@@ -60,12 +54,9 @@ class Report extends Equatable {
 
     final from = _requireDate(json['from'], 'from');
     final to = _requireDate(json['to'], 'to');
-    final requestedAt = _requireDate(
-      json['requested_at'] ?? json['requestedAt'],
-      'requested_at',
-    );
+    final requestedAt = _requireDate(json['requested_at'], 'requested_at');
 
-    final rawCompleted = json['completed_at'] ?? json['completedAt'];
+    final rawCompleted = json['completed_at'];
     final completedAt = rawCompleted is String && rawCompleted.trim().isNotEmpty
         ? DateTime.tryParse(rawCompleted.trim())
         : null;
@@ -80,9 +71,8 @@ class Report extends Equatable {
       status: ReportStatus.fromApi(rawStatus),
       requestedAt: requestedAt,
       completedAt: completedAt,
-      failureReason:
-          (json['failure_reason'] ?? json['failureReason']) as String?,
-      downloadUrl: (json['download_url'] ?? json['downloadUrl']) as String?,
+      failureReason: json['failure_reason'] as String?,
+      downloadUrl: json['download_url'] as String?,
     );
   }
 

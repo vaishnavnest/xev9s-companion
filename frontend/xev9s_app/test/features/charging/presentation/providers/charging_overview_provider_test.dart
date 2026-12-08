@@ -127,7 +127,10 @@ void main() {
         type: RealtimeEventType.chargingUpdated,
         vehicleId: 'veh_OTHER',
         timestamp: DateTime.now(),
-        rawData: {'state': 'CHARGING', 'batteryPercent': 99.0},
+        rawData: {
+          'session': {'status': 'CHARGING'},
+          'battery_percentage': 99.0,
+        },
       ));
       await pumpEventQueue();
       expect(container.read(chargingOverviewProvider).value?.batteryPercent, 50.0);
@@ -137,7 +140,10 @@ void main() {
         type: RealtimeEventType.chargingUpdated,
         vehicleId: 'veh_9S0001',
         timestamp: DateTime.now(),
-        rawData: {'state': 'CHARGING', 'batteryPercent': 55.0},
+        rawData: {
+          'session': {'status': 'CHARGING'},
+          'battery_percentage': 55.0,
+        },
       ));
       await pumpEventQueue();
       expect(container.read(chargingOverviewProvider).value?.batteryPercent, 55.0);
@@ -200,7 +206,7 @@ void main() {
         vehicleId: 'veh_9S0001',
         timestamp: DateTime.now().add(const Duration(seconds: 5)),
         rawData: const {
-          'state': 'CHARGING',
+          'session': {'status': 'CHARGING'},
           'battery_percentage': 82.0,
           'charging_power_kw': 7.4,
         },

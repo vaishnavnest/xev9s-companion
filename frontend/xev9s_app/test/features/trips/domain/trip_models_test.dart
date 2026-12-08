@@ -52,15 +52,15 @@ void main() {
 
     test('parses ongoing trip with null end fields without turning null into 0', () {
       final trip = Trip.fromJson({
-        'tripId': 'trp_ongoing',
+        'trip_id': 'trp_ongoing',
         'status': 'ONGOING',
-        'startedAt': '2026-11-24T09:00:00Z',
-        'endedAt': null,
-        'startLocation': {'latitude': 12.97, 'longitude': 77.59},
-        'endLocation': null,
-        'distanceKm': null,
-        'durationSeconds': null,
-        'energyConsumedKwh': null,
+        'started_at': '2026-11-24T09:00:00Z',
+        'ended_at': null,
+        'start_location': {'latitude': 12.97, 'longitude': 77.59},
+        'end_location': null,
+        'distance_km': null,
+        'duration_seconds': null,
+        'energy_consumed_kwh': null,
       });
 
       expect(trip.isOngoing, isTrue);
