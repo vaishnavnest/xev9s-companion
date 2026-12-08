@@ -252,3 +252,46 @@ def test_ingest_telemetry_attaches_online_connectivity(
 
     assert result["connectivity_status"] == "online"
     assert result["is_stale"] is False
+
+
+def test_ingest_telemetry_guards_non_monotonic_odometer_across_simulator_restart(
+    repositories,
+    valid_telemetry,
+):
+    telemetry_repository, vehicle_repository = repositories
+    vehicle_repository.get_active_vehicle_by_id.return_value = {
+        "vehicle_id": "XEV9S-001",
+        "is_active": True,
+    }
+    stored_docs = [
+        {"vehicle_id": "XEV9S-001", "odometer_km": 150.0},
+    ]
+
+    def get_latest(vehicle_id):
+        return stored_docs[-1]
+
+    def save_tel(payload, raw_odometer_km=None):
+        doc = payload.model_dump()
+        if raw_odometer_km is not None:
+            doc["raw_odometer_km"] = raw_odometer_km
+        stored_docs.append(doc)
+        return doc
+
+    telemetry_repository.get_latest_telemetry.side_effect = get_latest
+    telemetry_repository.save_telemetry.side_effect = save_tel
+    trip_service = MagicMock()
+
+    service = TelemetryService(
+        telemetry_repository,
+        vehicle_repository,
+        trip_service=trip_service,
+    )
+
+    for raw_odo in (0.0, 0.5, 1.2):
+        service.ingest_telemetry(valid_telemetry.model_copy(update={"odometer_km": raw_odo}))
+
+    assert [d["odometer_km"] for d in stored_docs[1:]] == [150.0, 150.5, 151.2]
+    trip_odos = [
+        call.args[0].odometer_km for call in trip_service.process_telemetry.call_args_list
+    ]
+    assert trip_odos == [150.0, 150.5, 151.2]

@@ -1,10 +1,10 @@
 # Week 2 Project Tracking Ledger & Quality Record
 
 **Project:** XEV 9S Companion Application
-**Reporting Cycle:** Week 2 (Updated: Friday, November 27, 2026)
-**Active Milestone:** Location Management & Reverse Geocoding (PR #52), Trip Detection & Lifecycle (`feature/trip-detection`), Dynamic Simulator Scenarios, Charging Management & Session Lifecycle (PR #51), Remote Vehicle Commands (PR #46), Telemetry Ingestion (PR #37)
-**Current Active Branch:** `feature/trip-detection` (branched from `dev` after PR #52 `187ac72`)
-**Tracking Document Version:** 5.0 (Updated Friday, November 27, 2026)
+**Reporting Cycle:** Week 2 – 3 (Updated: Friday, December 4, 2026)
+**Active Milestone:** User Profile & Vehicle/Simulator Reliability Hardening (`feature/userprofile`), E2E Integration (`PR #86`), Demo Scenario Management (`PR #83`), Simulator Acceptance Criteria (`PR #78`), Analytics, Notifications, Connectivity, Reports & Flutter Integration
+**Current Active Branch:** `feature/userprofile` (latest commit `01d7d2a` + simulator/backend continuity & notification fixes)
+**Tracking Document Version:** 6.0 (Updated Friday, December 4, 2026)
 
 ---
 
@@ -95,7 +95,12 @@ gitGraph
 
 | PR / Branch | Stream | Scope & Deliverables | Commit / Merge | Status |
 |---|---|---|---|---|
-| `feature/trip-detection` | `feature/trip-detection` | **Trip Detection, Reverse Geocoding & Dynamic Simulator Scenarios:**<br>• Trip detection, route recording, completion calculations & REST API (`/trips`)<br>• Nominatim reverse geocoding (`GeocodingService`) & UTC normalization<br>• Dynamic battery charging scenario (`CHARGING_TO_TARGET`) & `ChargingTracker`<br>• MQTT resilience & reliability hardening across backend and simulator | Commits: `def4839`, `a3f40f0`, `7b8cd68`, `56058ec` | 🔄 Active Branch (Not yet merged to `dev`) |
+| **PR #87 / #85 / #81** | `feature/profile`, `feature/userprofile` | **User Profile & Telemetry Connectivity Alignment:**<br>• Profile & user preferences management<br>• `TelemetryResponse` connectivity status (`connectivity_status`, `is_stale`) & `ingest_telemetry` resilience (`4263927`)<br>• Simulator/backend continuity fixes: stale charging session auto-close & notification delivery, `COMPLETED_JOURNEY` lock-state preservation, monotonic odometer handling, and state persistence across restarts | Merges: `f094f90`, `bc2f43e`, `01d7d2a` | 🔄 Active Branch (`feature/userprofile`) |
+| **PR #86 / #82** | `feature/e2e_testing` | **End-to-End Integration & CI Hardening:**<br>• Report generation, history, notifications & connectivity recovery E2E flows<br>• Detached simulator container lifecycle & WebSocket framing hardening | Merges: `e7b4a2e`, `2f385b8` | ✅ Merged to `dev` |
+| **PR #84** | `feat/flutter-200-line-limit` | **Flutter Code Hygiene:**<br>• Enforced 200-line limit across all Flutter Dart files | Merge: `69f3483` | ✅ Merged to `dev` |
+| **PR #83** | `feature/demo-scenario-management` | **Demo Scenario Management:**<br>• Runtime MQTT scenario control (`select`, `start`, `stop`, `reset`) & backend scenario handler | Merge: `1b34028` | ✅ Merged to `dev` |
+| **PR #78** | `feature/simulator-acceptance-criteria` | **Simulator Acceptance Criteria:**<br>• Full simulator state/scenario acceptance alignment | Merge: `90a2e3f` | ✅ Merged to `dev` |
+| `feature/trip-detection` | `feature/trip-detection` | **Trip Detection, Reverse Geocoding & Dynamic Simulator Scenarios:**<br>• Trip detection, route recording, completion calculations & REST API (`/trips`)<br>• Nominatim reverse geocoding (`GeocodingService`) & UTC normalization<br>• Dynamic battery charging scenario (`CHARGING_TO_TARGET`) & `ChargingTracker`<br>• MQTT resilience & reliability hardening across backend and simulator | Commits: `def4839`, `a3f40f0`, `7b8cd68`, `56058ec` | ✅ Merged to `dev` |
 | **PR #52** | `feature/vehicle-location-management` | **Vehicle Location Management:**<br>• `GET /vehicles/{vehicle_id}/location` endpoint<br>• `LocationService` coordinate validation & connectivity freshness<br>• Location service, route, and repository unit tests | Commit: `bca7d94`<br>Merge: `187ac72` | ✅ Merged to `dev` |
 | **PR #51** | `feature/charging-management-and-session-lifecycle` | **Charging Management & Session Lifecycle Subsystem:**<br>• Charging preferences, sessions, and events API (`/charging/*`)<br>• Session lifecycle state machine (`charging_session_lifecycle.py`)<br>• MQTT charging handler & publisher (`mqtt_charging_*.py`)<br>• Restored command index suite (`test_command_indexes.py`)<br>• Hermetic security test isolation fix (`test_coverage_security.py`) | Commit: `b4d555a`<br>Fix: `2e31cec`<br>Merge: `a99e196` | ✅ Merged to `dev` |
 | **PR #49** | `feature/aws-simulation-report-worker` | LocalStack Terraform IaC, SQS/S3 `report-worker`, unit tests, and Trivy/CI gate | Merge: `433d15b` | ✅ Merged to `dev` |
@@ -189,25 +194,25 @@ flowchart TD
 
 ---
 
-## 4. Quality & Verification Metrics (November 27, 2026)
+## 4. Quality & Verification Metrics (December 4, 2026)
 
 ### 4.1 Independently Executed & Verified Test Coverage
 
-Both test suites below were independently executed and verified prior to this documentation update; the results recorded here are those verified figures (no new coverage reports were generated during this documentation update).
+Both test suites below were executed and verified on December 4, 2026:
 
-**Documented Coverage-Generation Commands:**
-- **Backend:** `python -m pytest backend/tests --cov=backend/app --cov-report=term-missing --cov-report=html:backend/htmlcov`
-- **Simulator:** `python -m pytest simulator/tests --cov=simulator --cov-report=term-missing --cov-report=html:simulator/htmlcov`
+**Coverage-Generation Commands:**
+- **Backend:** `python -m pytest backend/tests --cov=backend --cov-report=term-missing`
+- **Simulator:** `python -m pytest simulator/tests --cov=simulator --cov-report=term-missing`
 
 | Component | Tests Passed | Statements | Missed Statements | Coverage |
 |---|---:|---:|---:|---:|
-| **Backend** | 543 | 2,481 | 20 | **99%** |
-| **Simulator** | 281 | 2,486 | 37 | **99%** |
-| **Total** | **824** | **4,967** | **57** | **99% each** |
+| **Backend (`--cov=backend`)** | 775 | 11,252 | 296 | **97%** |
+| **Simulator (`--cov=simulator`)** | 335 | 3,499 | 59 | **98%** |
+| **Total** | **1,110** | **14,751** | **355** | **97% / 98%** |
 
 ### 4.2 Automated Test & Static Analysis Verification
-- **Backend Test Suite:** 543 passed (80 test files in `backend/tests/`).
-- **Simulator Test Suite:** 281 passed (25 test files in `simulator/tests/`).
+- **Backend Test Suite:** 775 passed in 10.35s (`backend/tests/`).
+- **Simulator Test Suite:** 335 passed in 3.28s (`simulator/tests/`).
 - **Ruff Lint Checks:** Passed across `backend/` and `simulator/`.
 - **Python Application Source-File Length Check:** All Python application source files (`backend/app/`: 71 files; `simulator/` non-test modules: 21 files) are strictly below 200 lines.
 - **Git Hygiene (`git diff --check`):** Passed with no whitespace errors or conflict-marker issues.
@@ -224,15 +229,13 @@ The following live integration checks were verified independently from automated
 
 ## 5. Remaining Work & Open Gaps
 
-### 5.1 Incomplete Workflows & Acceptance Criteria
-The following workflows and acceptance criteria are **not yet complete** and remain pending:
-- **Driving and energy analytics** (backend endpoints/services not yet implemented).
-- **Vehicle events and notifications** (general vehicle event/notification endpoints and alert workflows not yet implemented beyond charging/trip WebSocket notifications).
-- **Connectivity monitoring** (dedicated connectivity monitoring/alerting workflow not yet implemented beyond basic freshness checks in location/commands).
-- **Historical data retrieval** (broader historical query/aggregation endpoints beyond existing `/telemetry/history`, `/trips`, and `/charging/sessions`).
-- **Report generation and retrieval** (`report-worker/` SQS/S3 worker and Terraform IaC exist, but backend report generation/retrieval API endpoints are not yet implemented).
-- **Remaining acceptance criteria for simulated vehicle operation/state management** (full end-to-end verification against all project acceptance criteria).
-- **Remaining acceptance criteria for demonstration scenario management** (full end-to-end verification of all scenario lifecycle and live MQTT/backend interactions).
+### 5.1 Current Status & Completed Additions Since Nov 27
+- **Driving & Energy Analytics, Notifications, Connectivity Monitoring, Historical Data & Report Generation:** Implemented and integrated across `backend/app/` and `frontend/xev9s_app/` (including `PR #82`, `PR #83`, `PR #86`, `PR #87`).
+- **Simulator & Backend Continuity Fixes (Dec 4):**
+  - Auto-close stale `active`/`paused` charging sessions on new `charging_started` events so `CHARGING_STARTED`, `CHARGING_COMPLETED`, and `CHARGING_INTERRUPTED` notifications fire reliably.
+  - Preserve `is_locked` state across `COMPLETED_JOURNEY` and `DRIVING_ROUTE` unless `initial_lock_state` is explicitly provided.
+  - Persist simulator state (`battery_percentage`, `estimated_range_km`, `odometer_km`, `is_locked`) across restarts and enforce monotonic `odometer_km` in `TelemetryService.ingest_telemetry`.
+  - Sync initial `VehicleState` immediately upon MQTT connection.
 
 ### 5.2 Outstanding API Contract Alignment & Integration Work
 As documented in `API_CONTRACT_AUDIT_REPORT.md`, alignment work remains between `backend/app`, `simulator/`, `frontend/xev9s_app`, and `docs/openapi.yaml`:
@@ -254,6 +257,8 @@ As documented in `API_CONTRACT_AUDIT_REPORT.md`, alignment work remains between 
 | **Wed (Nov 25)** | Remote Commands (PR #46) | Completed UC-05 Remote Commands Subsystem (dispatch, lifecycle, MQTT handlers, timeout manager); merged Trips frontend (PR #45). |
 | **Thu (Nov 26)** | Charging Lifecycle & Report Worker (PR #51, PR #49) | Implemented Charging Management & Session Lifecycle Subsystem; restored command index tests; resolved CI test isolation; merged LocalStack `report-worker` IaC (PR #49). |
 | **Fri (Nov 27)** | Location, Reverse Geocoding, Trip Detection & Dynamic Scenarios (PR #52 + `feature/trip-detection`) | Merged Vehicle Location Management (PR #52); implemented Nominatim reverse geocoding, Trip Detection & Lifecycle, UTC normalization, and dynamic battery charging simulator scenario; recorded verified 99% coverage (543 backend + 281 simulator = 824 tests passed) and live MongoDB/MQTT integration checks. |
+| **Nov 28 – Dec 3** | Analytics, Notifications, Connectivity, History, Reports, Demo Scenarios & E2E (`PR #78`–`#87`) | Implemented and merged simulator acceptance criteria (`PR #78`), demo scenario management (`PR #83`), Flutter 200-line limit (`PR #84`), E2E suite & CI hardening (`PR #82`, `PR #86`), and user profile/telemetry connectivity alignment (`PR #81`, `PR #85`, `PR #87`). |
+| **Fri (Dec 4)** | Charging Notifications, Lock State & State Continuity (`feature/userprofile`) | Auto-closed stale charging sessions on `charging_started` for reliable notifications; preserved vehicle lock state on `COMPLETED_JOURNEY`/`DRIVING_ROUTE`; added simulator state persistence/hydration and backend monotonic `odometer_km` guard. |
 
 ---
-*Updated through Friday, November 27, 2026.*
+*Updated through Friday, December 4, 2026.*

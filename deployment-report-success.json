@@ -1,0 +1,212 @@
+{
+  "release_version": "v1.0.0",
+  "target_environment": "kind-local",
+  "namespace": "xev9s",
+  "overlay": "infrastructure/k8s/overlays/kind",
+  "timestamp_utc": "2026-12-07T17:08:03Z",
+  "deployment_duration_seconds": 31.1,
+  "outcome": "SUCCESS",
+  "workloads": [
+    {
+      "pod": "backend-7bb4d49d8d-4hmzw",
+      "app": "backend",
+      "phase": "Running",
+      "ready": true,
+      "restarts": 0,
+      "image": "docker.io/library/xev9s-backend:1.0.0",
+      "image_digest": "docker.io/library/import-2026-12-07@sha256:3b63fa66fff48df9faf15d8604009bd4653706e706ae0a4ea06957e4100c1444",
+      "failure_reason": ""
+    },
+    {
+      "pod": "frontend-798989ff8c-24jj6",
+      "app": "frontend",
+      "phase": "Running",
+      "ready": true,
+      "restarts": 0,
+      "image": "docker.io/library/xev9s-flutter-web:latest",
+      "image_digest": "sha256:2e64b2980276f3d4b68f104b48d0abe94e6142e0d79f58b76448991a4797da8d",
+      "failure_reason": ""
+    },
+    {
+      "pod": "mongodb-0",
+      "app": "mongodb",
+      "phase": "Running",
+      "ready": true,
+      "restarts": 0,
+      "image": "docker.io/library/mongo:7.0",
+      "image_digest": "docker.io/library/mongo@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1",
+      "failure_reason": ""
+    },
+    {
+      "pod": "mosquitto-5d8ff8d8f9-9pxg2",
+      "app": "mosquitto",
+      "phase": "Running",
+      "ready": true,
+      "restarts": 0,
+      "image": "docker.io/library/eclipse-mosquitto:2.0",
+      "image_digest": "docker.io/library/eclipse-mosquitto@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9",
+      "failure_reason": ""
+    },
+    {
+      "pod": "report-worker-5b8d6c857-wx455",
+      "app": "report-worker",
+      "phase": "Running",
+      "ready": true,
+      "restarts": 0,
+      "image": "docker.io/library/xev9s-report-worker:latest",
+      "image_digest": "sha256:3cc60486ea64f75c5f832d4eac0474b52f892fddc55c417f14b0449b1ec3b0e2",
+      "failure_reason": ""
+    },
+    {
+      "pod": "simulator-c4d85f7cb-zgkkz",
+      "app": "simulator",
+      "phase": "Running",
+      "ready": true,
+      "restarts": 0,
+      "image": "docker.io/library/xev9s-vehicle-simulator:latest",
+      "image_digest": "sha256:876d20742647203716decbe5a215cf6d9d92c2f6ac99af80db9fb0e8a8408884",
+      "failure_reason": ""
+    }
+  ],
+  "readiness_checks": [
+    {
+      "passed": true,
+      "detail": "partitioned roll out complete: 1 new pods have been updated...",
+      "duration_seconds": 0.2,
+      "workload": "statefulset/mongodb",
+      "kind": "statefulset"
+    },
+    {
+      "passed": true,
+      "detail": "deployment \"mosquitto\" successfully rolled out",
+      "duration_seconds": 0.1,
+      "workload": "deployment/mosquitto",
+      "kind": "deployment"
+    },
+    {
+      "passed": true,
+      "detail": "deployment \"backend\" successfully rolled out",
+      "duration_seconds": 0.2,
+      "workload": "deployment/backend",
+      "kind": "deployment"
+    },
+    {
+      "passed": true,
+      "detail": "deployment \"report-worker\" successfully rolled out",
+      "duration_seconds": 0.2,
+      "workload": "deployment/report-worker",
+      "kind": "deployment"
+    },
+    {
+      "passed": true,
+      "detail": "deployment \"simulator\" successfully rolled out",
+      "duration_seconds": 0.2,
+      "workload": "deployment/simulator",
+      "kind": "deployment"
+    },
+    {
+      "passed": true,
+      "detail": "deployment \"frontend\" successfully rolled out",
+      "duration_seconds": 0.1,
+      "workload": "deployment/frontend",
+      "kind": "deployment"
+    }
+  ],
+  "smoke_checks": {
+    "backend_health": {
+      "detail": "healthy",
+      "status_code": 200,
+      "passed": true
+    },
+    "frontend_healthz": {
+      "detail": "OK",
+      "status_code": 200,
+      "passed": true
+    },
+    "database_connectivity": {
+      "detail": "connected",
+      "status_code": 200,
+      "passed": true
+    }
+  },
+  "e2e_results": {
+    "passed": true,
+    "exit_code": 0,
+    "checks": [
+      {
+        "name": "Health & Proxy",
+        "passed": true,
+        "detail": "[PASS] Health checks (Backend, MongoDB, Frontend Web & /api proxy)\r"
+      },
+      {
+        "name": "Auth & Vehicle Pairing",
+        "passed": true,
+        "detail": "[PASS] Auth & Vehicle Association (XEV9S000007)\r"
+      },
+      {
+        "name": "Telemetry Update & API Verification",
+        "passed": true,
+        "detail": "[PASS] E2E Test 1 (Telemetry/Dashboard): battery=79.1732%, state=parked, is_locked=False\r"
+      },
+      {
+        "name": "Remote Command & Simulator Result",
+        "passed": true,
+        "detail": "[PASS] E2E Test 2 (Remote Command): lock (a5228c98-a760-44b9-af4e-a20a954cc6e0) -> succeeded\r"
+      },
+      {
+        "name": "Charging Preferences & History",
+        "passed": true,
+        "detail": "[PASS] E2E Test 3 (Charging Preferences & 0 Session(s))\r"
+      },
+      {
+        "name": "Trips & Analytics API",
+        "passed": true,
+        "detail": "[PASS] E2E Test 4 (Trips & Analytics API): 0 trip(s), summary tripCount=0\r"
+      },
+      {
+        "name": "Location & Connectivity",
+        "passed": true,
+        "detail": "[PASS] Location API: lat=12.9716, lon=77.5946\r"
+      },
+      {
+        "name": "Notifications & History",
+        "passed": true,
+        "detail": "[PASS] Notifications & History API: 0 notification(s), 5 telemetry & 1 command history record(s)\r"
+      },
+      {
+        "name": "Report Generation Workflow",
+        "passed": true,
+        "detail": "[PASS] AWS Simulation Report E2E: rep_ca5ab146f1dd -> reports/XEV9S000007/rep_ca5ab146f1dd.pdf (2066 bytes PDF)\r"
+      },
+      {
+        "name": "Live WebSocket Telemetry",
+        "passed": true,
+        "detail": "[PASS] WebSocket Live Stream (Frontend Nginx /ws/): battery=79.1732%, state=parked\r"
+      }
+    ]
+  },
+  "e2e_duration_seconds": 23.2,
+  "total_restarts": 0,
+  "error_logs": {
+    "simulator": [
+      "Traceback (most recent call last):",
+      "Traceback (most recent call last):",
+      "Traceback (most recent call last):",
+      "Traceback (most recent call last):",
+      "Traceback (most recent call last):",
+      "Traceback (most recent call last):",
+      "Traceback (most recent call last):",
+      "Traceback (most recent call last):",
+      "Traceback (most recent call last):",
+      "Traceback (most recent call last):"
+    ]
+  },
+  "failed_checks": [],
+  "rollback": {
+    "status": "not_needed",
+    "reason": "",
+    "recovery_action": "None",
+    "target": "",
+    "triggered": false
+  }
+}

@@ -60,6 +60,8 @@ class ScenarioManager:
             raise TypeError("Invalid scenario configuration")
 
         candidate = copy_vehicle_state(self._baseline_state)
+        candidate.odometer_km = max(candidate.odometer_km, self.state.odometer_km)
+        candidate.is_locked = self.state.is_locked
         self._apply_initial_conditions(
             candidate,
             scenario,
@@ -116,12 +118,6 @@ class ScenarioManager:
             state.latitude, state.longitude = config.route[0]
 
         if scenario in (
-            ScenarioType.DRIVING_ROUTE,
-            ScenarioType.COMPLETED_JOURNEY,
-        ):
-            state.is_locked = False
-
-        elif scenario in (
             ScenarioType.REMOTE_OP_SUCCESS,
             ScenarioType.REMOTE_OP_FAILURE,
         ):
