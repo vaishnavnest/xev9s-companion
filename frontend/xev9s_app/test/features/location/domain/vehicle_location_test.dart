@@ -238,5 +238,23 @@ void main() {
       expect(loc1, equals(loc2));
       expect(loc1, isNot(equals(loc3)));
     });
+
+    test('infers isCurrent from non-null received_at when isCurrent/is_current are absent', () {
+      final withReceivedAt = VehicleLocation.fromJson({
+        'vehicle_id': 'veh_9S0001',
+        'latitude': 12.9716,
+        'longitude': 77.5946,
+        'received_at': '2026-11-23T09:30:00Z',
+      });
+      expect(withReceivedAt.isCurrent, isTrue);
+
+      final withNullReceivedAt = VehicleLocation.fromJson({
+        'vehicle_id': 'veh_9S0001',
+        'latitude': 12.9716,
+        'longitude': 77.5946,
+        'received_at': null,
+      });
+      expect(withNullReceivedAt.isCurrent, isFalse);
+    });
   });
 }

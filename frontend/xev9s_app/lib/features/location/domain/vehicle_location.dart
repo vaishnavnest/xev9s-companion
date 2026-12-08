@@ -104,7 +104,7 @@ class VehicleLocation extends Equatable {
 
     final isCurrent =
         (json['isCurrent'] ?? json['is_current']) as bool? ??
-        (json.containsKey('received_at') ? true : false);
+        (json['received_at'] != null);
 
     return VehicleLocation(
       vehicleId: rawVehicleId.trim(),

@@ -32,6 +32,8 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
     final vehicleId = ref.watch(selectedVehicleProvider);
     _currentVehicleId = vehicleId;
     _lastGeocodedLocation = null;
+    _lastAddressFetchAt = null;
+    _refreshError = null;
 
     if (vehicleId == null || vehicleId.isEmpty) {
       return null;
@@ -40,6 +42,8 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
     ref.listen(authControllerProvider, (previous, next) {
       if (next is AuthUnauthenticated) {
         _lastGeocodedLocation = null;
+        _lastAddressFetchAt = null;
+        _refreshError = null;
         state = const AsyncData(null);
       }
     });
@@ -74,9 +78,22 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
       }
     });
 
-    final initial = await _repository!.getLocation(vehicleId);
+    final initial = _applyOfflineStatus(
+      await _repository!.getLocation(vehicleId),
+    );
     if (initial.hasCoordinates) _lastGeocodedLocation = initial;
     return initial;
+  }
+
+  VehicleLocation _applyOfflineStatus(VehicleLocation location) {
+    final status = ref.read(vehicleStatusProvider).asData?.value;
+    if (status != null &&
+        status.vehicleId == location.vehicleId &&
+        status.isOffline &&
+        location.isCurrent) {
+      return location.copyWith(isCurrent: false);
+    }
+    return location;
   }
 
   /// Refreshes vehicle location via REST while keeping previous data visible (no spinner flash).
@@ -89,7 +106,9 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
     state = const AsyncLoading<VehicleLocation?>().copyWithPrevious(state);
 
     try {
-      final location = await _repository!.getLocation(vehicleId);
+      final location = _applyOfflineStatus(
+        await _repository!.getLocation(vehicleId),
+      );
       if (location.hasCoordinates) _lastGeocodedLocation = location;
       _refreshError = null;
       state = AsyncData(location);
@@ -106,6 +125,7 @@ class VehicleLocationNotifier extends AsyncNotifier<VehicleLocation?> {
   void _handleRealtimeEvent(RealtimeEvent event) {
     var incoming = parseLocationRealtimeEvent(event);
     if (incoming == null) return;
+    incoming = _applyOfflineStatus(incoming);
 
     final current = state.hasValue ? state.value : null;
     if (current == null) {

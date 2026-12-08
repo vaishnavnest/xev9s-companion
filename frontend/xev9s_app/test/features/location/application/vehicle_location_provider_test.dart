@@ -632,5 +632,116 @@ void main() {
       final current = container.read(vehicleLocationProvider).value;
       expect(current?.description, 'Cubbon Park, Bengaluru');
     });
+
+    test('forces isCurrent false on initial load and refresh when vehicleStatusProvider is already offline', () async {
+      final statusNotifier = TestVehicleStatusNotifier(
+        VehicleStatus(
+          vehicleId: 'veh_9S0001',
+          connectivity: ConnectivityStatus.offline,
+          vehicleState: VehicleState.offline,
+          isStale: true,
+          lastUpdatedAt: DateTime.now(),
+        ),
+      );
+
+      final testContainer = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          tokenStorageProvider.overrideWithValue(FakeTokenStorage()),
+          locationRepositoryProvider.overrideWithValue(fakeRepository),
+          realtimeServiceProvider.overrideWithValue(fakeRealtimeService),
+          vehicleStatusProvider.overrideWith(() => statusNotifier),
+          authControllerProvider.overrideWith(
+            () => TestAuthController(
+              const AuthAuthenticated(
+                UserSummary(userId: 'u1', name: 'Test User', email: 'test@example.com'),
+              ),
+            ),
+          ),
+        ],
+      );
+      testContainer.listen(vehicleLocationProvider, (_, _) {});
+
+      await testContainer.read(vehicleStatusProvider.future);
+      final initial = await testContainer.read(vehicleLocationProvider.future);
+      expect(initial?.isCurrent, isFalse);
+
+      await testContainer.read(vehicleLocationProvider.notifier).refresh();
+      expect(testContainer.read(vehicleLocationProvider).value?.isCurrent, isFalse);
+
+      testContainer.dispose();
+    });
+
+    test('switching vehicle resets address fetch cooldown and refresh error', () async {
+      await container.read(vehicleLocationProvider.future);
+
+      // Trigger a refresh error on veh_9S0001
+      fakeRepository.error = Exception('Network error');
+      await container.read(vehicleLocationProvider.notifier).refresh();
+      expect(container.read(vehicleLocationRefreshErrorProvider), isNotNull);
+
+      // Trigger an address fetch on veh_9S0001 to start the 10s cooldown
+      fakeRepository.error = null;
+      fakeRepository.locationResult = initialLocation.copyWith(description: 'New Address');
+      final ts1 = DateTime.parse('2026-11-23T10:05:00Z');
+      fakeRealtimeService.eventsController.add(
+        RealtimeEvent(
+          type: RealtimeEventType.vehicleLocation,
+          vehicleId: 'veh_9S0001',
+          timestamp: ts1,
+          rawData: {
+            'vehicleId': 'veh_9S0001',
+            'latitude': 12.9800,
+            'longitude': 77.5946,
+            'reportedAt': ts1.toIso8601String(),
+            'isCurrent': true,
+          },
+        ),
+      );
+      await pumpEventQueue();
+      final callsBeforeSwitch = fakeRepository.getLocationCalls;
+
+      // Switch to veh_9S0002 immediately (within 10s cooldown)
+      final veh2Initial = VehicleLocation(
+        vehicleId: 'veh_9S0002',
+        latitude: 13.0000,
+        longitude: 77.6000,
+        description: null,
+        vehicleState: VehicleState.parked,
+        reportedAt: DateTime.parse('2026-11-23T10:06:00Z'),
+        isCurrent: true,
+      );
+      fakeRepository.locationResult = veh2Initial;
+      await container.read(selectedVehicleProvider.notifier).select('veh_9S0002');
+      await Future<void>.delayed(Duration.zero);
+      await container.read(vehicleLocationProvider.future);
+
+      expect(container.read(vehicleLocationRefreshErrorProvider), isNull);
+
+      // Emit a realtime location without description for veh_9S0002; should not be blocked by veh_9S0001's cooldown
+      fakeRepository.locationResult = veh2Initial.copyWith(description: 'Indiranagar, Bengaluru');
+      final ts2 = DateTime.parse('2026-11-23T10:07:00Z');
+      fakeRealtimeService.eventsController.add(
+        RealtimeEvent(
+          type: RealtimeEventType.vehicleLocation,
+          vehicleId: 'veh_9S0002',
+          timestamp: ts2,
+          rawData: {
+            'vehicleId': 'veh_9S0002',
+            'latitude': 13.0050,
+            'longitude': 77.6000,
+            'reportedAt': ts2.toIso8601String(),
+            'isCurrent': true,
+          },
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(fakeRepository.getLocationCalls, greaterThan(callsBeforeSwitch + 1));
+      expect(
+        container.read(vehicleLocationProvider).value?.description,
+        'Indiranagar, Bengaluru',
+      );
+    });
   });
 }
