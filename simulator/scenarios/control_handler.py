@@ -2,8 +2,8 @@ import json
 from collections import deque
 from collections.abc import Callable
 from datetime import UTC, datetime
-from threading import Lock
-from typing import Any
+from threading import RLock
+from typing import TYPE_CHECKING, Any
 
 from simulator.scenarios.execution_models import (
     ConnectivityStatus,
@@ -21,6 +21,9 @@ from simulator.vehicle.charging_tracker import ChargingEventTracker
 from simulator.vehicle.simulation_engine import SimulationEngine
 from simulator.vehicle.state import OperatingState, VehicleState
 
+if TYPE_CHECKING:
+    from simulator.vehicle.state_coordinator import StateCoordinator
+
 VALID_ACTIONS = frozenset({"select", "start", "stop", "reset"})
 
 
@@ -33,12 +36,13 @@ class ScenarioControlHandler:
         engine: SimulationEngine,
         charging_tracker: ChargingEventTracker | None = None,
         executor: ScenarioExecutor | None = None,
+        coordinator: "StateCoordinator | None" = None,
     ) -> None:
         self.state = state
         self.engine = engine
         self.charging_tracker = charging_tracker
         self.executor = executor
-        self._lock = Lock()
+        self._lock = coordinator.lock if coordinator is not None else RLock()
         self._scenario_events: deque[dict[str, Any]] = deque(maxlen=50)
         self._pending_charging_events: list[dict[str, Any]] = []
 

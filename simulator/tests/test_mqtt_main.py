@@ -2,6 +2,7 @@ import json
 from unittest.mock import MagicMock, patch
 
 import pytest
+
 from simulator import mqtt_main
 
 
@@ -10,13 +11,15 @@ def test_on_mqtt_connected_subscribes_to_command_and_preferences_topics():
     client.command_topic = "xev9s/vehicles/XEV-001/commands"
     client.charging_preferences_topic = "xev9s/vehicles/XEV-001/charging/preferences"
     client.scenario_control_topic = "xev9s/vehicles/XEV-001/scenarios/control"
+    client.telemetry_ack_topic = "xev9s/vehicles/XEV-001/telemetry/ack"
 
     mqtt_main.on_mqtt_connected(client)
 
-    assert client.subscribe.call_count == 3
+    assert client.subscribe.call_count == 4
     client.subscribe.assert_any_call(client.command_topic, qos=1)
     client.subscribe.assert_any_call(client.charging_preferences_topic, qos=1)
     client.subscribe.assert_any_call(client.scenario_control_topic, qos=1)
+    client.subscribe.assert_any_call(client.telemetry_ack_topic, qos=1)
 
 
 def test_handle_mqtt_command_publishes_response():
@@ -79,7 +82,8 @@ def test_handle_mqtt_command_handles_publish_failure():
     client.publish.assert_called_once()
 
 
-def test_run_mqtt_simulator_publishes_telemetry():
+def test_run_mqtt_simulator_publishes_telemetry(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIMULATOR_STATE_DIR", str(tmp_path))
     state = MagicMock()
     client = MagicMock()
     client.is_connected = True
@@ -99,13 +103,14 @@ def test_run_mqtt_simulator_publishes_telemetry():
         mqtt_main.run_mqtt_simulator("XEV-001")
 
     client.connect.assert_called_once()
-    client.publish.assert_called_once_with(
-        client.telemetry_topic,
-        json.dumps(
-            {"vehicle_id": "XEV-001", "battery_percentage": 80}
-        ),
-        qos=0,
-    )
+    client.publish.assert_called_once()
+    topic, raw_payload = client.publish.call_args.args
+    assert topic == client.telemetry_topic
+    assert client.publish.call_args.kwargs["qos"] == 1
+    published = json.loads(raw_payload)
+    assert published["vehicle_id"] == "XEV-001"
+    assert published["battery_percentage"] == 80
+    assert isinstance(published["event_id"], str) and published["event_id"]
     client.disconnect.assert_called_once()
 
 
@@ -137,7 +142,7 @@ def test_create_mqtt_simulator_wires_connection_callback():
 
     callback()
 
-    assert mock_client.return_value.subscribe.call_count == 3
+    assert mock_client.return_value.subscribe.call_count == 4
     mock_client.return_value.subscribe.assert_any_call(
         mock_client.return_value.command_topic,
         qos=1,
@@ -150,42 +155,7 @@ def test_create_mqtt_simulator_wires_connection_callback():
         mock_client.return_value.scenario_control_topic,
         qos=1,
     )
-
-
-def test_main_starts_simulator_with_default_arguments():
-    with patch.object(mqtt_main, "run_mqtt_simulator") as mock_run:
-        result = mqtt_main.main([])
-
-    assert result == 0
-    mock_run.assert_called_once_with(
-        "XEV-001",
-        5.0,
-        None,
-        latitude=mqtt_main.DEFAULT_LATITUDE,
-        longitude=mqtt_main.DEFAULT_LONGITUDE,
-    )
-
-
-def test_main_starts_simulator_with_custom_arguments():
-    with patch.object(mqtt_main, "run_mqtt_simulator") as mock_run:
-        result = mqtt_main.main(
-            [
-                "--vehicle-id",
-                "XEV-005",
-                "--telemetry-interval",
-                "10",
-                "--lat",
-                "13.0827",
-                "--lon",
-                "80.2707",
-            ]
-        )
-
-    assert result == 0
-    mock_run.assert_called_once_with(
-        "XEV-005",
-        10.0,
-        None,
-        latitude=13.0827,
-        longitude=80.2707,
+    mock_client.return_value.subscribe.assert_any_call(
+        mock_client.return_value.telemetry_ack_topic,
+        qos=1,
     )

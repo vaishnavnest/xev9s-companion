@@ -1,7 +1,5 @@
-import json
 import logging
 import os
-import re
 from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
@@ -16,17 +14,16 @@ from backend.app.communication.mqtt_scenario_handler import (
     SCENARIO_EVENTS_TOPIC,
     MQTTScenarioHandler,
 )
-from backend.app.core.exceptions import MQTTUnavailableError, VehicleNotActiveError
-from backend.app.schemas.telemetry import TelemetryPayload
+from backend.app.communication.mqtt_telemetry_handler import MQTTTelemetryHandler
+from backend.app.core.exceptions import MQTTUnavailableError
+from backend.app.schemas.telemetry import TelemetryPayload  # noqa: F401
 from backend.app.services.telemetry_service import TelemetryService
 from dotenv import load_dotenv
-from pydantic import ValidationError
 
 load_dotenv()
 
 logger = logging.getLogger(__name__)
 TELEMETRY_TOPIC = "xev9s/vehicles/+/telemetry"
-TOPIC_PATTERN = re.compile(r"^xev9s/vehicles/([A-Za-z0-9_-]+)/telemetry$")
 
 
 class MQTTSubscriber:
@@ -65,12 +62,16 @@ class MQTTSubscriber:
         self.client = mqtt.Client(
             callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
             client_id=client_id,
+            clean_session=False,
             protocol=mqtt.MQTTv311,
         )
         self.client.reconnect_delay_set(min_delay=1, max_delay=30)
         self.client.on_connect = self._on_connect
         self.client.on_disconnect = self._on_disconnect
         self.client.on_message = self._on_message
+        self.telemetry_handler = MQTTTelemetryHandler(
+            self.client, telemetry_service, on_telemetry=on_telemetry
+        )
 
     @property
     def is_connected(self) -> bool:
@@ -85,18 +86,23 @@ class MQTTSubscriber:
         reason_code: mqtt.ReasonCode,
         properties: mqtt.Properties | None,
     ) -> None:
-        """Subscribe to telemetry and charging topics."""
+        """Subscribe to telemetry, charging, scenario, and response topics."""
         self._connected = False
         if reason_code.is_failure:
             logger.error("MQTT connection rejected: %s", reason_code)
             return
 
-        for topic in (TELEMETRY_TOPIC, CHARGING_EVENTS_TOPIC, SCENARIO_EVENTS_TOPIC):
-            result, _ = client.subscribe(topic, qos=0)
+        subscriptions = (
+            (TELEMETRY_TOPIC, 1),
+            (CHARGING_EVENTS_TOPIC, 1),
+            (SCENARIO_EVENTS_TOPIC, 0),
+        )
+        for topic, qos in subscriptions:
+            result, _ = client.subscribe(topic, qos=qos)
             if result != mqtt.MQTT_ERR_SUCCESS:
                 logger.error("Failed to subscribe to %s", topic)
                 return
-            logger.info("Subscribed to %s", topic)
+            logger.info("Subscribed to %s (qos=%s)", topic, qos)
 
         if self.command_handler is not None:
             try:
@@ -144,35 +150,9 @@ class MQTTSubscriber:
             self._handle_telemetry(message)
 
     def _handle_telemetry(self, message: mqtt.MQTTMessage) -> None:
-        """Validate and persist vehicle telemetry."""
-        match = TOPIC_PATTERN.fullmatch(message.topic)
-        if match is None:
-            logger.warning("Ignoring invalid telemetry topic: %s", message.topic)
-            return
-
-        vehicle_id = match.group(1)
-        try:
-            telemetry = TelemetryPayload.model_validate(json.loads(message.payload))
-            if telemetry.vehicle_id != vehicle_id:
-                logger.warning("Telemetry vehicle ID does not match topic")
-                return
-
-            saved = self.telemetry_service.ingest_telemetry(telemetry)
-            if self.on_telemetry is not None:
-                try:
-                    self.on_telemetry(saved)
-                except Exception:
-                    logger.exception("Failed to notify WebSocket clients")
-        except (json.JSONDecodeError, ValidationError, UnicodeDecodeError):
-            logger.warning(
-                "Rejected invalid telemetry message on %s",
-                message.topic,
-                exc_info=True,
-            )
-        except VehicleNotActiveError:
-            logger.warning("Rejected telemetry from inactive vehicle: %s", vehicle_id)
-        except Exception:
-            logger.exception("Failed to process telemetry from vehicle %s", vehicle_id)
+        """Delegate telemetry validation, persistence, and ack publishing."""
+        self.telemetry_handler.on_telemetry = self.on_telemetry
+        self.telemetry_handler.handle_message(message)
 
     def start(self) -> None:
         """Connect to the broker and start its network loop."""

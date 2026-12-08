@@ -1,15 +1,19 @@
 
 import json
 from collections import OrderedDict
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime
-from threading import Lock
-from typing import Any
+from threading import RLock
+from typing import TYPE_CHECKING, Any
 
 from simulator.scenarios.models import RemoteOperation
 from simulator.scenarios.remote_operations import execute_remote_operation
 from simulator.vehicle.state import VehicleState
 from simulator.vehicle.state_manager import VehicleStateManager
+
+if TYPE_CHECKING:
+    from simulator.vehicle.state_coordinator import StateCoordinator
 
 SUPPORTED_OPERATIONS = frozenset(
     operation.value for operation in RemoteOperation
@@ -25,6 +29,8 @@ class MQTTMessageHandler:
         self,
         state: VehicleState,
         state_manager: VehicleStateManager,
+        coordinator: "StateCoordinator | None" = None,
+        on_state_mutated: Callable[[], None] | None = None,
     ) -> None:
         if state_manager.state is not state:
             raise ValueError(
@@ -33,10 +39,11 @@ class MQTTMessageHandler:
 
         self.state = state
         self.state_manager = state_manager
+        self.on_state_mutated = on_state_mutated
         self._processed_commands: OrderedDict[
             str, tuple[str, dict[str, Any]]
         ] = OrderedDict()
-        self._command_lock = Lock()
+        self._command_lock = coordinator.lock if coordinator is not None else RLock()
 
     def handle_message(self, payload: bytes) -> dict[str, Any]:
         """Process a command payload and return its execution response."""
@@ -105,6 +112,11 @@ class MQTTMessageHandler:
                 self.state_manager,
                 operation,
             )
+            if (
+                event_type == "REMOTE_OPERATION_SUCCEEDED"
+                and self.on_state_mutated is not None
+            ):
+                self.on_state_mutated()
             response = self._build_response(
                 command_id,
                 operation,

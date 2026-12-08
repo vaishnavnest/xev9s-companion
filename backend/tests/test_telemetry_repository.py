@@ -2,11 +2,13 @@
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
+import pytest
 from backend.app.repositories.telemetry_repository import (
     TelemetryRepository,
 )
 from backend.app.schemas.telemetry import TelemetryPayload
 from bson import ObjectId
+from pymongo.errors import DuplicateKeyError
 
 
 def create_valid_telemetry() -> TelemetryPayload:
@@ -117,3 +119,52 @@ def test_get_telemetry_history_with_custom_limit():
 
     assert result == []
     cursor.sort.return_value.limit.assert_called_once_with(25)
+
+
+def test_save_telemetry_idempotent_creates_new_record():
+    collection = MagicMock()
+    inserted_id = ObjectId()
+    collection.insert_one.return_value.inserted_id = inserted_id
+    repository = TelemetryRepository(collection)
+    payload = create_valid_telemetry().model_copy(
+        update={"event_id": "evt-1", "state_version": 1, "state_hash": "hash-1"}
+    )
+
+    doc, created = repository.save_telemetry_idempotent(payload)
+
+    assert created is True
+    assert doc["_id"] == inserted_id
+    assert doc["event_id"] == "evt-1"
+
+
+def test_save_telemetry_idempotent_returns_existing_on_duplicate():
+    collection = MagicMock()
+    existing_id = ObjectId()
+    collection.insert_one.side_effect = DuplicateKeyError("dup")
+    collection.find_one.return_value = {
+        "_id": existing_id,
+        "vehicle_id": "XEV9S-001",
+        "event_id": "evt-1",
+        "timestamp": datetime.now(UTC),
+        "received_at": datetime.now(UTC),
+    }
+    repository = TelemetryRepository(collection)
+    payload = create_valid_telemetry().model_copy(update={"event_id": "evt-1"})
+
+    doc, created = repository.save_telemetry_idempotent(payload)
+
+    assert created is False
+    assert doc["_id"] == existing_id
+    assert doc["record_id"] == str(existing_id)
+    collection.find_one.assert_called_once_with(
+        {"vehicle_id": "XEV9S-001", "event_id": "evt-1"}
+    )
+
+
+def test_save_telemetry_idempotent_reraises_when_no_event_id():
+    collection = MagicMock()
+    collection.insert_one.side_effect = DuplicateKeyError("dup")
+    repository = TelemetryRepository(collection)
+
+    with pytest.raises(DuplicateKeyError):
+        repository.save_telemetry_idempotent(create_valid_telemetry())

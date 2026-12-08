@@ -10,6 +10,7 @@ def test_command_indexes_are_created_centrally():
         "vehicles",
         "user_vehicles",
         "vehicle_telemetry",
+        "vehicle_states",
         "commands",
     ]
     collections = {

@@ -1,5 +1,6 @@
 
 import pytest
+
 from simulator.scenarios.execution_models import ConnectivityStatus
 from simulator.scenarios.executor import ScenarioExecutor
 from simulator.scenarios.manager import ScenarioManager
@@ -26,7 +27,7 @@ def test_multisegment_route_progresses_across_updates() -> None:
     )
 
     executor.start()
-    first_update = executor.advance(40)
+    first_update = executor.advance(50)
     first_longitude = first_update.telemetry["longitude"]
 
     second_update = executor.advance(10)

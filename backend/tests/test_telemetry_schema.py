@@ -118,3 +118,39 @@ def test_negative_measurement_rejected(valid_telemetry):
 
     with pytest.raises(ValidationError):
         TelemetryPayload(**valid_telemetry)
+
+
+def test_optional_recovery_fields_accepted_and_trimmed(valid_telemetry):
+    valid_telemetry["event_id"] = "  evt-123  "
+    valid_telemetry["state_version"] = 4
+    valid_telemetry["state_hash"] = "  abc123  "
+
+    telemetry = TelemetryPayload(**valid_telemetry)
+
+    assert telemetry.event_id == "evt-123"
+    assert telemetry.state_version == 4
+    assert telemetry.state_hash == "abc123"
+
+
+def test_legacy_payload_without_recovery_fields_remains_valid(valid_telemetry):
+    telemetry = TelemetryPayload(**valid_telemetry)
+
+    assert telemetry.event_id is None
+    assert telemetry.state_version is None
+    assert telemetry.state_hash is None
+
+
+@pytest.mark.parametrize("bad_version", [-1, True, False])
+def test_invalid_state_version_rejected(valid_telemetry, bad_version):
+    valid_telemetry["state_version"] = bad_version
+
+    with pytest.raises(ValidationError):
+        TelemetryPayload(**valid_telemetry)
+
+
+@pytest.mark.parametrize("field", ["event_id", "state_hash"])
+def test_blank_optional_identifier_rejected(valid_telemetry, field):
+    valid_telemetry[field] = "   "
+
+    with pytest.raises(ValidationError):
+        TelemetryPayload(**valid_telemetry)

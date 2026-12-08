@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from math import sqrt
 
 from simulator.scenarios.execution_models import ConnectivityStatus
 from simulator.scenarios.manager import ScenarioManager
@@ -87,34 +88,47 @@ class ScenarioExecutionHandlers:
                 self.emit("JOURNEY_ENDED", reason="BATTERY_DEPLETED")
             return
 
-        remaining = sum(
+        total_route_distance = sum(
             calculate_distance(route[index], route[index + 1])
-            for index in range(self.route_segment_index, len(route) - 1)
+            for index in range(len(route) - 1)
         )
-
-        if remaining <= 0:
+        if total_route_distance <= 0:
             self._complete_journey()
             return
-
-        allowed_seconds = remaining / self.engine.config.driving_speed_kph * 3600
-        self.engine.advance(min(elapsed_seconds, allowed_seconds))
-
-        travelled = self.state.odometer_km - self.starting_odometer
-        progress = advance_route(
-            route,
-            0,
-            travelled,
-        )
-
-        self.route_segment_index = progress.segment_index
-        self.state.latitude = progress.latitude
-        self.state.longitude = progress.longitude
-
-        if progress.completed:
-            self._complete_journey()
-        elif self.state.operating_state != OperatingState.DRIVING:
-            self.manager.complete()
-            self.emit("JOURNEY_ENDED", reason="BATTERY_DEPLETED")
+        max_speed = self.engine.config.driving_speed_kph
+        accel_rate = max(4.0, max_speed * 0.15)
+        remaining_elapsed = elapsed_seconds
+        while remaining_elapsed > 1e-9:
+            travelled = self.state.odometer_km - self.starting_odometer
+            rem_distance = total_route_distance - travelled
+            if rem_distance <= 1e-6:
+                progress = advance_route(route, 0, total_route_distance)
+                self.route_segment_index = progress.segment_index
+                self.state.latitude = progress.latitude
+                self.state.longitude = progress.longitude
+                self._complete_journey()
+                return
+            t_accel = (
+                7200.0
+                * rem_distance
+                / (self.state.speed_kph + sqrt(self.state.speed_kph ** 2 + 7200.0 * accel_rate * rem_distance))
+            )
+            safe_seconds = min(t_accel, rem_distance / max_speed * 3600.0)
+            step_seconds = min(remaining_elapsed, safe_seconds)
+            self.engine.advance(step_seconds)
+            remaining_elapsed -= step_seconds
+            travelled = self.state.odometer_km - self.starting_odometer
+            progress = advance_route(route, 0, travelled)
+            self.route_segment_index = progress.segment_index
+            self.state.latitude = progress.latitude
+            self.state.longitude = progress.longitude
+            if progress.completed:
+                self._complete_journey()
+                return
+            if self.state.operating_state != OperatingState.DRIVING:
+                self.manager.complete()
+                self.emit("JOURNEY_ENDED", reason="BATTERY_DEPLETED")
+                return
 
     def _complete_journey(self) -> None:
         if self.state.operating_state == OperatingState.DRIVING:
