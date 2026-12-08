@@ -46,19 +46,35 @@ void fitMapCameraBounds({
   required EdgeInsets padding,
   required void Function(LatLng target, {double? zoom}) onSinglePoint,
 }) {
-  if (points.isEmpty) return;
+  final validPoints = points
+      .where(
+        (p) =>
+            p.latitude.isFinite &&
+            p.longitude.isFinite &&
+            p.latitude >= -85.05112878 &&
+            p.latitude <= 85.05112878 &&
+            p.longitude >= -180.0 &&
+            p.longitude <= 180.0,
+      )
+      .toList(growable: false);
+  if (validPoints.isEmpty) return;
 
-  final first = points.first;
-  final allIdentical = points.every(
+  final first = validPoints.first;
+  final allIdentical = validPoints.every(
     (p) => p.latitude == first.latitude && p.longitude == first.longitude,
   );
-  if (points.length == 1 || allIdentical) {
+  if (validPoints.length == 1 || allIdentical) {
     onSinglePoint(first, zoom: 15.0);
     return;
   }
 
   try {
-    final bounds = LatLngBounds.fromPoints(points);
+    final bounds = LatLngBounds.fromPoints(validPoints);
+    final size = mapController.camera.nonRotatedSize;
+    if (size.width <= padding.horizontal || size.height <= padding.vertical) {
+      onSinglePoint(bounds.center, zoom: 14.0);
+      return;
+    }
     mapController.fitCamera(
       CameraFit.bounds(
         bounds: bounds,
