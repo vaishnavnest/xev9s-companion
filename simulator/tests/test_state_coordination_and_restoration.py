@@ -3,7 +3,6 @@ from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from simulator.communication.message_handler import MQTTMessageHandler
 from simulator.scenarios.control_handler import ScenarioControlHandler
 from simulator.vehicle.backend_client import (
@@ -94,7 +93,7 @@ def test_restore_initializes_defaults_only_on_exact_404(tmp_path):
     state, coordinator, token = restore_and_normalize_state(
         vehicle_id="XEV9S000007",
         backend_client=client,
-        simulator_secret="secret-1234567890",
+        simulator_secret="test-test-test-test",  # gitleaks:allow
         state_dir=tmp_path,
     )
 
@@ -118,7 +117,7 @@ def test_restore_fails_safely_without_default_init(tmp_path, exc_cls):
         restore_and_normalize_state(
             vehicle_id="XEV9S000007",
             backend_client=client,
-            simulator_secret="secret-1234567890",
+            simulator_secret="test-test-test-test",  # gitleaks:allow
             state_dir=tmp_path,
         )
     client.put_vehicle_state.assert_not_called()
@@ -157,7 +156,7 @@ def test_restore_replays_newer_local_outbox_and_normalizes(tmp_path):
     state, _, _ = restore_and_normalize_state(
         vehicle_id="XEV9S000007",
         backend_client=client,
-        simulator_secret="secret-1234567890",
+        simulator_secret="test-test-test-test",  # gitleaks:allow
         state_dir=tmp_path,
     )
 
@@ -214,7 +213,7 @@ def test_restore_overwrites_stale_local_when_backend_version_is_newer(tmp_path):
     state, _, _ = restore_and_normalize_state(
         vehicle_id="XEV9S000007",
         backend_client=client,
-        simulator_secret="secret-1234567890",
+        simulator_secret="test-test-test-test",  # gitleaks:allow
         state_dir=tmp_path,
     )
 
@@ -248,7 +247,7 @@ def test_restore_overwrites_local_when_versions_equal_and_hashes_differ(tmp_path
     state, _, _ = restore_and_normalize_state(
         vehicle_id="XEV9S000007",
         backend_client=client,
-        simulator_secret="secret-1234567890",
+        simulator_secret="test-test-test-test",  # gitleaks:allow
         state_dir=tmp_path,
     )
 
@@ -282,7 +281,7 @@ def test_restore_skips_disk_write_when_versions_and_hashes_match(tmp_path):
         state, _, _ = restore_and_normalize_state(
             vehicle_id="XEV9S000007",
             backend_client=client,
-            simulator_secret="secret-1234567890",
+            simulator_secret="test-test-test-test",  # gitleaks:allow
             state_dir=tmp_path,
         )
 

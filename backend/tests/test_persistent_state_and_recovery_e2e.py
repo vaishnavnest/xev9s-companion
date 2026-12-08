@@ -32,7 +32,7 @@ def test_e2e_normal_restart_crashes_lost_ack_outages_and_recovery(monkeypatch, t
 
     state, coord, token = restore_and_normalize_state(
         "XEV9S000007", backend_client=backend_client,
-        simulator_secret="integration-test-secret-key-12345", state_dir=state_dir,
+        simulator_secret="test-test-test-test", state_dir=state_dir,  # gitleaks:allow
     )
     outbox = TelemetryOutbox(db_path)
     pub = TelemetryPublisher("XEV9S000007", outbox, sim_mqtt, min_retry_interval_seconds=0.0)
@@ -55,7 +55,7 @@ def test_e2e_normal_restart_crashes_lost_ack_outages_and_recovery(monkeypatch, t
 
     state2, _, _ = restore_and_normalize_state(
         "XEV9S000007", backend_client=backend_client,
-        simulator_secret="integration-test-secret-key-12345", state_dir=state_dir,
+        simulator_secret="test-test-test-test", state_dir=state_dir,  # gitleaks:allow
     )
     assert state2.operating_state == OperatingState.PARKED
     assert state2.battery_percentage == 77.5
@@ -146,7 +146,7 @@ def test_e2e_concurrency_legacy_invalid_inactive_and_outbox_errors(monkeypatch, 
     with pytest.raises(VehicleInactiveError):
         restore_and_normalize_state(
             "XEV9S000007", backend_client=backend_client,
-            simulator_secret="integration-test-secret-key-12345", state_dir=tmp_path,
+            simulator_secret="test-test-test-test", state_dir=tmp_path,  # gitleaks:allow
         )
 
     outbox = TelemetryOutbox(tmp_path / "err_outbox.db")

@@ -120,7 +120,7 @@ class InMemoryMQTTBridge:
 
 def build_e2e_env(monkeypatch, vehicle_id: str = "XEV9S000007"):
     """Wire FastAPI, in-memory MongoDB, MQTT bridge, and simulator BackendClient."""
-    monkeypatch.setenv("SIMULATOR_AUTH_SECRET", "integration-test-secret-key-12345")
+    monkeypatch.setenv("SIMULATOR_AUTH_SECRET", "test-test-test-test")  # gitleaks:allow
     vehicles = InMemoryCollection(unique_fields=("vehicle_id",))
     vehicles.insert_one({"vehicle_id": vehicle_id, "is_active": True})
     user_vehicles = InMemoryCollection()
