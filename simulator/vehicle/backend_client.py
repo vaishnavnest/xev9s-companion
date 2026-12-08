@@ -1,7 +1,7 @@
+import http.client
 import json
-import urllib.error
-import urllib.request
 from typing import Any
+from urllib.parse import urlsplit
 
 from simulator.vehicle.state_coordinator import ImmutableVehicleStateSnapshot
 
@@ -29,7 +29,14 @@ class BackendClient:
         normalized = base_url.strip().rstrip("/")
         if not normalized:
             raise ValueError("Backend base_url cannot be empty")
+        parsed = urlsplit(normalized)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise ValueError("Backend base_url must be a valid http or https URL")
         self.base_url = normalized
+        self._scheme = parsed.scheme
+        self._host = parsed.hostname
+        self._port = parsed.port
+        self._base_path = parsed.path.rstrip("/")
         self.timeout = timeout
 
     def _request_json(
@@ -39,31 +46,36 @@ class BackendClient:
         payload: dict[str, Any] | None = None,
         token: str | None = None,
     ) -> tuple[int, dict[str, Any]]:
-        url = f"{self.base_url}{path}"
+        full_path = f"{self._base_path}{path}"
         headers = {"Accept": "application/json"}
-        data: bytes | None = None
+        body_bytes: bytes | None = None
         if payload is not None:
-            data = json.dumps(payload).encode("utf-8")
+            body_bytes = json.dumps(payload).encode("utf-8")
             headers["Content-Type"] = "application/json"
         if token is not None:
             headers["Authorization"] = f"Bearer {token}"
 
-        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        conn_cls = (
+            http.client.HTTPSConnection
+            if self._scheme == "https"
+            else http.client.HTTPConnection
+        )
+        conn = conn_cls(self._host, self._port, timeout=self.timeout)
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                raw = resp.read().decode("utf-8")
-                return resp.status, json.loads(raw) if raw else {}
-        except urllib.error.HTTPError as exc:
-            raw = exc.read().decode("utf-8", errors="replace")
+            conn.request(method, full_path, body=body_bytes, headers=headers)
+            resp = conn.getresponse()
+            raw = resp.read().decode("utf-8", errors="replace")
             try:
                 body = json.loads(raw) if raw else {}
             except json.JSONDecodeError:
                 body = {"detail": raw}
-            return exc.code, body
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            return resp.status, body
+        except (http.client.HTTPException, TimeoutError, OSError) as exc:
             raise BackendUnavailableError(
                 f"Backend request {method} {path} failed: {exc}"
             ) from exc
+        finally:
+            conn.close()
 
     def authenticate(self, vehicle_id: str, simulator_secret: str) -> str:
         """Authenticate simulator and return a vehicle-scoped bearer token."""

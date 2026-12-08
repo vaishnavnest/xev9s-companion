@@ -93,17 +93,9 @@ def get_state_access_principal(
         raise unauthorized
 
     try:
-        unverified = jwt.decode(
-            credentials.credentials,
-            options={"verify_signature": False},
-        )
+        decode_simulator_token(credentials.credentials)
     except jwt.InvalidTokenError:
-        raise unauthorized
-
-    token_type = unverified.get("type") if isinstance(unverified, dict) else None
-    if token_type == "simulator":
-        return get_current_simulator(request, credentials)
-    if token_type == "access":
         user = get_current_user(request, credentials)
         return {"role": "user", "id": user["id"]}
-    raise unauthorized
+
+    return get_current_simulator(request, credentials)
