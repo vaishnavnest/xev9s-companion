@@ -35,10 +35,10 @@ def start_worker_metrics_server(port: int | None = None) -> None:
         logger.warning("Failed to start report worker metrics server on :%s: %s", target_port, exc)
 
 
-def observe_report_job(payload: dict[str, Any], fn: Callable[[], Any]) -> Any:
+def observe_report_job(payload: Any, fn: Callable[[], Any]) -> Any:
     """Execute a report job while recording duration and completed/failed counters."""
-    rtype = str(payload.get("report_type", "trip"))
-    fmt = str(payload.get("format", "pdf"))
+    rtype = str(payload.get("report_type", "trip")) if isinstance(payload, dict) else "unknown"
+    fmt = str(payload.get("format", "pdf")) if isinstance(payload, dict) else "unknown"
     t0 = time.perf_counter()
     try:
         res = fn()

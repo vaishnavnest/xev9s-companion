@@ -98,11 +98,14 @@ def register_metrics_and_otel(app: FastAPI) -> None:
 
 def record_telemetry_metrics(previous: dict[str, Any] | None, adjusted: Any, elapsed_s: float) -> None:
     """Record telemetry processing count, state-change, duration, and propagation SLI."""
-    op_state = str(getattr(adjusted.operating_state, "value", adjusted.operating_state))
+    raw_state = getattr(adjusted, "operating_state", "unknown")
+    op_state = str(getattr(raw_state, "value", raw_state))
     TELEMETRY_PROCESSED_TOTAL.labels(operating_state=op_state).inc()
     TELEMETRY_DURATION_SECONDS.observe(elapsed_s)
     if previous is None or previous.get("operating_state") != op_state:
         VEHICLE_STATE_CHANGES_TOTAL.labels(state=op_state).inc()
-    if adjusted.timestamp is not None:
-        delay = max(0.0, (datetime.now(UTC) - adjusted.timestamp).total_seconds())
+    ts = getattr(adjusted, "timestamp", None)
+    if isinstance(ts, datetime):
+        ts_utc = ts if ts.tzinfo else ts.replace(tzinfo=UTC)
+        delay = max(0.0, (datetime.now(UTC) - ts_utc).total_seconds())
         TELEMETRY_PROPAGATION_SECONDS.observe(delay)
