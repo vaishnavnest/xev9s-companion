@@ -41,17 +41,15 @@ class RealtimeConnectionChannels {
   }
 }
 
-/// Builds the authenticated vehicle WebSocket [Uri] for [vehicleId].
+/// Builds the vehicle WebSocket [Uri] for [vehicleId].
 Uri buildVehicleWebSocketUri({
   required String wsBaseUrl,
   required String vehicleId,
-  required String token,
 }) {
   final base = wsBaseUrl.endsWith('/')
       ? wsBaseUrl.substring(0, wsBaseUrl.length - 1)
       : wsBaseUrl;
-  return Uri.parse('$base/ws/vehicles/$vehicleId')
-      .replace(queryParameters: {'token': token, 'vehicleId': vehicleId});
+  return Uri.parse('$base/ws/vehicles/$vehicleId');
 }
 
 /// Cancels [subscription] and closes [channel] safely, ignoring close errors.

@@ -89,7 +89,6 @@ class WebSocketRealtimeService implements RealtimeService {
       final uri = buildVehicleWebSocketUri(
         wsBaseUrl: _wsBaseUrl,
         vehicleId: vid,
-        token: token,
       );
       final channel = _channelFactory(uri);
       _channel = channel;

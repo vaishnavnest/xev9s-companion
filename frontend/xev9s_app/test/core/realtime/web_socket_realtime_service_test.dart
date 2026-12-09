@@ -39,9 +39,12 @@ class FakeWebSocketSink implements WebSocketSink {
   bool isClosed = false;
   int? closeCode;
   String? closeReason;
+  final List<dynamic> sentMessages = [];
 
   @override
-  void add(dynamic data) {}
+  void add(dynamic data) {
+    sentMessages.add(data);
+  }
 
   @override
   void addError(Object error, [StackTrace? stackTrace]) {}
@@ -122,7 +125,7 @@ void main() {
       expect(WebSocketRealtimeService.calculateBackoff(10).inSeconds, 30);
     });
 
-    test('connects with token and vehicleId in query params and emits connected state', () async {
+    test('connects without token in query params, sends token as first message, and emits connected state', () async {
       final service = createService();
       addTearDown(service.dispose);
 
@@ -135,8 +138,12 @@ void main() {
       final state = await stateFuture;
       expect(state, RealtimeConnectionState.connected);
       expect(createdChannels.length, 1);
-      expect(createdChannels.first.uri.queryParameters['token'], 'mock_jwt_token_123');
-      expect(createdChannels.first.uri.queryParameters['vehicleId'], 'veh_9S0001');
+      expect(createdChannels.first.uri.path, '/ws/vehicles/veh_9S0001');
+      expect(createdChannels.first.uri.queryParameters, isEmpty);
+      expect(
+        createdChannels.first.fakeSink.sentMessages,
+        ['{"token":"mock_jwt_token_123"}'],
+      );
     });
 
     test('parses incoming JSON message and delivers RealtimeEvent', () async {
