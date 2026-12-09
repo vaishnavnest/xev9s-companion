@@ -1,0 +1,56 @@
+{
+  "uid": "xev9s-k8s-operations",
+  "title": "Dashboard 4 - Kubernetes Operations",
+  "tags": ["xev9s", "kubernetes"],
+  "timezone": "browser",
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Ready Pods (namespace: xev9s)",
+      "gridPos": { "h": 4, "w": 8, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(kube_pod_status_ready{namespace=\"xev9s\", condition=\"true\"})", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Total Container Restarts",
+      "gridPos": { "h": 4, "w": 8, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(kube_pod_container_status_restarts_total{namespace=\"xev9s\"})", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Available Deployments",
+      "gridPos": { "h": 4, "w": 8, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(kube_deployment_status_replicas_available{namespace=\"xev9s\"})", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Pod Availability & Restarts by Pod",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "kube_pod_status_ready{namespace=\"xev9s\", condition=\"true\"}", "legendFormat": "Ready: {{pod}}", "refId": "A" },
+        { "expr": "kube_pod_container_status_restarts_total{namespace=\"xev9s\"}", "legendFormat": "Restarts: {{pod}}", "refId": "B" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "CPU/Memory Requests & PVC Storage (xev9s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "kube_pod_container_resource_requests{namespace=\"xev9s\", resource=\"memory\"}", "legendFormat": "Mem Req: {{pod}}", "refId": "A" },
+        { "expr": "kube_persistentvolumeclaim_resource_requests_storage_bytes{namespace=\"xev9s\"}", "legendFormat": "PVC: {{persistentvolumeclaim}}", "refId": "B" }
+      ]
+    }
+  ]
+}

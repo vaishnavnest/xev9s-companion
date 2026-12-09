@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from backend.app.core.exceptions import InvalidCommandResponseError
+from backend.app.core.metrics import COMMAND_COMPLETION_SECONDS, REMOTE_COMMANDS_TOTAL
 from backend.app.repositories.command_repository import CommandRepository
 from backend.app.schemas.command import CommandStatus
 from backend.app.services.command_timeout_manager import CommandTimeoutManager
@@ -112,6 +113,14 @@ class CommandResponseService:
         )
 
         self.timeout_manager.cancel(command_id)
+        if updated:
+            REMOTE_COMMANDS_TOTAL.labels(
+                operation=str(command["operation"]), result=command_status.value
+            ).inc()
+            req_at = command.get("requested_at")
+            if isinstance(req_at, datetime):
+                req_utc = req_at if req_at.tzinfo else req_at.replace(tzinfo=UTC)
+                COMMAND_COMPLETION_SECONDS.observe(max(0.0, (completed_at - req_utc).total_seconds()))
 
         if updated and self.on_command_updated is not None:
             notification = {

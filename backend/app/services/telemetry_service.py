@@ -1,12 +1,11 @@
 import logging
+import time
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from backend.app.core.exceptions import (
-    VehicleAccessDeniedError,
-    VehicleNotActiveError,
-)
+from backend.app.core.exceptions import VehicleAccessDeniedError, VehicleNotActiveError
+from backend.app.core.metrics import record_telemetry_metrics
 from backend.app.repositories.connectivity_repository import ConnectivityStatus
 from backend.app.repositories.telemetry_repository import TelemetryRepository
 from backend.app.repositories.vehicle_repository import VehicleRepository
@@ -61,6 +60,7 @@ class TelemetryService:
 
     def ingest_telemetry_event(self, telemetry: TelemetryPayload) -> dict[str, Any]:
         """Persist telemetry idempotently and update latest vehicle state if newer."""
+        t0 = time.perf_counter()
         vehicle_id = telemetry.vehicle_id.strip()
         if not vehicle_id:
             raise ValueError("Vehicle identifier cannot be empty")
@@ -87,6 +87,7 @@ class TelemetryService:
 
         saved = self._process_connectivity(vehicle_id, saved)
         self._process_side_effects(vehicle_id, previous, adjusted)
+        record_telemetry_metrics(previous, adjusted, time.perf_counter() - t0)
         return {"telemetry": saved, "duplicate": False, "state_status": state_status}
 
     def _process_connectivity(self, vehicle_id: str, saved: dict) -> dict:

@@ -1,5 +1,10 @@
 import os
 
+from backend.app.core.logging_config import (
+    configure_logging,
+    register_correlation_middleware,
+)
+from backend.app.core.metrics import register_metrics_and_otel
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -14,7 +19,10 @@ async def add_security_headers(request: Request, call_next) -> Response:
 
 
 def configure_security_middleware(app: FastAPI) -> None:
-    """Register CORS and baseline security headers on the FastAPI app."""
+    """Register structured logging, correlation IDs, CORS, and security headers."""
+    configure_logging()
+    register_correlation_middleware(app)
+    register_metrics_and_otel(app)
     cors_raw = os.getenv("CORS_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080")
     app.add_middleware(
         CORSMiddleware,

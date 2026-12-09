@@ -1,0 +1,54 @@
+groups:
+  - name: xev9s-sre-alerts
+    rules:
+      - alert: BackendDown
+        expr: up{job="xev9s-backend"} == 0
+        for: 15s
+        labels:
+          severity: critical
+          service: xev9s-backend
+        annotations:
+          summary: "XEV 9S Backend is down"
+          description: "Prometheus cannot scrape xev9s-backend /metrics for 15s."
+
+      - alert: HighBackendErrorRate
+        expr: >
+          (sum(rate(http_errors_total{status=~"5.."}[1m])) / clamp_min(sum(rate(http_requests_total[1m])), 1)) > 0.05
+        for: 30s
+        labels:
+          severity: warning
+          service: xev9s-backend
+        annotations:
+          summary: "High 5xx error rate on XEV 9S Backend"
+          description: "5xx error rate exceeded 5% over the last 1m."
+
+      - alert: HighBackendReadLatency
+        expr: >
+          histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{method="GET"}[5m])) by (le)) > 0.5
+        for: 1m
+        labels:
+          severity: warning
+          service: xev9s-backend
+        annotations:
+          summary: "Backend read p95 latency > 500ms"
+          description: "GET p95 latency exceeded the 500ms SLO target."
+
+      - alert: SimulatorTelemetryStopped
+        expr: sum(up{job="xev9s-vehicle-simulator"}) == 0 or sum(increase(backend_telemetry_processed_total[1m])) == 0
+        for: 30s
+        labels:
+          severity: warning
+          service: xev9s-vehicle-simulator
+        annotations:
+          summary: "Vehicle simulator stopped generating telemetry"
+          description: "No telemetry messages generated in the last 1m."
+
+      - alert: ReportQueueBacklog
+        expr: aws_sqs_approximate_number_of_messages > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: xev9s-report-worker
+        annotations:
+          summary: "Pending SQS report jobs in queue"
+          description: "xev9s-report-queue has pending messages for > 1m."
