@@ -1,0 +1,41 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: xev9s-backend
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["backend:8000"]
+
+  - job_name: xev9s-vehicle-simulator
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["simulator:9101"]
+
+  - job_name: xev9s-report-worker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["report-worker:9102"]
+
+  - job_name: xev9s-sqs-exporter
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["sqs-exporter:9103"]
+
+  - job_name: xev9s-delivery-exporter
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["delivery-exporter:9104"]

@@ -1,0 +1,72 @@
+{
+  "uid": "xev9s-vehicle-simulator",
+  "title": "Dashboard 2 - Vehicle Simulator",
+  "tags": ["xev9s", "simulator"],
+  "timezone": "browser",
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Telemetry Generated (Total)",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "simulator_telemetry_generated_total", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Telemetry Processed by Backend",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(backend_telemetry_processed_total)", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Telemetry Propagation p95 (s)",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(telemetry_propagation_seconds_bucket[5m])) by (le))", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Simulator Errors",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "simulator_errors_total", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Telemetry Rate (Generated vs Processed)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "rate(simulator_telemetry_generated_total[1m])", "legendFormat": "Generated/s", "refId": "A" },
+        { "expr": "sum(rate(backend_telemetry_processed_total[1m]))", "legendFormat": "Processed/s", "refId": "B" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Vehicle State Changes & Remote Commands",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum by (state) (increase(backend_vehicle_state_changes_total[5m]))", "legendFormat": "State: {{state}}", "refId": "A" },
+        { "expr": "sum by (operation, result) (remote_commands_total)", "legendFormat": "Cmd {{operation}} ({{result}})", "refId": "B" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "logs",
+      "title": "Simulator Logs (Loki)",
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 12 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [{ "expr": "{service_name=\"xev9s-vehicle-simulator\"}", "refId": "A" }]
+    }
+  ]
+}

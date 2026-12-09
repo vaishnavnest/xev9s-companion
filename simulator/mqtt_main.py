@@ -13,6 +13,8 @@ from simulator.communication.mqtt_handlers import (
     publish_telemetry_and_events,
 )
 from simulator.communication.telemetry_publisher import TelemetryPublisher
+from simulator.logging_config import configure_simulator_logging
+from simulator.metrics import SIMULATOR_TELEMETRY_GENERATED_TOTAL, start_simulator_metrics_server
 from simulator.mqtt_cli import (
     DEFAULT_LATITUDE,
     DEFAULT_LONGITUDE,
@@ -73,15 +75,11 @@ def create_mqtt_simulator(
         state, state_manager, coordinator=coordinator, on_state_mutated=mutate_cb
     )
     sim_engine = engine if engine is not None else SimulationEngine(state, coordinator=coordinator)
-    stable_client_id = (
-        os.getenv("MQTT_CLIENT_ID", "").strip() or f"xev9s-simulator-{vehicle_id}"
-    )
+    stable_client_id = os.getenv("MQTT_CLIENT_ID", "").strip() or f"xev9s-simulator-{vehicle_id}"
     mqtt_client = MQTTClient(
-        vehicle_id=vehicle_id,
-        client_id=stable_client_id,
+        vehicle_id=vehicle_id, client_id=stable_client_id,
         message_callback=lambda topic, payload: handle_mqtt_command(
-            topic, payload, message_handler, mqtt_client,
-            sim_engine, scenario_control, telemetry_publisher,
+            topic, payload, message_handler, mqtt_client, sim_engine, scenario_control, telemetry_publisher,
         ),
         on_connected=lambda: on_mqtt_connected(mqtt_client),
     )
@@ -171,6 +169,7 @@ def run_mqtt_simulator(
                     pending_events.extend(events)
                 pending_scenario_events.extend(controller.drain_scenario_events())
                 telemetry_publisher.record_telemetry(telemetry)
+                SIMULATOR_TELEMETRY_GENERATED_TOTAL.inc()
                 if connectivity == ConnectivityStatus.ONLINE:
                     publish_telemetry_and_events(mqtt_client, telemetry, pending_events, pending_scenario_events or None, telemetry_publisher)
                 _persist()
@@ -188,7 +187,8 @@ def run_mqtt_simulator(
 def main(argv: list[str] | None = None) -> int:
     """Parse arguments and start the MQTT simulator."""
     args = parse_mqtt_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    configure_simulator_logging()
+    start_simulator_metrics_server()
     scenario = ScenarioType(args.scenario) if args.scenario else None
     run_mqtt_simulator(args.vehicle_id, args.telemetry_interval, scenario, **build_run_kwargs(args, scenario))
     return 0

@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from backend.app.communication.websocket_manager import WebSocketManager
+from backend.app.core.metrics import TRIPS_PROCESSED_TOTAL
 from backend.app.repositories.trip_repository import TripRepository
 from backend.app.repositories.vehicle_repository import VehicleRepository
 from backend.app.services.trip_lifecycle import TripLifecycleManager
@@ -22,6 +23,7 @@ def create_trip_notification_callback(
     """Create a thread-safe callback for trip.completed WebSocket broadcasts."""
 
     def notify(trip: dict[str, Any]) -> None:
+        TRIPS_PROCESSED_TOTAL.labels(event="completed").inc()
         ended_at = trip.get("ended_at")
         started_at = trip.get("started_at")
         timestamp_str = (

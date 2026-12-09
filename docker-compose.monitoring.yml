@@ -1,0 +1,107 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: xev9s-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infrastructure/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+    networks:
+      - xev9s-network
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    container_name: xev9s-alertmanager
+    restart: unless-stopped
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./infrastructure/monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    networks:
+      - xev9s-network
+
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: xev9s-loki
+    restart: unless-stopped
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./infrastructure/monitoring/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    networks:
+      - xev9s-network
+
+  promtail:
+    image: grafana/promtail:3.4.2
+    container_name: xev9s-promtail
+    restart: unless-stopped
+    volumes:
+      - ./infrastructure/monitoring/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command: ["-config.file=/etc/promtail/config.yml"]
+    depends_on:
+      - loki
+    networks:
+      - xev9s-network
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    container_name: xev9s-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin} # gitleaks:allow
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+    networks:
+      - xev9s-network
+
+  sqs-exporter:
+    image: python:3.13-slim
+    container_name: xev9s-sqs-exporter
+    restart: unless-stopped
+    ports:
+      - "9103:9103"
+    environment:
+      REPORT_QUEUE_URL: http://localstack:4566/000000000000/xev9s-report-queue
+    volumes:
+      - ./infrastructure/monitoring/exporters/sqs_exporter.py:/app/sqs_exporter.py:ro
+    command: ["python", "/app/sqs_exporter.py"]
+    networks:
+      - xev9s-network
+
+  delivery-exporter:
+    image: python:3.13-slim
+    container_name: xev9s-delivery-exporter
+    restart: unless-stopped
+    ports:
+      - "9104:9104"
+    environment:
+      DELIVERY_REPORTS_DIR: /reports
+    volumes:
+      - ./infrastructure/monitoring/exporters/delivery_exporter.py:/app/delivery_exporter.py:ro
+      - ./:/reports:ro
+    command: ["python", "/app/delivery_exporter.py"]
+    networks:
+      - xev9s-network
+
+volumes:
+  prometheus_data:
+  loki_data:
+  grafana_data:

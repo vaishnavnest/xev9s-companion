@@ -1,0 +1,65 @@
+{
+  "uid": "xev9s-delivery-release",
+  "title": "Dashboard 5 - Delivery and Release Health",
+  "tags": ["xev9s", "ci-cd", "release"],
+  "timezone": "browser",
+  "refresh": "15s",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Latest Deployment Outcome",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "cd_deployment_outcome", "legendFormat": "{{version}} ({{environment}})", "refId": "A" }],
+      "fieldConfig": { "defaults": { "mappings": [{ "type": "value", "options": { "0": { "text": "FAILED", "color": "red" }, "1": { "text": "SUCCESS", "color": "green" } } }] } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Deployment Duration (s)",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "cd_deployment_duration_seconds", "legendFormat": "{{version}}", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Rollback Count",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(cd_rollback_count)", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Failed Deployment Checks",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(cd_failed_checks_count)", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Deployment Outcomes & Duration Trend",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "cd_deployment_outcome", "legendFormat": "Outcome: {{version}}", "refId": "A" },
+        { "expr": "cd_deployment_duration_seconds", "legendFormat": "Duration(s): {{version}}", "refId": "B" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "CI Build Result & Duration",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "ci_build_result", "legendFormat": "Build Result ({{ref}})", "refId": "A" },
+        { "expr": "ci_build_duration_seconds", "legendFormat": "Build Duration ({{ref}})", "refId": "B" }
+      ]
+    }
+  ]
+}

@@ -18,12 +18,11 @@ from botocore.exceptions import BotoCoreError, ClientError
 from pymongo import MongoClient, ReturnDocument
 from pymongo.errors import PyMongoError
 
+from logging_config import configure_worker_logging
+from metrics import observe_report_job, start_worker_metrics_server
 from processor import process_report_job
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] [report-worker] %(message)s",
-)
+configure_worker_logging()
 logger = logging.getLogger("report-worker")
 
 WORKER_MODE = os.getenv("WORKER_MODE", "aws").lower().strip()
@@ -84,7 +83,7 @@ def poll_once(sqs_client: Any, s3_client: Any, database: Any) -> int:
         receipt_handle = message["ReceiptHandle"]
         try:
             payload = json.loads(message["Body"])
-            process_report_job(payload, database, s3_client=s3_client, bucket_name=REPORT_BUCKET_NAME)
+            observe_report_job(payload, lambda: process_report_job(payload, database, s3_client=s3_client, bucket_name=REPORT_BUCKET_NAME))
             sqs_client.delete_message(QueueUrl=REPORT_QUEUE_URL, ReceiptHandle=receipt_handle)
             processed += 1
         except _JOB_ERRORS as exc:
@@ -147,7 +146,7 @@ def poll_local_once(database: Any, local_dir: str = LOCAL_REPORTS_DIR) -> int:
         if job is None:
             break
         try:
-            process_report_job(job, database, local_dir=local_dir)
+            observe_report_job(job, lambda: process_report_job(job, database, local_dir=local_dir))
             processed += 1
         except _NON_RETRYABLE_ERRORS as exc:
             logger.warning("Local report job %s failed permanently: %s", job.get("report_id"), exc)
@@ -165,6 +164,7 @@ def main() -> None:
     _stop_event.clear()
     signal.signal(signal.SIGINT, handle_shutdown)
     signal.signal(signal.SIGTERM, handle_shutdown)
+    start_worker_metrics_server()
     logger.info("Starting XEV 9S Report Worker (mode=%s)", WORKER_MODE)
 
     mongo_client = MongoClient(MONGODB_URI, serverSelectionTimeoutMS=5000, tz_aware=True)

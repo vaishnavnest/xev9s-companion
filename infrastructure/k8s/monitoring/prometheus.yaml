@@ -1,0 +1,113 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: xev9s
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 5s
+      evaluation_interval: 5s
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: ["alertmanager:9093"]
+    rule_files:
+      - /etc/prometheus/alerts.yml
+    scrape_configs:
+      - job_name: xev9s-backend
+        static_configs:
+          - targets: ["backend:8000"]
+      - job_name: xev9s-vehicle-simulator
+        static_configs:
+          - targets: ["simulator:9101"]
+      - job_name: xev9s-report-worker
+        static_configs:
+          - targets: ["report-worker:9102"]
+      - job_name: kube-state-metrics
+        static_configs:
+          - targets: ["kube-state-metrics:8080"]
+  alerts.yml: |
+    groups:
+      - name: xev9s-k8s-alerts
+        rules:
+          - alert: BackendDown
+            expr: up{job="xev9s-backend"} == 0
+            for: 15s
+            labels:
+              severity: critical
+              service: xev9s-backend
+            annotations:
+              summary: "XEV 9S Backend is down in Kubernetes"
+          - alert: PodNotReady
+            expr: kube_pod_status_ready{namespace="xev9s", condition="true"} == 0
+            for: 30s
+            labels:
+              severity: warning
+            annotations:
+              summary: "Pod in namespace xev9s is NotReady"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: xev9s
+spec:
+  selector:
+    app: prometheus
+  ports:
+    - name: http
+      port: 9090
+      targetPort: 9090
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: xev9s
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus
+  template:
+    metadata:
+      labels:
+        app: prometheus
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.2.1
+          args:
+            - "--config.file=/etc/prometheus/prometheus.yml"
+            - "--storage.tsdb.path=/prometheus"
+          ports:
+            - containerPort: 9090
+              name: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+            - name: data
+              mountPath: /prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus-config
+        - name: data
+          emptyDir: {}

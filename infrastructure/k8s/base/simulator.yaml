@@ -72,6 +72,10 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: sim-state
+              mountPath: /app/simulator/.state
       volumes:
         - name: tmp
+          emptyDir: {}
+        - name: sim-state
           emptyDir: {}

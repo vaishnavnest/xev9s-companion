@@ -1,0 +1,38 @@
+{
+  "started_at_utc": "2026-12-09T04:28:20Z",
+  "observation_duration_seconds": 60,
+  "workload": {
+    "read_requests": 87,
+    "commands_sent": 3,
+    "commands_succeeded": 2,
+    "reports_submitted": 2,
+    "reports_completed": 2
+  },
+  "slis": {
+    "api_availability_percent": {
+      "value": 100.0,
+      "target": ">= 99.0%",
+      "passed": true
+    },
+    "api_read_p95_ms": {
+      "value": 56.0,
+      "target": "< 500 ms",
+      "passed": true
+    },
+    "telemetry_propagation_p95_s": {
+      "value": 0.0469,
+      "target": "< 3.0 s",
+      "passed": true
+    },
+    "command_completion_p95_s": {
+      "value": 0.0095,
+      "target": "< 3.0 s",
+      "passed": true
+    },
+    "report_completion_rate_percent": {
+      "value": 100.0,
+      "target": "100%",
+      "passed": true
+    }
+  }
+}

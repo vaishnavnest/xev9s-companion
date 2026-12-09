@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from backend.app.core.dependencies import get_current_user
+from backend.app.core.metrics import REPORTS_SUBMITTED_TOTAL
 from backend.app.core.exceptions import (
     ReportDispatchError,
     ReportNotFoundError,
@@ -76,7 +77,11 @@ def create_report(
     """Request asynchronous generation of a PDF or CSV trip/energy report."""
     service = get_report_service(request)
     try:
-        return service.create_report(user_id=current_user["id"], request=payload)
+        report = service.create_report(user_id=current_user["id"], request=payload)
+        REPORTS_SUBMITTED_TOTAL.labels(
+            report_type=payload.report_type.value, format=payload.format.value
+        ).inc()
+        return report
     except (
         VehicleAccessDeniedError,
         VehicleNotActiveError,
