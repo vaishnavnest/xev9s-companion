@@ -1,7 +1,6 @@
 from typing import Annotated
 
 from backend.app.core.dependencies import get_current_user
-from backend.app.core.metrics import REPORTS_SUBMITTED_TOTAL
 from backend.app.core.exceptions import (
     ReportDispatchError,
     ReportNotFoundError,
@@ -9,6 +8,7 @@ from backend.app.core.exceptions import (
     VehicleAccessDeniedError,
     VehicleNotActiveError,
 )
+from backend.app.core.metrics import REPORTS_SUBMITTED_TOTAL
 from backend.app.repositories.report_repository import ReportRepository
 from backend.app.repositories.vehicle_repository import VehicleRepository
 from backend.app.schemas.report import (

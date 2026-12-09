@@ -14,7 +14,10 @@ from simulator.communication.mqtt_handlers import (
 )
 from simulator.communication.telemetry_publisher import TelemetryPublisher
 from simulator.logging_config import configure_simulator_logging
-from simulator.metrics import SIMULATOR_TELEMETRY_GENERATED_TOTAL, start_simulator_metrics_server
+from simulator.metrics import (
+    SIMULATOR_TELEMETRY_GENERATED_TOTAL,
+    start_simulator_metrics_server,
+)
 from simulator.mqtt_cli import (
     DEFAULT_LATITUDE,
     DEFAULT_LONGITUDE,
@@ -141,8 +144,7 @@ def run_mqtt_simulator(
             initial_battery_percentage=initial_battery_percentage, charging_target_percentage=charging_target_percentage,
             battery_alert_threshold=battery_alert_threshold, remote_operation=remote_operation,
             initial_lock_state=initial_lock_state, loop_route=loop_route,
-        )
-        if scenario is not None else None
+        ) if scenario is not None else None
     )
     controller.executor = executor
     initial_update = None

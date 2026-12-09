@@ -29,9 +29,7 @@ WORKER_MODE = os.getenv("WORKER_MODE", "aws").lower().strip()
 LOCAL_REPORTS_DIR = os.getenv("LOCAL_REPORTS_DIR", "/data/reports")
 AWS_ENDPOINT_URL = os.getenv("AWS_ENDPOINT_URL", "http://localstack:4566")
 AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
-REPORT_QUEUE_URL = os.getenv(
-    "REPORT_QUEUE_URL", "http://localstack:4566/000000000000/xev9s-report-queue"
-)
+REPORT_QUEUE_URL = os.getenv("REPORT_QUEUE_URL", "http://localstack:4566/000000000000/xev9s-report-queue")
 REPORT_BUCKET_NAME = os.getenv("REPORT_BUCKET_NAME", "xev9s-reports")
 MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://mongodb:27017")
 MONGODB_DATABASE = os.getenv("MONGODB_DATABASE", "Xev9s_db")
@@ -83,7 +81,10 @@ def poll_once(sqs_client: Any, s3_client: Any, database: Any) -> int:
         receipt_handle = message["ReceiptHandle"]
         try:
             payload = json.loads(message["Body"])
-            observe_report_job(payload, lambda: process_report_job(payload, database, s3_client=s3_client, bucket_name=REPORT_BUCKET_NAME))
+            observe_report_job(
+                payload,
+                lambda p=payload: process_report_job(p, database, s3_client=s3_client, bucket_name=REPORT_BUCKET_NAME),
+            )
             sqs_client.delete_message(QueueUrl=REPORT_QUEUE_URL, ReceiptHandle=receipt_handle)
             processed += 1
         except _JOB_ERRORS as exc:
@@ -146,7 +147,7 @@ def poll_local_once(database: Any, local_dir: str = LOCAL_REPORTS_DIR) -> int:
         if job is None:
             break
         try:
-            observe_report_job(job, lambda: process_report_job(job, database, local_dir=local_dir))
+            observe_report_job(job, lambda j=job: process_report_job(j, database, local_dir=local_dir))
             processed += 1
         except _NON_RETRYABLE_ERRORS as exc:
             logger.warning("Local report job %s failed permanently: %s", job.get("report_id"), exc)

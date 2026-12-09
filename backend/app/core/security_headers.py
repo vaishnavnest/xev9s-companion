@@ -1,6 +1,9 @@
 import os
 
-from backend.app.core.logging_config import configure_logging, register_correlation_middleware
+from backend.app.core.logging_config import (
+    configure_logging,
+    register_correlation_middleware,
+)
 from backend.app.core.metrics import register_metrics_and_otel
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
