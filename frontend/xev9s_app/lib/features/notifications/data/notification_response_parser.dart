@@ -39,30 +39,23 @@ Map<String, dynamic> buildNotificationListQuery({
 
 /// Parses a paginated notifications response into a [PagedResult].
 PagedResult<AppNotification> parseNotificationListResult(Object? json) {
-  List<dynamic> rawItems;
-  Pagination? pagination;
-
-  if (json is List) {
-    rawItems = json;
-  } else if (json is Map<String, dynamic>) {
-    final listField = json['notifications'] ?? json['items'] ?? json['data'];
-    if (listField is! List) {
-      throw const FormatException(
-        'Expected notifications/items list in paginated response',
-      );
-    }
-    rawItems = listField;
-    final rawPagination = json['pagination'];
-    if (rawPagination is Map<String, dynamic>) {
-      pagination = _parsePagination(rawPagination);
-    }
-  } else {
+  if (json is! Map<String, dynamic>) {
     throw FormatException(
-      'Expected JSON map or list for notifications, got ${json.runtimeType}',
+      'Expected JSON map for notifications, got ${json.runtimeType}',
     );
   }
+  final listField = json['notifications'];
+  if (listField is! List) {
+    throw const FormatException(
+      'Expected notifications list in paginated response',
+    );
+  }
+  final rawPagination = json['pagination'];
+  final pagination = rawPagination is Map<String, dynamic>
+      ? _parsePagination(rawPagination)
+      : null;
 
-  final items = rawItems.map(parseNotificationObject).toList(growable: false);
+  final items = listField.map(parseNotificationObject).toList(growable: false);
   return PagedResult<AppNotification>(items: items, pagination: pagination);
 }
 
@@ -77,16 +70,15 @@ AppNotification parseNotificationObject(Object? json) {
 /// Parses a non-negative integer count field from a JSON map.
 int parseNotificationCount(
   Object? json, {
-  required String camelKey,
-  required String snakeKey,
+  required String key,
   required String contextName,
 }) {
   if (json is! Map<String, dynamic>) {
     throw FormatException('Expected JSON map for $contextName');
   }
-  final count = json[camelKey] ?? json[snakeKey];
+  final count = json[key];
   if (count is! num) {
-    throw FormatException('Missing $camelKey field');
+    throw FormatException('Missing $key field');
   }
   return count.toInt().clamp(0, 1 << 30);
 }
@@ -95,11 +87,9 @@ Pagination _parsePagination(Map<String, dynamic> json) {
   return Pagination(
     page: (json['page'] as num?)?.toInt() ?? 1,
     pageSize:
-        ((json['pageSize'] ?? json['page_size']) as num?)?.toInt() ??
+        (json['page_size'] as num?)?.toInt() ??
         AppConstants.notificationsPageSize,
-    totalItems:
-        ((json['totalItems'] ?? json['total_items']) as num?)?.toInt() ?? 0,
-    totalPages:
-        ((json['totalPages'] ?? json['total_pages']) as num?)?.toInt() ?? 1,
+    totalItems: (json['total_items'] as num?)?.toInt() ?? 0,
+    totalPages: (json['total_pages'] as num?)?.toInt() ?? 1,
   );
 }

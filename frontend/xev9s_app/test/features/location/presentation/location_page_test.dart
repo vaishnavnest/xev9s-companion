@@ -300,13 +300,13 @@ void main() {
           vehicleId: 'veh_9S0001',
           timestamp: newTime,
           rawData: {
-            'vehicleId': 'veh_9S0001',
+            'vehicle_id': 'veh_9S0001',
             'latitude': 12.9735,
             'longitude': 77.5975,
             'description': 'Residency Road, Bengaluru',
-            'vehicleState': 'DRIVING',
-            'reportedAt': newTime.toIso8601String(),
-            'isCurrent': true,
+            'operating_state': 'DRIVING',
+            'timestamp': newTime.toIso8601String(),
+            'is_current': true,
           },
         ),
       );

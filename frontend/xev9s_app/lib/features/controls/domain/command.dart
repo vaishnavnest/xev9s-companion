@@ -12,10 +12,8 @@ class CommandResultingState extends Equatable {
   final PreconditioningState? preconditioningState;
 
   factory CommandResultingState.fromJson(Map<String, dynamic> json) {
-    final rawLock = (json['lockState'] ?? json['lock_state']) as String?;
-    final rawPrecon =
-        (json['preconditioningState'] ?? json['preconditioning_state'])
-            as String?;
+    final rawLock = json['lock_state'] as String?;
+    final rawPrecon = json['preconditioning_state'] as String?;
     return CommandResultingState(
       lockState: rawLock != null ? LockState.fromString(rawLock) : null,
       preconditioningState: rawPrecon != null
@@ -26,9 +24,9 @@ class CommandResultingState extends Equatable {
 
   Map<String, dynamic> toJson() {
     return {
-      if (lockState != null) 'lockState': lockState!.wireValue,
+      if (lockState != null) 'lock_state': lockState!.wireValue,
       if (preconditioningState != null)
-        'preconditioningState': preconditioningState!.wireValue,
+        'preconditioning_state': preconditioningState!.wireValue,
     };
   }
 
@@ -58,24 +56,23 @@ class Command extends Equatable {
   final String? failureReason;
   final CommandResultingState? resultingState;
 
-  /// Tolerant JSON deserialization supporting both OpenAPI camelCase and
-  /// FastAPI backend snake_case payloads.
-  /// Throws [FormatException] ONLY if required fields (commandId, vehicleId,
-  /// commandType/operation, status, requestedAt) are missing or invalid dates.
+  /// JSON deserialization for backend snake_case payloads.
+  /// Throws [FormatException] ONLY if required fields (command_id, vehicle_id,
+  /// operation, status, requested_at) are missing or invalid dates.
   factory Command.fromJson(Map<String, dynamic> json) {
-    final rawCommandId = json['commandId'] ?? json['command_id'];
+    final rawCommandId = json['command_id'];
     if (rawCommandId is! String || rawCommandId.trim().isEmpty) {
-      throw const FormatException('Missing or invalid commandId');
+      throw const FormatException('Missing or invalid command_id');
     }
 
-    final rawVehicleId = json['vehicleId'] ?? json['vehicle_id'];
+    final rawVehicleId = json['vehicle_id'];
     if (rawVehicleId is! String || rawVehicleId.trim().isEmpty) {
-      throw const FormatException('Missing or invalid vehicleId');
+      throw const FormatException('Missing or invalid vehicle_id');
     }
 
-    final rawCommandType = json['commandType'] ?? json['operation'];
+    final rawCommandType = json['operation'];
     if (rawCommandType == null) {
-      throw const FormatException('Missing commandType');
+      throw const FormatException('Missing operation');
     }
     final commandType = CommandType.fromApi(rawCommandType as String?);
 
@@ -84,26 +81,25 @@ class Command extends Equatable {
     }
     final status = CommandStatus.fromApi(json['status'] as String?);
 
-    final rawRequestedAt = json['requestedAt'] ?? json['requested_at'];
+    final rawRequestedAt = json['requested_at'];
     if (rawRequestedAt is! String) {
-      throw const FormatException('Missing or invalid requestedAt');
+      throw const FormatException('Missing or invalid requested_at');
     }
     final requestedAt = DateTime.tryParse(rawRequestedAt);
     if (requestedAt == null) {
-      throw const FormatException('Invalid requestedAt timestamp');
+      throw const FormatException('Invalid requested_at timestamp');
     }
 
     DateTime? completedAt;
-    final rawCompletedAt = json['completedAt'] ?? json['completed_at'];
+    final rawCompletedAt = json['completed_at'];
     if (rawCompletedAt is String) {
       completedAt = DateTime.tryParse(rawCompletedAt);
     }
 
-    final failureReason =
-        (json['failureReason'] ?? json['failure_reason']) as String?;
+    final failureReason = json['failure_reason'] as String?;
 
     CommandResultingState? resultingState;
-    final rawResultingState = json['resultingState'] ?? json['resulting_state'];
+    final rawResultingState = json['resulting_state'];
     if (rawResultingState is Map<String, dynamic>) {
       resultingState = CommandResultingState.fromJson(rawResultingState);
     }
@@ -122,14 +118,14 @@ class Command extends Equatable {
 
   Map<String, dynamic> toJson() {
     return {
-      'commandId': commandId,
-      'vehicleId': vehicleId,
-      'commandType': commandType.toApi(),
+      'command_id': commandId,
+      'vehicle_id': vehicleId,
+      'operation': commandType.toApi(),
       'status': status.toApi(),
-      'requestedAt': requestedAt.toIso8601String(),
-      if (completedAt != null) 'completedAt': completedAt!.toIso8601String(),
-      if (failureReason != null) 'failureReason': failureReason,
-      if (resultingState != null) 'resultingState': resultingState!.toJson(),
+      'requested_at': requestedAt.toIso8601String(),
+      if (completedAt != null) 'completed_at': completedAt!.toIso8601String(),
+      if (failureReason != null) 'failure_reason': failureReason,
+      if (resultingState != null) 'resulting_state': resultingState!.toJson(),
     };
   }
 

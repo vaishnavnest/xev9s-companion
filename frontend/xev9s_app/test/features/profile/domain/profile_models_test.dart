@@ -97,11 +97,9 @@ void main() {
         'createdAt': '2026-01-15T08:30:00.000Z',
         'vehicles': [
           {
-            'vehicleId': 'v1',
-            'name': 'Car 1',
+            'vehicle_id': 'v1',
             'model': 'XEV 9S',
-            'identifier': 'VIN1',
-            'associationStatus': 'ASSOCIATED',
+            'association_status': 'ASSOCIATED',
           },
         ],
       });

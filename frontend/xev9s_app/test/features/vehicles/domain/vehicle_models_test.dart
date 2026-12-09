@@ -28,11 +28,10 @@ void main() {
   group('VehicleSummary', () {
     test('fromJson parses complete valid JSON with connectivity', () {
       final json = {
-        'vehicleId': 'veh_9S0001',
+        'vehicle_id': 'veh_9S0001',
         'model': 'XEV 9S Performance AWD',
-        'identifier': 'XEV9S-2026-0001',
-        'associationStatus': 'ASSOCIATED',
-        'connectivity': 'ONLINE',
+        'association_status': 'ASSOCIATED',
+        'connectivity_status': 'ONLINE',
       };
 
       final vehicle = VehicleSummary.fromJson(json);
@@ -40,7 +39,7 @@ void main() {
       expect(vehicle.vehicleId, equals('veh_9S0001'));
       expect(vehicle.displayName, equals('XEV 9S Performance AWD'));
       expect(vehicle.model, equals('XEV 9S Performance AWD'));
-      expect(vehicle.identifier, equals('XEV9S-2026-0001'));
+      expect(vehicle.identifier, equals('veh_9S0001'));
       expect(vehicle.associationStatus, equals(AssociationStatus.associated));
       expect(vehicle.connectivity, equals(VehicleConnectivity.online));
       expect(vehicle.isAssociated, isTrue);
@@ -62,11 +61,9 @@ void main() {
 
     test('fromJson handles optional connectivity field when absent', () {
       final json = {
-        'vehicleId': 'veh_9S0002',
-        'name': 'Pending Car',
+        'vehicle_id': 'veh_9S0002',
         'model': 'XEV 9S Base',
-        'identifier': 'XEV9S-2026-0002',
-        'associationStatus': 'PENDING',
+        'association_status': 'PENDING',
       };
 
       final vehicle = VehicleSummary.fromJson(json);
@@ -80,37 +77,22 @@ void main() {
     test('fromJson throws FormatException on missing required fields', () {
       expect(
         () => VehicleSummary.fromJson({
-          'name': 'Test',
           'model': 'Model',
-          'identifier': 'ID',
-          'associationStatus': 'ASSOCIATED',
+          'association_status': 'ASSOCIATED',
         }),
         throwsA(isA<FormatException>()),
       );
       expect(
         () => VehicleSummary.fromJson({
-          'vehicleId': 'v1',
-          'name': 'Test',
-          'identifier': 'ID',
-          'associationStatus': 'ASSOCIATED',
+          'vehicle_id': 'v1',
+          'association_status': 'ASSOCIATED',
         }),
         throwsA(isA<FormatException>()),
       );
       expect(
         () => VehicleSummary.fromJson({
-          'vehicleId': 'v1',
-          'name': 'Test',
+          'vehicle_id': 'v1',
           'model': 'Model',
-          'associationStatus': 'ASSOCIATED',
-        }),
-        throwsA(isA<FormatException>()),
-      );
-      expect(
-        () => VehicleSummary.fromJson({
-          'vehicleId': 'v1',
-          'name': 'Test',
-          'model': 'Model',
-          'identifier': 'ID',
         }),
         throwsA(isA<FormatException>()),
       );

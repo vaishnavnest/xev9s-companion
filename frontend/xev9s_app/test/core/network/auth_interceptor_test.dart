@@ -131,11 +131,11 @@ void main() {
           return TestAdapter.json({
             'success': true,
             'data': {
-              'accessToken': 'refreshed_access_token',
-              'refreshToken': 'refreshed_refresh_token',
-              'tokenType': 'Bearer',
-              'expiresIn': 900,
-              'user': {'userId': 'usr_1', 'name': 'Test', 'email': 't@example.com'},
+              'access_token': 'refreshed_access_token',
+              'refresh_token': 'refreshed_refresh_token',
+              'token_type': 'Bearer',
+              'expires_in': 900,
+              'user': {'id': 'usr_1', 'full_name': 'Test', 'email': 't@example.com'},
             },
           });
         }
@@ -193,8 +193,8 @@ void main() {
           return TestAdapter.json({
             'success': true,
             'data': {
-              'accessToken': 'new_token_still_rejected',
-              'refreshToken': 'new_refresh',
+              'access_token': 'new_token_still_rejected',
+              'refresh_token': 'new_refresh',
             },
           });
         }

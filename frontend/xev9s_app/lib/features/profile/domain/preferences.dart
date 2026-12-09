@@ -40,7 +40,7 @@ class NotificationPreferences extends Equatable {
   factory NotificationPreferences.fromJson(Map<String, dynamic>? json) {
     if (json == null) return NotificationPreferences.defaults();
 
-    final rawTypes = json['enabledTypes'] ?? json['enabled_types'];
+    final rawTypes = json['enabledTypes'];
     final Set<NotificationType> parsedTypes;
     if (rawTypes is List) {
       parsedTypes = rawTypes
@@ -53,9 +53,7 @@ class NotificationPreferences extends Equatable {
       parsedTypes = Set<NotificationType>.from(allTypes);
     }
 
-    final rawThreshold =
-        json['lowBatteryThresholdPercent'] ??
-        json['low_battery_threshold_percent'];
+    final rawThreshold = json['lowBatteryThresholdPercent'];
     final int threshold;
     if (rawThreshold is num) {
       threshold = rawThreshold.round().clamp(

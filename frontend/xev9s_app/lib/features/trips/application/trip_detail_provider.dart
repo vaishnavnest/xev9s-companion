@@ -65,8 +65,7 @@ class TripDetailNotifier extends AsyncNotifier<TripDetailState> {
       next.whenData((event) {
         if (event.type != RealtimeEventType.tripCompleted) return;
         if (event.vehicleId != arg.vehicleId) return;
-        final eventTripId =
-            (event.rawData?['trip_id'] ?? event.rawData?['tripId']) as String?;
+        final eventTripId = event.rawData?['trip_id'] as String?;
         if (eventTripId == null || eventTripId == arg.tripId) {
           refresh();
         }

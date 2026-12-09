@@ -68,7 +68,7 @@ Future<RefreshResult> executeTokenRefresh({
   try {
     final response = await refreshDio.post<Map<String, dynamic>>(
       refreshEndpoint,
-      data: {'refresh_token': refreshToken, 'refreshToken': refreshToken},
+      data: {'refresh_token': refreshToken},
     );
 
     final respBody = response.data;
@@ -78,10 +78,8 @@ Future<RefreshResult> executeTokenRefresh({
               respBody['data'] is Map<String, dynamic>)
           ? respBody['data'] as Map<String, dynamic>
           : respBody;
-      final newAccessToken =
-          (map['access_token'] ?? map['accessToken']) as String?;
-      final newRefreshToken =
-          (map['refresh_token'] ?? map['refreshToken']) as String?;
+      final newAccessToken = map['access_token'] as String?;
+      final newRefreshToken = map['refresh_token'] as String?;
 
       if (newAccessToken != null && newRefreshToken != null) {
         await tokenStorage.saveTokens(

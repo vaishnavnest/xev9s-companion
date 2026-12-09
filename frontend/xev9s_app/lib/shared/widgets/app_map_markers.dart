@@ -6,6 +6,13 @@ import '../../core/config/app_config.dart';
 import 'app_map_camera.dart';
 import 'app_map_controller.dart';
 
+class _Epsg3857NoRepeat extends Epsg3857 {
+  const _Epsg3857NoRepeat();
+
+  @override
+  bool get replicatesWorldLongitude => false;
+}
+
 /// Core [FlutterMap] canvas configured with OpenStreetMap tiles, optional
 /// route polyline, and interactive/static markers.
 class AppMapCanvas extends StatelessWidget {
@@ -36,10 +43,20 @@ class AppMapCanvas extends StatelessWidget {
     return FlutterMap(
       mapController: mapController,
       options: MapOptions(
-        initialCenter: center,
+        crs: const _Epsg3857NoRepeat(),
+        initialCenter: LatLng(
+          center.latitude.clamp(-85.05112878, 85.05112878),
+          center.longitude.clamp(-180.0, 180.0),
+        ),
         initialZoom: zoom.clamp(appMapMinZoom, appMapMaxZoom),
         minZoom: appMapMinZoom,
         maxZoom: appMapMaxZoom,
+        cameraConstraint: CameraConstraint.contain(
+          bounds: LatLngBounds(
+            const LatLng(-85.05112878, -180.0),
+            const LatLng(85.05112878, 180.0),
+          ),
+        ),
         interactionOptions: InteractionOptions(
           flags: interactive ? InteractiveFlag.all : InteractiveFlag.none,
         ),
@@ -61,7 +78,7 @@ class AppMapCanvas extends StatelessWidget {
             );
           },
         ),
-        if (polyline.isNotEmpty)
+        if (polyline.length >= 2)
           PolylineLayer(
             polylines: [
               Polyline(

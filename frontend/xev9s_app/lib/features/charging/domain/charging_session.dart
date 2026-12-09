@@ -46,13 +46,11 @@ class ChargingSession extends Equatable {
   bool get isInterrupted => status == ChargingState.interrupted;
 
   factory ChargingSession.fromJson(Map<String, dynamic> json) {
-    final sessionId =
-        (json['sessionId'] ?? json['session_id']) as String? ?? '';
-    final vehicleId =
-        (json['vehicleId'] ?? json['vehicle_id']) as String? ?? '';
+    final sessionId = json['session_id'] as String? ?? '';
+    final vehicleId = json['vehicle_id'] as String? ?? '';
 
     DateTime startedAt;
-    final startStr = (json['startedAt'] ?? json['started_at']) as String?;
+    final startStr = json['started_at'] as String?;
     if (startStr != null) {
       startedAt = DateTime.tryParse(startStr) ?? DateTime.now();
     } else {
@@ -60,40 +58,25 @@ class ChargingSession extends Equatable {
     }
 
     DateTime? endedAt;
-    final endStr = (json['endedAt'] ?? json['ended_at']) as String?;
+    final endStr = json['ended_at'] as String?;
     if (endStr != null) {
       endedAt = DateTime.tryParse(endStr);
     }
 
-    final duration =
-        ((json['durationSeconds'] ?? json['duration_seconds']) as num?)
-            ?.toInt();
+    final duration = (json['duration_seconds'] as num?)?.toInt();
     final startBattery =
-        ((json['startBatteryPercent'] ?? json['starting_battery_percentage'])
-                as num?)
-            ?.toDouble();
-    final endBattery =
-        ((json['endBatteryPercent'] ?? json['ending_battery_percentage'])
-                as num?)
-            ?.toDouble();
+        (json['starting_battery_percentage'] as num?)?.toDouble();
+    final endBattery = (json['ending_battery_percentage'] as num?)?.toDouble();
     final target =
-        ((json['targetPercent'] ??
-                    json['final_target_percentage'] ??
-                    json['target_percentage'])
-                as num?)
+        ((json['final_target_percentage'] ?? json['target_percentage']) as num?)
             ?.round();
     final avgPower =
-        ((json['avgPowerKw'] ??
-                    json['average_charging_power_kw'] ??
-                    json['charging_power_kw'])
+        ((json['average_charging_power_kw'] ?? json['charging_power_kw'])
                 as num?)
             ?.toDouble();
-    final maxPower =
-        ((json['maxPowerKw'] ?? json['peak_charging_power_kw']) as num?)
-            ?.toDouble();
+    final maxPower = (json['peak_charging_power_kw'] as num?)?.toDouble();
     final status = ChargingState.fromString(json['status'] as String?);
-    final interruptionReason =
-        (json['interruptionReason'] ?? json['interruption_reason']) as String?;
+    final interruptionReason = json['interruption_reason'] as String?;
 
     return ChargingSession(
       sessionId: sessionId,
@@ -113,19 +96,21 @@ class ChargingSession extends Equatable {
 
   Map<String, dynamic> toJson() {
     return {
-      'sessionId': sessionId,
-      'vehicleId': vehicleId,
-      'startedAt': startedAt.toUtc().toIso8601String(),
-      if (endedAt != null) 'endedAt': endedAt!.toUtc().toIso8601String(),
-      if (durationSeconds != null) 'durationSeconds': durationSeconds,
+      'session_id': sessionId,
+      'vehicle_id': vehicleId,
+      'started_at': startedAt.toUtc().toIso8601String(),
+      if (endedAt != null) 'ended_at': endedAt!.toUtc().toIso8601String(),
+      if (durationSeconds != null) 'duration_seconds': durationSeconds,
       if (startBatteryPercent != null)
-        'startBatteryPercent': startBatteryPercent,
-      if (endBatteryPercent != null) 'endBatteryPercent': endBatteryPercent,
-      if (targetPercent != null) 'targetPercent': targetPercent,
-      if (avgPowerKw != null) 'avgPowerKw': avgPowerKw,
-      if (maxPowerKw != null) 'maxPowerKw': maxPowerKw,
+        'starting_battery_percentage': startBatteryPercent,
+      if (endBatteryPercent != null)
+        'ending_battery_percentage': endBatteryPercent,
+      if (targetPercent != null) 'target_percentage': targetPercent,
+      if (avgPowerKw != null) 'average_charging_power_kw': avgPowerKw,
+      if (maxPowerKw != null) 'peak_charging_power_kw': maxPowerKw,
       'status': status.wireValue,
-      if (interruptionReason != null) 'interruptionReason': interruptionReason,
+      if (interruptionReason != null)
+        'interruption_reason': interruptionReason,
     };
   }
 

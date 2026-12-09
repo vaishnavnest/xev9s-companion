@@ -42,47 +42,35 @@ class ChargingOverview extends Equatable {
         json.containsKey('schedule_enabled');
 
     final rawState =
-        (json['state'] ??
-                sessionMap?['status'] ??
+        (sessionMap?['status'] ??
                 eventMap?['event_type'] ??
                 (isPreferencesPayload ? 'NOT_CONNECTED' : null))
             as String?;
     final state = ChargingState.fromString(rawState);
 
     final battery =
-        (json['batteryPercent'] ??
-                json['battery_percentage'] ??
+        (json['battery_percentage'] ??
                 eventMap?['battery_percentage'] ??
                 sessionMap?['ending_battery_percentage'] ??
                 sessionMap?['starting_battery_percentage'])
             as num?;
     final target =
-        (json['targetPercent'] ??
-                json['target_percentage'] ??
+        (json['target_percentage'] ??
                 sessionMap?['final_target_percentage'] ??
                 sessionMap?['target_percentage'])
             as num?;
     final power =
-        (json['powerKw'] ??
-                json['charging_power_kw'] ??
+        (json['charging_power_kw'] ??
                 eventMap?['charging_power_kw'] ??
                 sessionMap?['charging_power_kw'])
             as num?;
-    final duration =
-        (json['sessionDurationSeconds'] ?? sessionMap?['duration_seconds'])
-            as num?;
+    final duration = sessionMap?['duration_seconds'] as num?;
 
-    ChargingSchedule? schedule;
-    if (json['schedule'] is Map<String, dynamic>) {
-      schedule = ChargingSchedule.fromJson(
-        json['schedule'] as Map<String, dynamic>,
-      );
-    } else if (json.containsKey('schedule_enabled')) {
-      schedule = ChargingSchedule.fromJson(json);
-    }
+    final schedule = json.containsKey('schedule_enabled')
+        ? ChargingSchedule.fromJson(json)
+        : null;
 
-    final currentSession =
-        (json['currentSessionId'] ?? sessionMap?['session_id']) as String?;
+    final currentSession = sessionMap?['session_id'] as String?;
     final timezone = (json['timezone'] as String?)?.trim();
     final stopAtTarget = json['stop_charging_at_target'] as bool?;
 
@@ -101,14 +89,19 @@ class ChargingOverview extends Equatable {
 
   Map<String, dynamic> toJson() {
     return {
-      'state': state.wireValue,
-      if (batteryPercent != null) 'batteryPercent': batteryPercent,
-      if (targetPercent != null) 'targetPercent': targetPercent,
-      if (powerKw != null) 'powerKw': powerKw,
-      if (sessionDurationSeconds != null)
-        'sessionDurationSeconds': sessionDurationSeconds,
-      if (schedule != null) 'schedule': schedule!.toJson(),
-      if (currentSessionId != null) 'currentSessionId': currentSessionId,
+      if (batteryPercent != null) 'battery_percentage': batteryPercent,
+      if (targetPercent != null) 'target_percentage': targetPercent,
+      if (powerKw != null) 'charging_power_kw': powerKw,
+      ...?schedule?.toJson(),
+      'timezone': timezone,
+      'stop_charging_at_target': stopChargingAtTarget,
+      if (currentSessionId != null || sessionDurationSeconds != null)
+        'active_session': {
+          if (currentSessionId != null) 'session_id': currentSessionId,
+          'status': state.wireValue,
+          if (sessionDurationSeconds != null)
+            'duration_seconds': sessionDurationSeconds,
+        },
     };
   }
 

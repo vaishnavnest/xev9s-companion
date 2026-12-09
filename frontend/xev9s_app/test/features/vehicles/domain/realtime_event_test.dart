@@ -7,14 +7,14 @@ void main() {
     test('parses vehicle.status event', () {
       final json = {
         'event': 'vehicle.status',
-        'vehicleId': 'veh_9S0001',
+        'vehicle_id': 'veh_9S0001',
         'timestamp': '2026-11-18T05:00:00.000Z',
         'data': {
-          'vehicleId': 'veh_9S0001',
-          'vehicleState': 'DRIVING',
-          'connectivity': 'ONLINE',
-          'speedKmh': 55.4,
-          'lastUpdatedAt': '2026-11-18T05:00:00.000Z',
+          'vehicle_id': 'veh_9S0001',
+          'operating_state': 'DRIVING',
+          'connectivity_status': 'ONLINE',
+          'speed_kph': 55.4,
+          'timestamp': '2026-11-18T05:00:00.000Z',
         },
       };
 
@@ -48,12 +48,12 @@ void main() {
     test('parses charging.updated event', () {
       final json = {
         'event': 'charging.updated',
-        'vehicleId': 'veh_9S0001',
+        'vehicle_id': 'veh_9S0001',
         'timestamp': '2026-11-18T05:00:00.000Z',
         'data': {
-          'state': 'CHARGING',
-          'powerKw': 22.0,
-          'batteryPercent': 78.5,
+          'charging_status': 'CHARGING',
+          'charging_power_kw': 22.0,
+          'battery_percentage': 78.5,
         },
       };
 

@@ -91,20 +91,20 @@ void main() {
         final client = FakeApiClient(
           handler: (path, body) async {
             expect(path, equals('/auth/login'));
-            expect(body['identifier'], equals('owner@example.com'));
+            expect(body['email'], equals('owner@example.com'));
             expect(
               body['password'],
               equals('  secret123  '),
             ); // preserved untrimmed
 
             return {
-              'accessToken': 'acc_1',
-              'refreshToken': 'ref_1',
-              'expiresIn': 900,
-              'tokenType': 'Bearer',
+              'access_token': 'acc_1',
+              'refresh_token': 'ref_1',
+              'expires_in': 900,
+              'token_type': 'Bearer',
               'user': {
-                'userId': 'u1',
-                'name': 'Owner',
+                'id': 'u1',
+                'full_name': 'Owner',
                 'email': 'owner@example.com',
               },
             };
@@ -133,18 +133,18 @@ void main() {
         final client = FakeApiClient(
           handler: (path, body) async {
             expect(path, equals('/auth/register'));
-            expect(body['name'], equals('Aarav Sharma'));
+            expect(body['full_name'], equals('Aarav Sharma'));
             expect(body['email'], equals('aarav@example.com'));
             expect(body['password'], equals('Pass1234'));
 
             return {
-              'accessToken': 'acc_reg',
-              'refreshToken': 'ref_reg',
-              'expiresIn': 900,
-              'tokenType': 'Bearer',
+              'access_token': 'acc_reg',
+              'refresh_token': 'ref_reg',
+              'expires_in': 900,
+              'token_type': 'Bearer',
               'user': {
-                'userId': 'u2',
-                'name': 'Aarav Sharma',
+                'id': 'u2',
+                'full_name': 'Aarav Sharma',
                 'email': 'aarav@example.com',
               },
             };
@@ -173,8 +173,8 @@ void main() {
         handler: (path, _) async {
           expect(path, equals('/auth/me'));
           return {
-            'userId': 'usr_me',
-            'name': 'Current User',
+            'id': 'usr_me',
+            'full_name': 'Current User',
             'email': 'me@example.com',
           };
         },
@@ -222,11 +222,11 @@ void main() {
         final storage = FakeTokenStorage();
         final client = FakeApiClient(
           handler: (path, body) async => {
-            'accessToken': 'acc_mem',
-            'refreshToken': 'ref_mem',
+            'access_token': 'acc_mem',
+            'refresh_token': 'ref_mem',
             'user': {
-              'userId': 'u1',
-              'name': 'Owner',
+              'id': 'u1',
+              'full_name': 'Owner',
               'email': 'owner@example.com',
             },
           },
@@ -250,7 +250,7 @@ void main() {
         final client = FakeApiClient(
           handler: (path, body) async {
             if (path == '/auth/login') {
-              return {'accessToken': 'acc_temp', 'refreshToken': 'ref_temp'};
+              return {'access_token': 'acc_temp', 'refresh_token': 'ref_temp'};
             }
             throw const AppError(
               code: ApiErrorCode.internalError,
@@ -277,11 +277,11 @@ void main() {
       final storage = FakeTokenStorage();
       final client = FakeApiClient(
         handler: (path, body) async => {
-          'accessToken': 'acc_mem',
-          'refreshToken': 'ref_mem',
+          'access_token': 'acc_mem',
+          'refresh_token': 'ref_mem',
           'user': {
-            'userId': 'u1',
-            'name': 'Owner',
+            'id': 'u1',
+            'full_name': 'Owner',
             'email': 'owner@example.com',
           },
         },
@@ -300,8 +300,8 @@ void main() {
         handler: (path, body) async {
           if (path == '/auth/login') {
             return {
-              'accessToken': 'acc_temp',
-              'refreshToken': 'ref_temp',
+              'access_token': 'acc_temp',
+              'refresh_token': 'ref_temp',
             };
           }
           throw const AppError(

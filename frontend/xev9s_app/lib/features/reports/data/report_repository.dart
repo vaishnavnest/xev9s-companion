@@ -65,15 +65,8 @@ class ApiReportRepository implements ReportRepository {
       '/reports',
       query: query,
       parse: (json) {
-        if (json is List) {
-          final items = json
-              .whereType<Map<String, dynamic>>()
-              .map(Report.fromJson)
-              .toList();
-          return PagedResult<Report>(items: items);
-        }
         if (json is Map<String, dynamic>) {
-          final rawList = json['reports'] ?? json['items'];
+          final rawList = json['reports'];
           if (rawList is! List) {
             throw const FormatException('Missing reports list in response');
           }
@@ -86,22 +79,13 @@ class ApiReportRepository implements ReportRepository {
               ? Pagination(
                   page: (rawPagination['page'] as num?)?.toInt() ?? (page ?? 1),
                   pageSize:
-                      ((rawPagination['page_size'] ?? rawPagination['pageSize'])
-                              as num?)
-                          ?.toInt() ??
+                      (rawPagination['page_size'] as num?)?.toInt() ??
                       (pageSize ?? AppConstants.reportsPageSize),
                   totalItems:
-                      ((rawPagination['total_items'] ??
-                                  rawPagination['totalItems'])
-                              as num?)
-                          ?.toInt() ??
+                      (rawPagination['total_items'] as num?)?.toInt() ??
                       items.length,
                   totalPages:
-                      ((rawPagination['total_pages'] ??
-                                  rawPagination['totalPages'])
-                              as num?)
-                          ?.toInt() ??
-                      1,
+                      (rawPagination['total_pages'] as num?)?.toInt() ?? 1,
                 )
               : null;
           return PagedResult<Report>(items: items, pagination: pagination);

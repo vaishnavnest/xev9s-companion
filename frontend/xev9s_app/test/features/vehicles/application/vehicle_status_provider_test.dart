@@ -185,11 +185,11 @@ void main() {
         vehicleId: 'veh_01',
         timestamp: DateTime.parse('2026-11-18T05:02:00.000Z'),
         rawData: {
-          'vehicleId': 'veh_01',
-          'vehicleState': 'DRIVING',
-          'connectivity': 'ONLINE',
-          'speedKmh': 60.0,
-          'lastUpdatedAt': '2026-11-18T05:02:00.000Z',
+          'vehicle_id': 'veh_01',
+          'operating_state': 'DRIVING',
+          'connectivity_status': 'ONLINE',
+          'speed_kph': 60.0,
+          'timestamp': '2026-11-18T05:02:00.000Z',
         },
       );
 
@@ -213,11 +213,11 @@ void main() {
         vehicleId: 'veh_999',
         timestamp: DateTime.parse('2026-11-18T05:05:00.000Z'),
         rawData: {
-          'vehicleId': 'veh_999',
-          'vehicleState': 'DRIVING',
-          'connectivity': 'ONLINE',
-          'speedKmh': 100.0,
-          'lastUpdatedAt': '2026-11-18T05:05:00.000Z',
+          'vehicle_id': 'veh_999',
+          'operating_state': 'DRIVING',
+          'connectivity_status': 'ONLINE',
+          'speed_kph': 100.0,
+          'timestamp': '2026-11-18T05:05:00.000Z',
         },
       );
 
@@ -240,11 +240,11 @@ void main() {
         vehicleId: 'veh_01',
         timestamp: DateTime.parse('2026-11-18T04:00:00.000Z'),
         rawData: {
-          'vehicleId': 'veh_01',
-          'vehicleState': 'DRIVING',
-          'connectivity': 'ONLINE',
-          'speedKmh': 90.0,
-          'lastUpdatedAt': '2026-11-18T04:00:00.000Z',
+          'vehicle_id': 'veh_01',
+          'operating_state': 'DRIVING',
+          'connectivity_status': 'ONLINE',
+          'speed_kph': 90.0,
+          'timestamp': '2026-11-18T04:00:00.000Z',
         },
       );
 

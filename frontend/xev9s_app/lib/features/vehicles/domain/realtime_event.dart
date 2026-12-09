@@ -54,8 +54,7 @@ class RealtimeEvent extends Equatable {
         ? json['event'] as String
         : (json['type'] as String?);
     final type = RealtimeEventType.fromString(rawEvent);
-    final vehicleId =
-        (json['vehicleId'] ?? json['vehicle_id']) as String? ?? '';
+    final vehicleId = json['vehicle_id'] as String? ?? '';
 
     final eventObj = json['event'] is Map<String, dynamic>
         ? json['event'] as Map<String, dynamic>
@@ -63,11 +62,7 @@ class RealtimeEvent extends Equatable {
 
     DateTime parsedTime;
     final rawTimestamp =
-        (json['timestamp'] ??
-                eventObj?['timestamp'] ??
-                json['completed_at'] ??
-                json['requested_at'])
-            as String?;
+        (json['timestamp'] ?? eventObj?['timestamp']) as String?;
     if (rawTimestamp != null) {
       parsedTime = DateTime.tryParse(rawTimestamp) ?? DateTime.now();
     } else {
@@ -81,7 +76,7 @@ class RealtimeEvent extends Equatable {
         (eventObj != null || json['session'] is Map<String, dynamic>)) {
       rawData = json;
     } else if (type == RealtimeEventType.commandUpdated &&
-        (json.containsKey('command_id') || json.containsKey('commandId'))) {
+        json.containsKey('command_id')) {
       rawData = json;
     }
 
@@ -98,14 +93,11 @@ class RealtimeEvent extends Equatable {
     if (rawData == null) return null;
     try {
       final map = Map<String, dynamic>.from(rawData!);
-      if (!map.containsKey('vehicleId') || map['vehicleId'] == null) {
-        map['vehicleId'] = vehicleId.isNotEmpty
-            ? vehicleId
-            : (map['vehicle_id'] ?? '');
+      if (!map.containsKey('vehicle_id') || map['vehicle_id'] == null) {
+        map['vehicle_id'] = vehicleId;
       }
-      if (!map.containsKey('lastUpdatedAt') || map['lastUpdatedAt'] == null) {
-        map['lastUpdatedAt'] =
-            map['timestamp'] ?? timestamp.toUtc().toIso8601String();
+      if (!map.containsKey('timestamp') || map['timestamp'] == null) {
+        map['timestamp'] = timestamp.toUtc().toIso8601String();
       }
       return VehicleStatus.fromJson(map);
     } catch (_) {
