@@ -40,12 +40,12 @@ Examples:
 """
 
 import argparse
-from datetime import datetime, timezone
 import json
 import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 
 REST_CONTROL = "http://127.0.0.1:4010/control"
 WS_CONTROL = "http://127.0.0.1:4012/control"
