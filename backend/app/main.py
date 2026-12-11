@@ -74,8 +74,10 @@ async def lifespan(app: FastAPI):
                 create_charging_notification_callback(websocket_manager, event_loop),
             )
         )
+        geocoding_service = GeocodingService()
         trip_repo, trip_service = create_trip_runtime(
-            database, vehicle_repository, on_trip_completed=notif_cbs["trip"]
+            database, vehicle_repository, on_trip_completed=notif_cbs["trip"],
+            geocoding_service=geocoding_service,
         )
         connectivity_service, connectivity_monitor, on_connectivity_restored = (
             create_connectivity_runtime(
@@ -120,7 +122,6 @@ async def lifespan(app: FastAPI):
             command_handler.publish_command, timeout_manager, connectivity_service=connectivity_service,
         )
         scenario_handler.command_service = command_service
-        geocoding_service = GeocodingService()
         location_service = LocationService(
             vehicle_repository, telemetry_repository,
             geocoding_service=geocoding_service, connectivity_service=connectivity_service,

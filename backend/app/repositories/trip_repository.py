@@ -34,9 +34,12 @@ class TripRepository:
         self,
         telemetry: TelemetryPayload,
         trip_id: str | None = None,
+        start_description: str | None = None,
     ) -> dict:
         """Create a new active trip record for a vehicle."""
-        document = create_trip_document(telemetry, trip_id=trip_id)
+        document = create_trip_document(
+            telemetry, trip_id=trip_id, start_description=start_description
+        )
         try:
             self.collection.insert_one(document)
         except DuplicateKeyError as exc:
