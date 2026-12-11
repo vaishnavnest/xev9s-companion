@@ -20,6 +20,7 @@ class ChargingStatus(str, Enum):
     DISCONNECTED = "disconnected"
     CONNECTED = "connected"
     CHARGING = "charging"
+    PAUSED = "paused"
     INTERRUPTED = "interrupted"
 
 
@@ -100,7 +101,8 @@ class VehicleState:
 
         if (
             self.operating_state == OperatingState.CHARGING
-            and self.charging_status != ChargingStatus.CHARGING
+            and self.charging_status
+            not in (ChargingStatus.CHARGING, ChargingStatus.PAUSED)
         ):
             raise ValueError("Charging state requires active charging status")
 
@@ -121,6 +123,12 @@ class VehicleState:
             and self.operating_state != OperatingState.INTERRUPTED
         ):
             raise ValueError("Interrupted charging requires interrupted operating state")
+
+        if (
+            self.charging_status == ChargingStatus.PAUSED
+            and self.operating_state != OperatingState.CHARGING
+        ):
+            raise ValueError("Paused charging requires charging operating state")
 
         if (
             self.charging_status != ChargingStatus.CHARGING

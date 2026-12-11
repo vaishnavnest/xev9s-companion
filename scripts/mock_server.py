@@ -9,13 +9,13 @@ POST /control  — update live state without restarting:
 """
 
 import json
-from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import sys
 import threading
 import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 4010
 

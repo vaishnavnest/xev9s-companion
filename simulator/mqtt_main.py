@@ -31,6 +31,7 @@ from simulator.scenarios.models import RemoteOperation, ScenarioType
 from simulator.telemetry.generator import generate_telemetry
 from simulator.telemetry.outbox import TelemetryOutbox, get_outbox_db_path
 from simulator.vehicle.charging_tracker import ChargingEventTracker
+from simulator.vehicle.shutdown import SimulatorShutdown
 from simulator.vehicle.simulation_engine import SimulationEngine
 from simulator.vehicle.startup_restorer import (
     build_backend_client_from_env,
@@ -118,8 +119,7 @@ def run_mqtt_simulator(
     engine = SimulationEngine(base_state, coordinator=coordinator)
     controller = ScenarioControlHandler(base_state, engine, charging_tracker, coordinator=coordinator)
 
-    def _persist() -> None:
-        persist_state_snapshot(coordinator, backend_client, token)
+    def _persist() -> None: persist_state_snapshot(coordinator, backend_client, token)
 
     outbox = TelemetryOutbox(get_outbox_db_path(vehicle_id))
     telemetry_publisher = TelemetryPublisher(vehicle_id, outbox)
@@ -154,6 +154,10 @@ def run_mqtt_simulator(
         pending_events.extend(charging_tracker.evaluate(state, engine))
         logger.info("Started scenario %s for vehicle %s", scenario.value, vehicle_id)
 
+    shutdown = SimulatorShutdown(
+        state, coordinator, controller, _persist, telemetry_publisher,
+        mqtt_client, outbox, pending_events, pending_scenario_events,
+    )
     try:
         mqtt_client.connect()
         for _ in range(20):
@@ -179,10 +183,7 @@ def run_mqtt_simulator(
     except KeyboardInterrupt:
         logger.info("MQTT simulator shutdown requested")
     finally:
-        controller.stop_if_running()
-        _persist()
-        mqtt_client.disconnect()
-        outbox.close()
+        shutdown.execute()
         logger.info("MQTT simulator stopped")
 
 
@@ -196,5 +197,4 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+if __name__ == "__main__": raise SystemExit(main())

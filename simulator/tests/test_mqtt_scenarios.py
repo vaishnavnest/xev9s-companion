@@ -55,7 +55,11 @@ def test_run_mqtt_simulator_publishes_scenario_telemetry():
     ):
         mqtt_main.run_mqtt_simulator("XEV-001", 5.0, ScenarioType.DRIVING_ROUTE)
 
-    published = json.loads(client.publish.call_args.args[1])
+    published = next(
+        json.loads(call.args[1])
+        for call in client.publish.call_args_list
+        if call.args[0] == client.telemetry_topic
+    )
     assert published["operating_state"] == "driving"
     assert published["speed_kph"] > 0
     assert published["odometer_km"] > 0

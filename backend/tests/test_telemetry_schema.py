@@ -31,6 +31,31 @@ def test_valid_telemetry_payload(valid_telemetry):
     assert telemetry.operating_state == "parked"
 
 
+@pytest.mark.parametrize(
+    ("operating_state", "charging_status", "charging_power_kw"),
+    [
+        ("parked", "disconnected", 0.0),
+        ("parked", "connected", 0.0),
+        ("charging", "charging", 7.2),
+        ("charging", "paused", 0.0),
+        ("interrupted", "interrupted", 0.0),
+    ],
+)
+def test_supported_charging_statuses_are_accepted(
+    valid_telemetry,
+    operating_state,
+    charging_status,
+    charging_power_kw,
+):
+    valid_telemetry["operating_state"] = operating_state
+    valid_telemetry["charging_status"] = charging_status
+    valid_telemetry["charging_power_kw"] = charging_power_kw
+
+    telemetry = TelemetryPayload(**valid_telemetry)
+
+    assert telemetry.charging_status == charging_status
+
+
 def test_missing_required_field_rejected(valid_telemetry):
     valid_telemetry.pop("battery_percentage")
 

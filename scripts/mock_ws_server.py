@@ -17,11 +17,12 @@ import hashlib
 import json
 import socket
 import socketserver
+import sys
 import threading
 import time
 import urllib.parse
 from datetime import datetime, timezone
-from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 4011
 CONTROL_PORT = 4012
@@ -584,7 +585,7 @@ class ControlHandler(BaseHTTPRequestHandler):
                 }, vehicle_id=target_vid)
 
         print(f"[ControlServer] Broadcast '{event}' (target_vid={target_vid}) → state: {s}")
-        import sys; sys.stdout.flush()
+        sys.stdout.flush()
 
         resp = json.dumps({"ok": True, "event": event, "state": s}).encode()
         self.send_response(200)

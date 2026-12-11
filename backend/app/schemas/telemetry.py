@@ -22,6 +22,7 @@ ChargingStatus = Literal[
     "disconnected",
     "connected",
     "charging",
+    "paused",
     "interrupted",
 ]
 

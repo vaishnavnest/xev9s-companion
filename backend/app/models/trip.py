@@ -23,6 +23,7 @@ def create_route_point_document(
 def create_trip_document(
     telemetry: TelemetryPayload,
     trip_id: str | None = None,
+    start_description: str | None = None,
 ) -> dict:
     """Build a MongoDB document for a newly instantiated vehicle trip."""
     now = datetime.now(UTC)
@@ -50,7 +51,7 @@ def create_trip_document(
         "start_location": {
             "latitude": start_lat,
             "longitude": start_lon,
-            "description": None,
+            "description": start_description,
         },
         "end_location": None,
         "start_odometer_km": telemetry.odometer_km,
