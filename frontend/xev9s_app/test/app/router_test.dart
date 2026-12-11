@@ -277,6 +277,43 @@ void main() {
       expect(router.state.matchedLocation, equals('/login'));
       expect(find.byType(LoginPage), findsOneWidget);
     });
+
+    testWidgets('preserves deep link across /splash when auth transitions from unknown to authenticated', (tester) async {
+      AuthState currentAuthState = const AuthUnknown();
+      String? selectedVehicle;
+      final refreshNotifier = RouterRefreshNotifier();
+
+      final router = createAppRouter(
+        getAuthState: () => currentAuthState,
+        getSelectedVehicleId: () => selectedVehicle,
+        refreshListenable: refreshNotifier,
+        initialLocation: '/vehicles/add',
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authControllerProvider.overrideWith(() => FakeAuthController(initialState: currentAuthState)),
+            currentVehicleProvider.overrideWithValue(null),
+            vehiclesControllerProvider.overrideWith(() => FakeVehiclesController()),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(router.state.matchedLocation, equals('/splash'));
+
+      currentAuthState = const AuthAuthenticated(testUser);
+      selectedVehicle = 'veh_001';
+      refreshNotifier.trigger();
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(router.state.matchedLocation, equals('/vehicles/add'));
+    });
   });
 }
 

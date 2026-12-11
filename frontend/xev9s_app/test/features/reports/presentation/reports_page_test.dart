@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xev9s_app/core/files/file_saver_service.dart';
@@ -225,6 +226,62 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No reports yet'), findsOneWidget);
+  });
+
+  testWidgets('keeps polling active after submitting ReportRequestSheet from ReportsPage', (tester) async {
+    final repo = _FakeReportRepo();
+    final router = GoRouter(
+      initialLocation: '/analytics/reports',
+      routes: [
+        GoRoute(
+          path: '/analytics/reports',
+          builder: (_, _) => const ReportsPage(),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          reportRepositoryProvider.overrideWithValue(repo),
+          authControllerProvider.overrideWith(_FakeAuthController.new),
+          selectedVehicleProvider.overrideWith(_FixedVehicleNotifier.new),
+        ],
+        child: MaterialApp.router(
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('reports_generate_action_btn')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('report_submit_btn')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Update fake repo so next poll returns completed
+    repo.items = [
+      Report(
+        reportId: 'rpt_retry_1',
+        vehicleId: 'veh_1',
+        reportType: ReportType.trip,
+        format: ReportFormat.pdf,
+        from: DateTime(2026, 11, 24),
+        to: DateTime(2026, 11, 30),
+        status: ReportStatus.completed,
+        requestedAt: DateTime(2026, 11, 30, 12),
+        completedAt: DateTime(2026, 11, 30, 12, 1),
+        downloadUrl: '/reports/rpt_retry_1/download',
+      ),
+    ];
+
+    // Advance past initial 3s poll interval
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump();
+
+    expect(find.text('Completed'), findsOneWidget);
+    expect(find.byKey(const Key('report_download_btn_rpt_retry_1')), findsOneWidget);
   });
 }
 
