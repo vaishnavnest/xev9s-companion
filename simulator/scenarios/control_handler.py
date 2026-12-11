@@ -113,10 +113,8 @@ class ScenarioControlHandler:
     def _queue_abort_event(self, action: str, session_id: str | None = None) -> None:
         scenario = self.executor.manager.selected_scenario if self.executor else None
         if scenario in (
-            ScenarioType.DRIVING_ROUTE,
-            ScenarioType.COMPLETED_JOURNEY,
-            ScenarioType.CHARGING_TO_TARGET,
-            ScenarioType.CHARGING_INTERRUPTION,
+            ScenarioType.DRIVING_ROUTE, ScenarioType.COMPLETED_JOURNEY,
+            ScenarioType.CHARGING_TO_TARGET, ScenarioType.CHARGING_INTERRUPTION,
         ):
             extra: dict[str, Any] = {"scenario": scenario.value, "action": action}
             if session_id is not None:
@@ -162,15 +160,17 @@ class ScenarioControlHandler:
             self._queue_event("scenario_low_battery_configured", threshold=None)
         return {"status": "SUCCESS", "action": "select", "scenario": scenario.value, "scenario_status": new_executor.manager.status.value}
 
-    def stop_if_running(self) -> None:
+    def stop_if_running(self) -> bool:
         """Stop the active scenario safely under the controller lock."""
         with self._lock:
-            if self.executor is not None and self.executor.manager.status == ScenarioStatus.RUNNING:
-                session_id = self.charging_tracker.active_session_id if self.charging_tracker else None
-                self.executor.stop()
-                if self.charging_tracker is not None:
-                    self.charging_tracker.reset()
-                self._queue_abort_event("stop", session_id)
+            if self.executor is None or self.executor.manager.status != ScenarioStatus.RUNNING:
+                return False
+            session_id = self.charging_tracker.active_session_id if self.charging_tracker else None
+            self.executor.stop()
+            if self.charging_tracker is not None:
+                self.charging_tracker.reset()
+            self._queue_abort_event("stop", session_id)
+            return True
 
     def step(
         self,
