@@ -71,7 +71,6 @@ class _ReportRequestSheetState extends ConsumerState<ReportRequestSheet> {
   late DateTime _from;
   late DateTime _to;
   String? _dateValidationError;
-  ReportsNotifier? _reportsNotifier;
 
   @override
   void initState() {
@@ -79,18 +78,10 @@ class _ReportRequestSheetState extends ConsumerState<ReportRequestSheet> {
     _from = widget.initialFrom;
     _to = widget.initialTo;
     _dateValidationError = Validators.dateRange(_from, _to);
-    _reportsNotifier = ref.read(reportsProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(reportRequestControllerProvider.notifier).clearError();
-      _reportsNotifier?.setScreenVisible(true);
     });
-  }
-
-  @override
-  void dispose() {
-    _reportsNotifier?.setScreenVisible(false);
-    super.dispose();
   }
 
   Future<void> _pickDateRange() async {

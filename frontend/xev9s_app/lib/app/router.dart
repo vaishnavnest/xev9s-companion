@@ -46,6 +46,7 @@ GoRouter createAppRouter({
       authState: getAuthState(),
       selectedVehicleId: getSelectedVehicleId(),
       matchedLocation: state.matchedLocation,
+      uri: state.uri,
     ),
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashPage()),
