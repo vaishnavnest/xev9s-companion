@@ -74,7 +74,6 @@ class SimulationEngine:
         if "stop_charging_at_target" in preferences:
             self.stop_charging_at_target = bool(preferences["stop_charging_at_target"])
             self._target_preference_set = True
-
         if "schedule_enabled" in preferences:
             self.schedule_enabled = bool(preferences["schedule_enabled"])
         if "scheduled_start_time" in preferences:

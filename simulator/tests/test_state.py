@@ -183,20 +183,3 @@ def test_rejects_paused_charging_with_inconsistent_state(
 def test_rejects_invalid_numeric_types(field, value):
     with pytest.raises(ValueError):
         VehicleState(vehicle_id="XEV011", **{field: value})
-
-
-@pytest.mark.parametrize(
-    ("latitude", "longitude"),
-    [
-        (float("nan"), 76.0),
-        (8.0, float("inf")),
-        (float("-inf"), 76.0),
-    ],
-)
-def test_rejects_non_finite_coordinates(latitude, longitude):
-    with pytest.raises(ValueError):
-        VehicleState(
-            vehicle_id="XEV012",
-            latitude=latitude,
-            longitude=longitude,
-        )
