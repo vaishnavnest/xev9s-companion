@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
+
 from simulator.telemetry.outbox import (
     DuplicateOutboxEventError,
     OutboxStorageError,

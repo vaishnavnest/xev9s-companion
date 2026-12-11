@@ -2,6 +2,7 @@
 from datetime import datetime
 
 import pytest
+
 from simulator.vehicle.state import (
     ChargingStatus,
     OperatingState,
@@ -134,6 +135,41 @@ def test_accepts_interrupted_charging_state():
     )
 
     assert vehicle.charging_status == ChargingStatus.INTERRUPTED
+
+
+def test_accepts_paused_charging_state():
+    vehicle = VehicleState(
+        vehicle_id="XEV013",
+        operating_state=OperatingState.CHARGING,
+        charging_status=ChargingStatus.PAUSED,
+        charging_power_kw=0.0,
+    )
+
+    assert vehicle.operating_state == OperatingState.CHARGING
+    assert vehicle.charging_status == ChargingStatus.PAUSED
+    assert vehicle.charging_power_kw == 0.0
+
+
+@pytest.mark.parametrize(
+    ("operating_state", "charging_power_kw"),
+    [
+        (OperatingState.PARKED, 0.0),
+        (OperatingState.CHARGING, 7.2),
+        (OperatingState.INTERRUPTED, 0.0),
+    ],
+)
+def test_rejects_paused_charging_with_inconsistent_state(
+    operating_state,
+    charging_power_kw,
+):
+    with pytest.raises(ValueError):
+        VehicleState(
+            vehicle_id="XEV014",
+            operating_state=operating_state,
+            charging_status=ChargingStatus.PAUSED,
+            charging_power_kw=charging_power_kw,
+        )
+
 
 @pytest.mark.parametrize(
     ("field", "value"),

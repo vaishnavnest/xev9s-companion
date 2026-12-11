@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
+
 from simulator.communication.message_handler import MQTTMessageHandler
 from simulator.scenarios.control_handler import ScenarioControlHandler
 from simulator.vehicle.backend_client import (

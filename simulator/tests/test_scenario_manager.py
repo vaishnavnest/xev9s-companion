@@ -1,4 +1,5 @@
 import pytest
+
 from simulator.scenarios.manager import ScenarioManager
 from simulator.scenarios.models import ScenarioConfig, ScenarioStatus, ScenarioType
 from simulator.vehicle.state import ChargingStatus, OperatingState, VehicleState

@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 import pytest
+
 from simulator import main as simulator_main
 from simulator import mqtt_cli, mqtt_main
 from simulator.scenarios.models import RemoteOperation, ScenarioType

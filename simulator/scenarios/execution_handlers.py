@@ -145,7 +145,7 @@ class ScenarioExecutionHandlers:
 
     def _advance_charging(self, elapsed_seconds: float) -> None:
         if not self.engine.is_charging_allowed():
-            self.state.charging_power_kw = 0.0
+            self.engine.advance(elapsed_seconds)
             return
 
         target = self.get_charging_target()
