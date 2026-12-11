@@ -1,7 +1,6 @@
 from datetime import UTC, datetime
 
 import pytest
-
 from simulator.vehicle.charging_tracker import ChargingEventTracker
 from simulator.vehicle.simulation_engine import SimulationEngine
 from simulator.vehicle.state import ChargingStatus, OperatingState, VehicleState

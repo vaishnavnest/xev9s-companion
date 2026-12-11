@@ -2,7 +2,6 @@
 from datetime import UTC, datetime
 
 import pytest
-
 from simulator.vehicle.driving_profile import CYCLE_SECONDS
 from simulator.vehicle.simulation_engine import (
     SimulationConfig,

@@ -1,5 +1,4 @@
 import pytest
-
 from simulator.scenarios.models import ScenarioConfig, ScenarioStatus, ScenarioType
 from simulator.scenarios.route import calculate_distance
 from simulator.tests.scenario_executor_test_helpers import create_executor

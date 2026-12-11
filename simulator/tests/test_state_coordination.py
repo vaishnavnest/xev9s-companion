@@ -1,7 +1,6 @@
 import json
 
 import pytest
-
 from simulator.communication.message_handler import MQTTMessageHandler
 from simulator.scenarios.control_handler import ScenarioControlHandler
 from simulator.vehicle.simulation_engine import SimulationEngine

@@ -1,5 +1,4 @@
 import pytest
-
 from simulator.vehicle.state import VehicleState
 
 

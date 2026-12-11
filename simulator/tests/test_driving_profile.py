@@ -1,5 +1,4 @@
 import pytest
-
 from simulator.vehicle.driving_profile import advance_driving_step
 from simulator.vehicle.simulation_engine import SimulationEngine
 from simulator.vehicle.state import OperatingState, VehicleState

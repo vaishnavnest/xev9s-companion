@@ -1,7 +1,6 @@
 from unittest.mock import MagicMock
 
 import pytest
-
 from simulator.vehicle.backend_client import (
     BackendAuthError,
     BackendClient,
