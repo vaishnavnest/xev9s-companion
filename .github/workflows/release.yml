@@ -310,7 +310,7 @@ jobs:
       use_published_images: true
       image_manifest_artifact: release-image-manifest
     secrets:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
       VEHICLE_PAIRING_PEPPER: ${{ secrets.VEHICLE_PAIRING_PEPPER }}
 
