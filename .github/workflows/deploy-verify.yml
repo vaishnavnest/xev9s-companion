@@ -19,18 +19,31 @@ on:
         description: "Deploy a faulty Kubernetes image to demonstrate failure & auto-rollback"
         type: boolean
         default: false
-  push:
-    branches: [main, 'release/*']
-    paths:
-      - 'infrastructure/k8s/**'
-      - 'infrastructure/terraform/**'
-      - 'docker-compose.yml'
-      - 'scripts/verify_*.py'
-      - 'scripts/deploy_report.py'
-      - '.github/workflows/deploy-verify.yml'
-
+  workflow_call:
+    inputs:
+      release_version:
+        required: false
+        type: string
+        default: "v1.0.0"
+      target_type:
+        required: false
+        type: string
+        default: both
+      simulate_failure:
+        required: false
+        type: boolean
+        default: false
+      use_published_images:
+        required: false
+        type: boolean
+        default: false
+      image_manifest_artifact:
+        required: false
+        type: string
+        default: release-image-manifest
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: deploy-verify-${{ github.ref }}
@@ -39,17 +52,71 @@ concurrency:
 jobs:
   verify-aws-simulation:
     name: Target 1 — AWS Simulation (LocalStack + Compose)
-    if: ${{ inputs.target_type == 'both' || inputs.target_type == 'aws-simulation' || github.event_name == 'push' }}
+    if: ${{ inputs.target_type == 'both' || inputs.target_type == 'aws-simulation' }}
     runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
+      - name: Download published image manifest
+        if: inputs.use_published_images == true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ inputs.image_manifest_artifact }}
+          path: release-evidence
+
+      - name: Authenticate to GHCR
+        if: inputs.use_published_images == true
+        run: echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+
+      - name: Pull published images by immutable digest
+        if: inputs.use_published_images == true
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          for item in json.load(open('release-evidence/release-image-manifest.json', encoding='utf-8')):
+              subprocess.run(['docker', 'pull', f"{item['image']}@{item['digest']}"], check=True)
+          PY
+
+      - name: Create digest-pinned Compose override
+        if: inputs.use_published_images == true
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          records = json.load(open('release-evidence/release-image-manifest.json', encoding='utf-8'))
+          names = {
+              'xev9s-backend': 'backend',
+              'xev9s-flutter-web': 'frontend',
+              'xev9s-vehicle-simulator': 'simulator',
+              'xev9s-report-worker': 'report-worker',
+          }
+          lines = ['services:']
+          for item in records:
+              lines.extend([
+                  f"  {names[item['image_name']}]:",
+                  f"    image: {item['image']}@{item['digest']}",
+                  '    build: null',
+                  '    pull_policy: always',
+              ])
+          Path('release-compose.override.yml').write_text('\\n'.join(lines) + '\\n', encoding='utf-8')
+          PY
+          docker compose -f docker-compose.yml -f release-compose.override.yml config --quiet
+
       - name: Build Images & Start LocalStack Simulation Stack
+        if: inputs.use_published_images != true
         run: |
           docker compose build backend simulator report-worker frontend
           docker compose up -d
+
+      - name: Start LocalStack Simulation Stack from published images
+        if: inputs.use_published_images == true
+        run: |
+          docker compose -f docker-compose.yml -f release-compose.override.yml pull backend frontend simulator report-worker
+          docker compose -f docker-compose.yml -f release-compose.override.yml up -d mongodb mosquitto localstack terraform-init backend frontend simulator report-worker --no-build
           for i in $(seq 1 30); do
             if curl -sf http://localhost:4566/_localstack/health > /dev/null && \
                curl -sf http://localhost:8000/health/database > /dev/null; then
@@ -111,14 +178,36 @@ jobs:
 
   verify-kubernetes:
     name: Target 2 — On-Premises Kubernetes (kind)
-    if: ${{ inputs.target_type == 'both' || inputs.target_type == 'kubernetes' || github.event_name == 'push' }}
+    if: ${{ inputs.target_type == 'both' || inputs.target_type == 'kubernetes' }}
     runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
+      - name: Download published image manifest
+        if: inputs.use_published_images == true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ inputs.image_manifest_artifact }}
+          path: release-evidence
+
+      - name: Authenticate to GHCR for Kubernetes deployment
+        if: inputs.use_published_images == true
+        run: echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+
+      - name: Pull Kubernetes images by immutable digest
+        if: inputs.use_published_images == true
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          for item in json.load(open('release-evidence/release-image-manifest.json', encoding='utf-8')):
+              subprocess.run(['docker', 'pull', f"{item['image']}@{item['digest']}"], check=True)
+          PY
+
       - name: Build Platform Images
+        if: inputs.use_published_images != true
         run: |
           docker build -t xev9s-backend:latest -f backend/Dockerfile ./backend
           docker build -t xev9s-vehicle-simulator:latest -f simulator/Dockerfile ./simulator
@@ -135,16 +224,27 @@ jobs:
           config: infrastructure/k8s/kind-config.yaml
 
       - name: Install ingress-nginx & Load Images
+        if: inputs.use_published_images != true
         run: |
           kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
           kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=120s
           kind load docker-image xev9s-backend:latest xev9s-vehicle-simulator:latest xev9s-report-worker:latest xev9s-flutter-web:latest --name xev9s-cluster
+
+      - name: Load published digest images into kind
+        if: inputs.use_published_images == true
+        run: |
+          kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
+          kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=120s
+          while IFS= read -r image_ref; do
+            kind load docker-image "$image_ref" --name xev9s-cluster
+          done < <(jq -r '.[] | .image + "@" + .digest' release-evidence/release-image-manifest.json)
 
       - name: Deploy Release to kind
         env:
           JWT_SECRET: ${{ secrets.JWT_SECRET_KEY || 'ci-ephemeral-jwt-secret-key-32-chars-minimum' }}
           PAIRING_PEPPER: ${{ secrets.VEHICLE_PAIRING_PEPPER || 'ci-ephemeral-pairing-pepper-value' }}
           SIMULATE_FAILURE: ${{ inputs.simulate_failure }}
+          USE_PUBLISHED_IMAGES: ${{ inputs.use_published_images }}
         run: |
           kubectl apply -f infrastructure/k8s/base/namespace.yaml
           kubectl -n xev9s create secret generic xev9s-secrets \
@@ -153,6 +253,16 @@ jobs:
             --from-literal=VEHICLE_PAIRING_PEPPER="$PAIRING_PEPPER" \
             --dry-run=client -o yaml | kubectl apply -f -
           kubectl apply -k infrastructure/k8s/overlays/kind
+          if [ "$USE_PUBLISHED_IMAGES" = "true" ]; then
+            backend_image=$(jq -r '.[] | select(.image_name == "xev9s-backend") | .image + "@" + .digest' release-evidence/release-image-manifest.json)
+            frontend_image=$(jq -r '.[] | select(.image_name == "xev9s-flutter-web") | .image + "@" + .digest' release-evidence/release-image-manifest.json)
+            simulator_image=$(jq -r '.[] | select(.image_name == "xev9s-vehicle-simulator") | .image + "@" + .digest' release-evidence/release-image-manifest.json)
+            worker_image=$(jq -r '.[] | select(.image_name == "xev9s-report-worker") | .image + "@" + .digest' release-evidence/release-image-manifest.json)
+            kubectl -n xev9s set image deployment/backend backend="$backend_image"
+            kubectl -n xev9s set image deployment/frontend frontend="$frontend_image"
+            kubectl -n xev9s set image deployment/simulator simulator="$simulator_image"
+            kubectl -n xev9s set image deployment/report-worker report-worker="$worker_image"
+          fi
           if [ "$SIMULATE_FAILURE" = "true" ]; then
             kubectl -n xev9s set image deployment/backend backend=xev9s-backend:faulty-9.9.9
           fi

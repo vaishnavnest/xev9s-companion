@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - 'release/*'
-    tags:
-      - 'v*.*.*'
   workflow_dispatch:
     inputs:
       release_version:
@@ -161,37 +159,28 @@ jobs:
           kubectl kustomize infrastructure/k8s/base >/dev/null
           kubectl kustomize infrastructure/k8s/overlays/kind >/dev/null
 
-      - name: Build backend for DAST
-        run: docker compose build backend
+  gate-2-e2e:
+    name: 'Gate 2 - E2E Integration'
+    needs: gate-1-quality
+    uses: ./.github/workflows/e2e-integration.yml
+    secrets: inherit
 
-      - name: Start backend dependencies for DAST
-        run: |
-          docker compose up -d mongodb mosquitto backend
-          for i in $(seq 1 30); do
-            if curl -sf http://localhost:8000/health >/dev/null; then exit 0; fi
-            sleep 3
-          done
-          docker compose logs backend
-          exit 1
-
-      - name: OWASP ZAP baseline scan
-        uses: zaproxy/action-baseline@2b5fc7f98d837319798ab7f128ea50b7d40563b6 # v0.14.0
-        with:
-          target: http://localhost:8000
-          rules_file_name: .zap/rules.tsv
-          allow_issue_writing: false
-          fail_action: true
-          artifact_name: release-owasp-zap-report
-
-      - name: Tear down DAST stack
-        if: always()
-        run: docker compose down -v --remove-orphans
+  gate-2-dast:
+    name: 'Gate 2 - OWASP ZAP DAST'
+    needs:
+      - gate-1-quality
+      - gate-2-security
+    uses: ./.github/workflows/dast-zap.yml
+    secrets: inherit
 
   # Gate 3: build, scan, SBOM and publish the exact immutable images used later.
   gate-3-build:
     name: 'Gate 3 - Immutable Build and Packaging'
     runs-on: ubuntu-24.04
-    needs: gate-2-security
+    needs:
+      - gate-2-security
+      - gate-2-e2e
+      - gate-2-dast
     outputs:
       manifest_artifact: release-image-manifest
     strategy:
@@ -312,87 +301,69 @@ jobs:
             release-evidence/*-sbom.json
           retention-days: 30
 
-  # Gate 4: deploy the same release tag/digests to both verification targets.
+  # Gate 4: reuse the standalone deployment verifier with published image digests.
   gate-4-deployment:
     name: 'Gate 4 - Dual Target Deployment Verification'
-    runs-on: ubuntu-24.04
     needs: collect-build-evidence
+    uses: ./.github/workflows/deploy-verify.yml
+    with:
+      release_version: ${{ inputs.release_version || github.ref_name }}
+      target_type: both
+      use_published_images: true
+      image_manifest_artifact: release-image-manifest
+    secrets: inherit
+
+  consolidated-release-report:
+    name: Consolidated Release Report
+    runs-on: ubuntu-24.04
+    if: always()
+    needs:
+      - gate-1-quality
+      - gate-2-security
+      - gate-3-build
+      - collect-build-evidence
+      - gate-4-deployment
     steps:
       - name: Checkout release candidate
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
-      - name: Download immutable image manifest
+      - name: Download image and deployment evidence
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true
         with:
-          name: release-image-manifest
+          pattern: '*'
           path: release-evidence
+          merge-multiple: true
 
-      - name: Authenticate to GHCR
-        run: echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
-
-      - name: Pull and pin release images locally
-        shell: bash
-        run: |
-          python - <<'PY'
-          import json, subprocess
-          for item in json.load(open('release-evidence/release-image-manifest.json', encoding='utf-8')):
-              ref = f"{item['image']}@{item['digest']}"
-              subprocess.run(['docker', 'pull', ref], check=True)
-              for local in (f"{item['image_name']}:release", f"{item['image_name']}:latest"):
-                  subprocess.run(['docker', 'tag', ref, local], check=True)
-          PY
-
-      - name: Verify Target 1 with Compose and LocalStack
+      - name: Generate consolidated release report
         env:
           RELEASE_VERSION: ${{ env.RELEASE_VERSION }}
-        run: |
-          docker compose up -d mongodb mosquitto localstack terraform-init backend frontend simulator report-worker
-          bash scripts/init-aws.sh
-          python3 scripts/verify_deployment.py \
-            --target-type aws-simulation \
-            --release-version "$RELEASE_VERSION" \
-            --target-environment aws-simulation-localstack \
-            --timeout 120 \
-            --output-md deployment-report-aws-sim.md \
-            --output-json deployment-report-aws-sim.json
-        timeout-minutes: 15
+          SOURCE_BRANCH: ${{ github.ref_name }}
+          SOURCE_COMMIT: ${{ github.sha }}
+          WORKFLOW_RUN_ID: ${{ github.run_id }}
+          GATE_1_RESULT: ${{ needs.gate-1-quality.result }}
+          GATE_2_RESULT: ${{ needs.gate-2-security.result }}
+          GATE_3_RESULT: ${{ needs.gate-3-build.result }}
+          GATE_4_RESULT: ${{ needs.gate-4-deployment.result }}
+        run: python scripts/generate_release_report.py --evidence-dir release-evidence
 
-      - name: Verify Target 2 with kind
-        run: |
-          kind create cluster --name xev9s-release --config infrastructure/k8s/kind-config.yaml
-          kind load docker-image xev9s-backend:latest xev9s-flutter-web:latest xev9s-vehicle-simulator:latest xev9s-report-worker:latest --name xev9s-release
-          kubectl apply -f infrastructure/k8s/base/namespace.yaml
-          kubectl -n xev9s create secret generic xev9s-secrets \
-            --from-literal=MONGODB_URI='mongodb://mongodb-0.mongodb.xev9s.svc.cluster.local:27017/Xev9s_db?replicaSet=rs0' \
-            --from-literal=JWT_SECRET_KEY='release-ephemeral-jwt-secret-32-characters' \
-            --from-literal=VEHICLE_PAIRING_PEPPER='release-ephemeral-pairing-pepper-32-chars' \
-            --dry-run=client -o yaml | kubectl apply -f -
-          kubectl apply -k infrastructure/k8s/overlays/kind
-          kubectl -n xev9s rollout status statefulset/mongodb --timeout=180s
-          kubectl -n xev9s rollout status deployment/backend --timeout=180s
-          kubectl -n xev9s rollout status deployment/frontend --timeout=180s
-          python3 scripts/verify_deployment.py \
-            --target-type kubernetes \
-            --release-version "$RELEASE_VERSION" \
-            --target-environment kind-release \
-            --timeout 180 \
-            --output-md deployment-report-k8s.md \
-            --output-json deployment-report-k8s.json
-        timeout-minutes: 20
-
-      - name: Upload deployment evidence
-        if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6a99ed6dc63e7a7e0a5f28d4588 # v6.0.0
+      - name: Upload consolidated release report
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
         with:
-          name: release-deployment-evidence
-          path: deployment-report-*.{md,json}
-          if-no-files-found: ignore
+          name: consolidated-release-report
+          path: |
+            consolidated-release-report.md
+            consolidated-release-report.json
+          retention-days: 30
 
   # Gate 5: protected environment approval is required before promotion.
   gate-5-approval-and-promotion:
     name: 'Gate 5 - Approval and Promotion'
     runs-on: ubuntu-24.04
-    needs: gate-4-deployment
+    needs:
+      - gate-4-deployment
+      - consolidated-release-report
+    if: needs.gate-4-deployment.result == 'success' && needs.consolidated-release-report.result == 'success'
     environment:
       name: release-approval
       url: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
