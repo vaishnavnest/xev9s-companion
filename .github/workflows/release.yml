@@ -163,7 +163,6 @@ jobs:
     name: 'Gate 2 - E2E Integration'
     needs: gate-1-quality
     uses: ./.github/workflows/e2e-integration.yml
-    secrets: inherit
 
   gate-2-dast:
     name: 'Gate 2 - OWASP ZAP DAST'
@@ -171,7 +170,6 @@ jobs:
       - gate-1-quality
       - gate-2-security
     uses: ./.github/workflows/dast-zap.yml
-    secrets: inherit
 
   # Gate 3: build, scan, SBOM and publish the exact immutable images used later.
   gate-3-build:
@@ -311,7 +309,10 @@ jobs:
       target_type: both
       use_published_images: true
       image_manifest_artifact: release-image-manifest
-    secrets: inherit
+    secrets:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
+      VEHICLE_PAIRING_PEPPER: ${{ secrets.VEHICLE_PAIRING_PEPPER }}
 
   consolidated-release-report:
     name: Consolidated Release Report

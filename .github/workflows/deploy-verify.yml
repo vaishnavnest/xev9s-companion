@@ -20,6 +20,13 @@ on:
         type: boolean
         default: false
   workflow_call:
+    secrets:
+      GITHUB_TOKEN:
+        required: true
+      JWT_SECRET_KEY:
+        required: false
+      VEHICLE_PAIRING_PEPPER:
+        required: false
     inputs:
       release_version:
         required: false
