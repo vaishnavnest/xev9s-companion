@@ -43,6 +43,36 @@ def test_valid_vehicle_state_request_and_document(valid_state_payload):
     assert response.state_hash == doc["state_hash"]
 
 
+def test_paused_vehicle_state_round_trips_with_consistent_hash(valid_state_payload):
+    valid_state_payload.update(
+        operating_state="charging",
+        charging_status="paused",
+        charging_power_kw=0.0,
+        state_version=2,
+    )
+
+    request = VehicleStateUpsertRequest(**valid_state_payload)
+    document = create_vehicle_state_document(request)
+    response = VehicleStateResponse(**document)
+
+    assert request.charging_status == "paused"
+    assert response.charging_status == "paused"
+    assert response.operating_state == "charging"
+    assert response.charging_power_kw == 0.0
+    assert response.state_version == 2
+    assert response.state_hash == compute_vehicle_state_hash(valid_state_payload)
+
+    active_state = {
+        **valid_state_payload,
+        "charging_status": "charging",
+        "charging_power_kw": 7.2,
+    }
+    assert compute_vehicle_state_hash(active_state) != response.state_hash
+
+    next_version = {**valid_state_payload, "state_version": 3}
+    assert compute_vehicle_state_hash(next_version) != response.state_hash
+
+
 def test_compute_vehicle_state_hash_is_deterministic_and_sensitive(valid_state_payload):
     h1 = compute_vehicle_state_hash(valid_state_payload)
     h2 = compute_vehicle_state_hash(dict(valid_state_payload))

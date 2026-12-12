@@ -24,7 +24,11 @@ def test_non_scenario_tick_advances_driving_vehicle():
     ):
         mqtt_main.run_mqtt_simulator("XEV-040", telemetry_interval=60.0, scenario=None)
 
-    published = json.loads(client.publish.call_args.args[1])
+    published = next(
+        json.loads(call.args[1])
+        for call in client.publish.call_args_list
+        if call.args[0] == client.telemetry_topic
+    )
     assert published["odometer_km"] > 0.0
     assert published["battery_percentage"] < 80.0
     assert published["speed_kph"] > 0.0

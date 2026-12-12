@@ -1,6 +1,10 @@
+import logging
 from datetime import UTC, datetime
+from math import isfinite
 
 from backend.app.core.trip_config import DEFAULT_BATTERY_CAPACITY_KWH
+
+logger = logging.getLogger(__name__)
 
 
 def normalize_utc_datetime(value: datetime) -> datetime:
@@ -59,3 +63,29 @@ def calculate_energy_consumed(
         return kwh, True
 
     return 0.0, True
+
+
+def resolve_location_description(
+    geocoding_service: object | None,
+    latitude: object,
+    longitude: object,
+) -> str | None:
+    """Safely reverse-geocode coordinates without failing trip operations."""
+    if geocoding_service is None:
+        return None
+    if (
+        isinstance(latitude, bool)
+        or isinstance(longitude, bool)
+        or not isinstance(latitude, (int, float))
+        or not isinstance(longitude, (int, float))
+    ):
+        return None
+    lat, lon = float(latitude), float(longitude)
+    if not (isfinite(lat) and isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    try:
+        result = geocoding_service.reverse_geocode(lat, lon)  # type: ignore[attr-defined]
+    except Exception:
+        logger.warning("Reverse geocoding failed for (%s, %s)", lat, lon, exc_info=True)
+        return None
+    return result if isinstance(result, str) and result.strip() else None

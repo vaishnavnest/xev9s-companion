@@ -74,7 +74,6 @@ class SimulationEngine:
         if "stop_charging_at_target" in preferences:
             self.stop_charging_at_target = bool(preferences["stop_charging_at_target"])
             self._target_preference_set = True
-
         if "schedule_enabled" in preferences:
             self.schedule_enabled = bool(preferences["schedule_enabled"])
         if "scheduled_start_time" in preferences:
@@ -161,8 +160,13 @@ class SimulationEngine:
         current_time: datetime | None = None,
     ) -> None:
         if not self.is_charging_allowed(current_time):
-            self.state.charging_power_kw = 0.0
-            self._update_timestamp()
+            if (
+                self.state.charging_status != ChargingStatus.PAUSED
+                or self.state.charging_power_kw != 0.0
+            ):
+                self.state.charging_status = ChargingStatus.PAUSED
+                self.state.charging_power_kw = 0.0
+                self._update_timestamp()
             return
 
         effective_target = (
@@ -182,6 +186,7 @@ class SimulationEngine:
             return
 
         self.state.battery_percentage += battery_increase
+        self.state.charging_status = ChargingStatus.CHARGING
         self.state.charging_power_kw = self.config.charging_power_kw
         self._update_range()
         self._update_timestamp()

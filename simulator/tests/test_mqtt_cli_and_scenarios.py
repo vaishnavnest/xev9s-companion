@@ -105,8 +105,6 @@ def test_connectivity_loss_restore_suppresses_telemetry_while_offline():
     handler = MagicMock(simulation_engine=engine)
     components = (state, MagicMock(), handler, client)
 
-    # offline_duration_seconds defaults to None in mqtt_cli for CONNECTIVITY_LOSS_RESTORE?
-    # Inject a 10s offline scenario executor directly via create_scenario_executor mock.
     from simulator.scenarios.executor import ScenarioExecutor
     from simulator.scenarios.manager import ScenarioManager
     from simulator.scenarios.models import ScenarioConfig
@@ -117,15 +115,22 @@ def test_connectivity_loss_restore_suppresses_telemetry_while_offline():
         ScenarioConfig(offline_duration_seconds=10),
     )
     executor = ScenarioExecutor(mgr, engine)
+    publication_counts = []
+
+    def sleep_and_interrupt_after_restore(_interval):
+        publication_counts.append(
+            sum(
+                call.args[0] == client.telemetry_topic
+                for call in client.publish.call_args_list
+            )
+        )
+        if len(publication_counts) == 3:
+            raise KeyboardInterrupt
 
     with (
         patch.object(mqtt_main, "create_mqtt_simulator", return_value=components),
         patch.object(mqtt_main, "create_scenario_executor", return_value=executor),
-        patch.object(
-            mqtt_main.time,
-            "sleep",
-            side_effect=[None, KeyboardInterrupt],
-        ),
+        patch.object(mqtt_main.time, "sleep", side_effect=sleep_and_interrupt_after_restore),
     ):
         mqtt_main.run_mqtt_simulator(
             "XEV-001",
@@ -133,10 +138,8 @@ def test_connectivity_loss_restore_suppresses_telemetry_while_offline():
             scenario=ScenarioType.CONNECTIVITY_LOSS_RESTORE,
         )
 
-    telemetry_publishes = [
-        call
-        for call in client.publish.call_args_list
-        if call.args[0] == client.telemetry_topic
-    ]
-    # Loop 1 (t=5s): OFFLINE -> suppressed. Loop 2 (t=10s): ONLINE -> published once.
-    assert len(telemetry_publishes) == 1
+    # Initial telemetry is published; the 5-second offline tick adds no publish.
+    assert publication_counts[0] == 1
+    assert publication_counts[1] == publication_counts[0]
+    # The 10-second tick restores connectivity and allows telemetry publication again.
+    assert publication_counts[2] > publication_counts[1]

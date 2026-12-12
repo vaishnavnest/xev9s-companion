@@ -7,6 +7,7 @@ from backend.app.communication.websocket_manager import WebSocketManager
 from backend.app.core.metrics import TRIPS_PROCESSED_TOTAL
 from backend.app.repositories.trip_repository import TripRepository
 from backend.app.repositories.vehicle_repository import VehicleRepository
+from backend.app.services.geocoding_service import GeocodingService
 from backend.app.services.trip_lifecycle import TripLifecycleManager
 from backend.app.services.trip_service import TripService
 from bson import ObjectId
@@ -77,12 +78,14 @@ def create_trip_runtime(
     database: Database,
     vehicle_repository: VehicleRepository,
     on_trip_completed: Callable[[dict[str, Any]], None] | None = None,
+    geocoding_service: GeocodingService | None = None,
 ) -> tuple[TripRepository, TripService]:
     """Instantiate and wire trip repository, lifecycle manager, and service."""
     trip_repository = TripRepository(database["trips"])
     lifecycle_manager = TripLifecycleManager(
         trip_repository=trip_repository,
         on_trip_completed=on_trip_completed,
+        geocoding_service=geocoding_service,
     )
     trip_service = TripService(
         trip_repository=trip_repository,

@@ -80,6 +80,21 @@ def test_generates_interrupted_charging_telemetry() -> None:
     assert telemetry["charging_status"] == "interrupted"
 
 
+def test_generates_paused_charging_telemetry() -> None:
+    state = VehicleState(
+        vehicle_id="XEV-008",
+        operating_state=OperatingState.CHARGING,
+        charging_status=ChargingStatus.PAUSED,
+        charging_power_kw=0.0,
+    )
+
+    telemetry = generate_telemetry(state)
+
+    assert telemetry["operating_state"] == "charging"
+    assert telemetry["charging_status"] == "paused"
+    assert telemetry["charging_power_kw"] == 0.0
+
+
 def test_timestamp_is_iso_formatted() -> None:
     telemetry = generate_telemetry(
         VehicleState(vehicle_id="XEV-005")

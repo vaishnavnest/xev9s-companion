@@ -66,6 +66,9 @@ services:
         condition: service_healthy
       mosquitto:
         condition: service_started
+      terraform-init:
+        condition: service_completed_successfully  
+        
     networks:
       - xev9s-network
     healthcheck:
@@ -134,6 +137,32 @@ services:
       retries: 5
       start_period: 10s
 
+  
+
+  terraform-init:
+    image: hashicorp/terraform:latest
+    container_name: xev9s-terraform-init
+    working_dir: /workspace
+    volumes:
+      - ./infrastructure/terraform:/workspace
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+      TF_VAR_localstack_endpoint: http://localstack:4566
+    depends_on:
+      localstack:
+        condition: service_healthy
+    entrypoint: >
+      sh -c "
+        terraform init &&
+        terraform apply -auto-approve
+      "
+    networks:
+      - xev9s-network
+
+    
+
   # 7. Background Report Worker (Async Report Processing)
   report-worker:
     build:
@@ -157,6 +186,8 @@ services:
         condition: service_healthy
       localstack:
         condition: service_healthy
+      terraform-init:
+        condition: service_completed_successfully  
     networks:
       - xev9s-network
 

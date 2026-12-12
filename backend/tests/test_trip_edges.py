@@ -86,6 +86,8 @@ def test_driving_start_race_condition_reraise():
     tel = MagicMock(spec=TelemetryPayload)
     tel.operating_state = "driving"
     tel.vehicle_id = "V1"
+    tel.latitude = None
+    tel.longitude = None
 
     with pytest.raises(TripAlreadyActiveError):
         manager._handle_driving_telemetry(tel)

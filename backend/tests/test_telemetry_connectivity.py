@@ -59,6 +59,33 @@ def test_connectivity_called_with_normalized_id_and_received_at():
     )
 
 
+def test_paused_charging_telemetry_counts_as_communication():
+    payload = _make_payload().model_copy(
+        update={
+            "operating_state": "charging",
+            "charging_status": "paused",
+            "charging_power_kw": 0.0,
+        }
+    )
+    telemetry_repo, vehicle_repo, connectivity_service = _make_deps()
+    received_at = payload.timestamp + timedelta(minutes=5)
+    telemetry_repo.save_telemetry.return_value = {
+        "vehicle_id": "XEV9S-001",
+        "received_at": received_at,
+    }
+
+    service = TelemetryService(
+        telemetry_repo,
+        vehicle_repo,
+        connectivity_service=connectivity_service,
+    )
+    service.ingest_telemetry(payload)
+
+    connectivity_service.process_communication.assert_called_once_with(
+        "XEV9S-001", received_at
+    )
+
+
 def test_connectivity_not_called_when_vehicle_inactive():
     payload = _make_payload()
     telemetry_repo, vehicle_repo, connectivity_service = _make_deps()
