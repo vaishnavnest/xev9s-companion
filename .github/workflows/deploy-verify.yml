@@ -21,7 +21,7 @@ on:
         default: false
   workflow_call:
     secrets:
-      GITHUB_TOKEN:
+      GHCR_TOKEN:
         required: true
       JWT_SECRET_KEY:
         required: false
@@ -75,7 +75,7 @@ jobs:
 
       - name: Authenticate to GHCR
         if: inputs.use_published_images == true
-        run: echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+        run: echo '${{ secrets.GHCR_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
 
       - name: Pull published images by immutable digest
         if: inputs.use_published_images == true
@@ -201,7 +201,7 @@ jobs:
 
       - name: Authenticate to GHCR for Kubernetes deployment
         if: inputs.use_published_images == true
-        run: echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+        run: echo '${{ secrets.GHCR_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
 
       - name: Pull Kubernetes images by immutable digest
         if: inputs.use_published_images == true
