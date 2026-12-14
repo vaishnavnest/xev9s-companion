@@ -321,6 +321,7 @@ jobs:
             --release-version "$RELEASE_VERSION" \
             --target-environment "kind-ci" \
             --timeout 45 \
+            --max-restarts 2 \
             --auto-rollback \
             --output-md deployment-report-k8s.md \
             --output-json deployment-report-k8s.json
