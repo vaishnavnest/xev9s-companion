@@ -4,9 +4,27 @@ on:
   push:
     branches:
       - dev
-      - 'release/*'
-      - main
+  workflow_call:
+    inputs:
+      release_version:
+        description: "Release version tag (e.g. 1.0.0 or v1.0.0) when called by release.yml"
+        required: false
+        type: string
+        default: ""
+    outputs:
+      manifest_artifact:
+        description: "Artifact name containing release-image-manifest.json"
+        value: ${{ jobs.publish-build-report.outputs.manifest_artifact }}
+      build_report_artifact:
+        description: "Artifact name containing build-report.md and build-report.json"
+        value: ${{ jobs.publish-build-report.outputs.build_report_artifact }}
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Optional release version tag for manual builds"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -67,8 +85,8 @@ jobs:
           tags: |
             type=sha,format=long,prefix=
             type=sha,format=short,prefix=
-            type=ref,event=branch
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' && inputs.release_version == '' }}
+            type=raw,value=${{ inputs.release_version }},enable=${{ inputs.release_version != '' }}
 
       - name: Build image locally
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
@@ -225,7 +243,7 @@ jobs:
           retention-days: 14
 
 
-  # 3. Publish Comprehensive Consolidated Build & Packaging Report (PRD §4.6.3)
+  # 3. Publish Consolidated Build Report & Immutable Image Manifest (PRD §4.6.3)
   publish-build-report:
     name: Publish Release Build Report
     runs-on: ubuntu-24.04
@@ -233,6 +251,9 @@ jobs:
       - build-and-publish-images
       - build-android-apk
     if: always()
+    outputs:
+      manifest_artifact: release-image-manifest
+      build_report_artifact: release-build-report
 
     steps:
       - name: Checkout repository
@@ -259,6 +280,41 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/generate_build_report.py
+
+      - name: Build Immutable Image Manifest
+        if: needs.build-and-publish-images.result == 'success'
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+          from pathlib import Path
+          records = []
+          for path in sorted(glob.glob("build-meta/build-meta-*.json")):
+              meta = json.loads(Path(path).read_text(encoding="utf-8"))
+              tags = meta.get("tags") or []
+              records.append({
+                  "image_name": meta["image_name"],
+                  "image": meta["repository_ref"],
+                  "tag": os.environ.get("RELEASE_VERSION") or (tags[0].split(":")[-1] if tags else "sha"),
+                  "tags": tags,
+                  "digest": meta["digest"],
+                  "sbom_artifact": meta.get("sbom_artifact"),
+                  "sbom": meta.get("sbom_file"),
+                  "trivy_scan": meta.get("trivy_scan"),
+              })
+          if len(records) != 4 or any(not r["digest"].startswith("sha256:") for r in records):
+              raise SystemExit(f"Expected 4 valid immutable image digests, got {len(records)}")
+          Path("release-image-manifest.json").write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
+          PY
+
+      - name: Upload Immutable Image Manifest
+        if: needs.build-and-publish-images.result == 'success'
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: release-image-manifest
+          path: release-image-manifest.json
+          retention-days: 30
 
       - name: Upload Consolidated Build Report Artefact
         uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0

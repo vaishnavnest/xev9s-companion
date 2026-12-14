@@ -2,7 +2,7 @@ name: OWASP ZAP DAST Scan
 
 on:
   pull_request:
-    branches: [dev, 'release/*', main]
+    branches: ['release/*']
   workflow_dispatch:
 
 permissions:
