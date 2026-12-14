@@ -68,7 +68,6 @@ jobs:
     uses: ./.github/workflows/build-images.yml
     with:
       release_version: ${{ needs.prepare-release.outputs.release_version }}
-    secrets: inherit
 
   verify-release-deployments:
     name: 'Gate 4 - Deploy & Verify Release Digests'
@@ -80,7 +79,10 @@ jobs:
       use_published_images: true
       image_manifest_artifact: ${{ needs.build-release-images.outputs.manifest_artifact }}
       release_version: ${{ needs.prepare-release.outputs.release_version }}
-    secrets: inherit
+    secrets:
+      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+      JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
+      VEHICLE_PAIRING_PEPPER: ${{ secrets.VEHICLE_PAIRING_PEPPER }}
 
   consolidated-release-report:
     name: 'Consolidated Release Report'
