@@ -20,6 +20,11 @@ def _read_json_files(root: Path) -> list[dict[str, Any]]:
         if isinstance(value, dict):
             value["_source_file"] = str(path.relative_to(root))
             records.append(value)
+        elif isinstance(value, list):
+            for item in value:
+                if isinstance(item, dict):
+                    item["_source_file"] = str(path.relative_to(root))
+                    records.append(item)
     return records
 
 
@@ -91,10 +96,14 @@ def render_markdown(report: dict[str, Any]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate consolidated release evidence.")
     parser.add_argument("--evidence-dir", type=Path, default=Path("release-evidence"))
+    parser.add_argument("--output-md", type=Path, default=Path("consolidated-release-report.md"))
+    parser.add_argument("--output-json", type=Path, default=Path("consolidated-release-report.json"))
     args = parser.parse_args()
     report = build_report(args.evidence_dir)
-    Path("consolidated-release-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    Path("consolidated-release-report.md").write_text(render_markdown(report), encoding="utf-8")
+    args.output_json.parent.mkdir(parents=True, exist_ok=True)
+    args.output_md.parent.mkdir(parents=True, exist_ok=True)
+    args.output_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    args.output_md.write_text(render_markdown(report), encoding="utf-8")
     return 0
 
 

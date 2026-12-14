@@ -75,7 +75,11 @@ jobs:
 
       - name: Authenticate to GHCR
         if: inputs.use_published_images == true
-        run: echo '${{ secrets.GHCR_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+        uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_TOKEN }}
 
       - name: Pull published images by immutable digest
         if: inputs.use_published_images == true
@@ -91,7 +95,7 @@ jobs:
         if: inputs.use_published_images == true
         shell: bash
         run: |
-          python - <<'PY'
+          python3 - <<'PY'
           import json
           from pathlib import Path
           records = json.load(open('release-evidence/release-image-manifest.json', encoding='utf-8'))
@@ -104,12 +108,10 @@ jobs:
           lines = ['services:']
           for item in records:
               lines.extend([
-                  f"  {names[item['image_name']}]:",
+                  f"  {names[item['image_name']]}:",
                   f"    image: {item['image']}@{item['digest']}",
-                  '    build: null',
-                  '    pull_policy: always',
               ])
-          Path('release-compose.override.yml').write_text('\\n'.join(lines) + '\\n', encoding='utf-8')
+          Path('release-compose.override.yml').write_text("\n".join(lines) + "\n", encoding='utf-8')
           PY
           docker compose -f docker-compose.yml -f release-compose.override.yml config --quiet
 
@@ -122,8 +124,10 @@ jobs:
       - name: Start LocalStack Simulation Stack from published images
         if: inputs.use_published_images == true
         run: |
-          docker compose -f docker-compose.yml -f release-compose.override.yml pull backend frontend simulator report-worker
-          docker compose -f docker-compose.yml -f release-compose.override.yml up -d mongodb mosquitto localstack terraform-init backend frontend simulator report-worker --no-build
+          docker compose -f docker-compose.yml -f release-compose.override.yml up -d --no-build
+
+      - name: Wait for LocalStack & Backend Readiness and Provision AWS
+        run: |
           for i in $(seq 1 30); do
             if curl -sf http://localhost:4566/_localstack/health > /dev/null && \
                curl -sf http://localhost:8000/health/database > /dev/null; then
@@ -201,16 +205,26 @@ jobs:
 
       - name: Authenticate to GHCR for Kubernetes deployment
         if: inputs.use_published_images == true
-        run: echo '${{ secrets.GHCR_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+        uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_TOKEN }}
 
       - name: Pull Kubernetes images by immutable digest
         if: inputs.use_published_images == true
+        env:
+          RELEASE_TAG: ${{ inputs.release_version || 'rc' }}
         shell: bash
         run: |
-          python - <<'PY'
-          import json, subprocess
+          python3 - <<'PY'
+          import json, os, subprocess
+          tag = os.environ["RELEASE_TAG"]
           for item in json.load(open('release-evidence/release-image-manifest.json', encoding='utf-8')):
-              subprocess.run(['docker', 'pull', f"{item['image']}@{item['digest']}"], check=True)
+              digest_ref = f"{item['image']}@{item['digest']}"
+              tag_ref = f"{item['image']}:{tag}"
+              subprocess.run(['docker', 'pull', digest_ref], check=True)
+              subprocess.run(['docker', 'tag', digest_ref, tag_ref], check=True)
           PY
 
       - name: Build Platform Images
@@ -239,12 +253,14 @@ jobs:
 
       - name: Load published digest images into kind
         if: inputs.use_published_images == true
+        env:
+          RELEASE_TAG: ${{ inputs.release_version || 'rc' }}
         run: |
           kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
           kubectl wait --namespace ingress-nginx --for=condition=ready pod --selector=app.kubernetes.io/component=controller --timeout=120s
-          while IFS= read -r image_ref; do
-            kind load docker-image "$image_ref" --name xev9s-cluster
-          done < <(jq -r '.[] | .image + "@" + .digest' release-evidence/release-image-manifest.json)
+          while IFS= read -r image_base; do
+            kind load docker-image "${image_base}:${RELEASE_TAG}" --name xev9s-cluster
+          done < <(jq -r '.[].image' release-evidence/release-image-manifest.json)
 
       - name: Deploy Release to kind
         env:
@@ -252,6 +268,7 @@ jobs:
           PAIRING_PEPPER: ${{ secrets.VEHICLE_PAIRING_PEPPER || 'ci-ephemeral-pairing-pepper-value' }}
           SIMULATE_FAILURE: ${{ inputs.simulate_failure }}
           USE_PUBLISHED_IMAGES: ${{ inputs.use_published_images }}
+          RELEASE_TAG: ${{ inputs.release_version || 'rc' }}
         run: |
           kubectl apply -f infrastructure/k8s/base/namespace.yaml
           kubectl -n xev9s create secret generic xev9s-secrets \
@@ -261,10 +278,10 @@ jobs:
             --dry-run=client -o yaml | kubectl apply -f -
           kubectl apply -k infrastructure/k8s/overlays/kind
           if [ "$USE_PUBLISHED_IMAGES" = "true" ]; then
-            backend_image=$(jq -r '.[] | select(.image_name == "xev9s-backend") | .image + "@" + .digest' release-evidence/release-image-manifest.json)
-            frontend_image=$(jq -r '.[] | select(.image_name == "xev9s-flutter-web") | .image + "@" + .digest' release-evidence/release-image-manifest.json)
-            simulator_image=$(jq -r '.[] | select(.image_name == "xev9s-vehicle-simulator") | .image + "@" + .digest' release-evidence/release-image-manifest.json)
-            worker_image=$(jq -r '.[] | select(.image_name == "xev9s-report-worker") | .image + "@" + .digest' release-evidence/release-image-manifest.json)
+            backend_image=$(jq -r '.[] | select(.image_name == "xev9s-backend") | .image' release-evidence/release-image-manifest.json):${RELEASE_TAG}
+            frontend_image=$(jq -r '.[] | select(.image_name == "xev9s-flutter-web") | .image' release-evidence/release-image-manifest.json):${RELEASE_TAG}
+            simulator_image=$(jq -r '.[] | select(.image_name == "xev9s-vehicle-simulator") | .image' release-evidence/release-image-manifest.json):${RELEASE_TAG}
+            worker_image=$(jq -r '.[] | select(.image_name == "xev9s-report-worker") | .image' release-evidence/release-image-manifest.json):${RELEASE_TAG}
             kubectl -n xev9s set image deployment/backend backend="$backend_image"
             kubectl -n xev9s set image deployment/frontend frontend="$frontend_image"
             kubectl -n xev9s set image deployment/simulator simulator="$simulator_image"
