@@ -21,6 +21,8 @@ on:
         default: false
 
 permissions:
+  actions: read
+  checks: read
   contents: write
   packages: write
   pull-requests: write
