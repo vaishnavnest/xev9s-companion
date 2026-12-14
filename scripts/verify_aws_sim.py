@@ -19,7 +19,7 @@ COMPOSE_CONTAINERS = [
     ("mosquitto", "xev9s-mosquitto"),
     ("backend", "xev9s-backend"),
     ("frontend", "xev9s-frontend"),
-    ("simulator", "xev9s-vehicle-simulator"),
+    ("simulator", "xev9s-simulator"),
     ("localstack", "xev9s-localstack"),
     ("report-worker", "xev9s-report-worker"),
 ]
@@ -129,7 +129,10 @@ def collect_aws_sim_live(
 
     failed = [w["app"] for w in workloads if not w["ready"]]
     if failed and auto_rollback:
-        rc, out, err = _run_cmd(["docker", "compose", "-f", compose_file, "up", "-d", "--no-build", *failed], timeout_s=60)
+        compose_args = ["-f", compose_file]
+        if Path("release-compose.override.yml").exists():
+            compose_args.extend(["-f", "release-compose.override.yml"])
+        rc, out, err = _run_cmd(["docker", "compose", *compose_args, "up", "-d", "--no-build", *failed], timeout_s=60)
         rollback = {
             "triggered": True,
             "target": ", ".join(failed),
