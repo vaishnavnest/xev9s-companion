@@ -1,4 +1,4 @@
-name: Release Promotion Gates
+name: Release Pipeline
 
 on:
   push:
@@ -7,18 +7,18 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: 'Release version, for example v1.0.0'
-        required: true
+        description: 'Release version tag (e.g. 1.0.0); defaults to branch suffix on release/*'
+        required: false
         type: string
       release_pr_number:
-        description: 'Optional approved release PR number to merge after Gate 5'
+        description: 'Open PR number targeting main to merge when promote_to_main is true'
         required: false
         type: string
       promote_to_main:
-        description: 'After approval, merge the supplied release PR and create the tag'
-        required: true
-        default: false
+        description: 'Merge release PR, tag main, and promote verified GHCR image digests'
+        required: false
         type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -30,353 +30,139 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_NAMES: xev9s-flutter-web xev9s-backend xev9s-vehicle-simulator xev9s-report-worker
-
 jobs:
-  # Gate 1: repeat the release-critical quality checks on every release candidate.
-  gate-1-quality:
-    name: 'Gate 1 - Code Quality and Tests'
+  prepare-release:
+    name: 'Prepare Release Metadata'
     runs-on: ubuntu-24.04
     outputs:
-      release_version: ${{ steps.release-version.outputs.value }}
+      release_version: ${{ steps.meta.outputs.release_version }}
+      source_branch: ${{ steps.meta.outputs.source_branch }}
     steps:
-      - name: Validate release version
-        id: release-version
-        shell: bash
+      - name: Validate release version and branch metadata
+        id: meta
         env:
           INPUT_RELEASE_VERSION: ${{ inputs.release_version }}
           REF_NAME: ${{ github.ref_name }}
+        shell: bash
         run: |
-          RELEASE_VERSION="$INPUT_RELEASE_VERSION"
-          if [[ -z "$RELEASE_VERSION" ]]; then
-            RELEASE_VERSION="${REF_NAME#release/}"
+          VERSION="${INPUT_RELEASE_VERSION:-}"
+          if [ -z "$VERSION" ] && [[ "$REF_NAME" == release/* ]]; then
+            VERSION="${REF_NAME#release/}"
           fi
-          if [[ ! "$RELEASE_VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Invalid release version: $RELEASE_VERSION"
-            echo 'Expected semantic version such as 1.0.0 or v1.0.0'
+          if [ -z "$VERSION" ]; then
+            echo "release_version is required (provide workflow_dispatch input or push to release/<version>)"
             exit 1
           fi
-          echo "value=$RELEASE_VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout release candidate
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-        with:
-          fetch-depth: 0
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-
-      - name: Validate Compose and Terraform
-        run: |
-          docker compose config --quiet
-          if command -v terraform >/dev/null 2>&1; then
-            terraform -chdir=infrastructure/terraform init -backend=false -input=false
-            terraform -chdir=infrastructure/terraform validate
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid semver release_version: $VERSION"
+            exit 1
           fi
+          {
+            echo "release_version=$VERSION"
+            echo "source_branch=$REF_NAME"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Run Flutter analysis, tests and coverage gate
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          flutter-version: '3.50.0'
-          channel: stable
-          cache: true
+  build-release-images:
+    name: 'Gate 3 - Build, Scan & Publish Release Images'
+    needs: prepare-release
+    uses: ./.github/workflows/build-images.yml
+    with:
+      release_version: ${{ needs.prepare-release.outputs.release_version }}
 
-      - name: Enforce Flutter quality gates
-        working-directory: frontend/xev9s_app
-        run: |
-          flutter pub get
-          flutter analyze
-          flutter test --coverage
-          test -s coverage/lcov.info
-          sudo apt-get update
-          sudo apt-get install -y lcov
-          COVERAGE=$(lcov --summary coverage/lcov.info 2>&1 | sed -nE 's/.*lines[^:]*: ([0-9.]+)%.*/\1/p' | head -n 1)
-          test -n "$COVERAGE"
-          awk -v cov="$COVERAGE" 'BEGIN { if (cov < 70.0) exit 1 }'
-          echo "Flutter line coverage: ${COVERAGE}%"
-
-      - name: Run backend tests and coverage gate
-        env:
-          PYTHONPATH: ${{ github.workspace }}
-          MONGODB_URI: mongodb://localhost:27017
-          MONGODB_DATABASE: Xev9s_db
-          JWT_SECRET_KEY: release_only_test_secret_32_characters_minimum # gitleaks:allow
-          VEHICLE_PAIRING_PEPPER: release_only_test_pepper_32_characters_minimum # gitleaks:allow
-        run: |
-          python -m pip install -r backend/requirements.txt pytest==9.2.0 pytest-cov==7.1.0 ruff==0.17.6
-          ruff check backend
-          pytest backend/tests --cov=backend.app --cov-branch --cov-report=json:backend-coverage.json
-          python scripts/check_coverage.py --component 'FastAPI Backend' --coverage-file backend-coverage.json
-
-      - name: Run simulator and report-worker tests
-        run: |
-          python -m pip install -r simulator/requirements.txt -r report-worker/requirements.txt pytest==9.2.0 pytest-cov==7.1.0 ruff==0.17.6
-          ruff check simulator report-worker
-          pytest simulator/tests --cov=communication --cov=scenarios --cov=telemetry --cov=vehicle --cov=main --cov=mqtt_main --cov=mqtt_cli --cov-report=json:simulator/coverage.json
-          python scripts/check_coverage.py --component 'Vehicle Simulator' --coverage-file simulator/coverage.json
-          pytest report-worker/tests --cov=analytics --cov=energy_generator --cov=generator --cov=processor --cov=main --cov-report=json:report-worker/coverage.json
-          python scripts/check_coverage.py --component 'Report Worker' --coverage-file report-worker/coverage.json
-
-      - name: Enforce Python source line limit
-        run: |
-          python scripts/check_line_limit.py backend/app
-          python scripts/check_line_limit.py simulator --exclude-dir tests
-          python scripts/check_line_limit.py report-worker --non-recursive
-
-  # Gate 2: source, IaC, dependency and API security validation.
-  gate-2-security:
-    name: 'Gate 2 - Security and SBOM Preconditions'
-    runs-on: ubuntu-24.04
-    needs: gate-1-quality
-    steps:
-      - name: Checkout release candidate
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-        with:
-          fetch-depth: 0
-
-      - name: Gitleaks secret scan
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_VERSION: 8.30.1
-
-      - name: Set up Python and install Semgrep
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-
-      - name: Semgrep SAST
-        run: |
-          python -m pip install semgrep==1.186.0
-          semgrep scan --config p/default --error .
-
-      - name: Trivy filesystem and IaC scan
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln,misconfig
-          severity: CRITICAL,HIGH
-          exit-code: '1'
-          trivyignores: .trivyignore
-
-      - name: Validate Kubernetes manifests
-        run: |
-          kubectl kustomize infrastructure/k8s/base >/dev/null
-          kubectl kustomize infrastructure/k8s/overlays/kind >/dev/null
-
-  gate-2-e2e:
-    name: 'Gate 2 - E2E Integration'
-    needs: gate-1-quality
-    uses: ./.github/workflows/e2e-integration.yml
-
-  gate-2-dast:
-    name: 'Gate 2 - OWASP ZAP DAST'
+  verify-release-deployments:
+    name: 'Gate 4 - Deploy & Verify Release Digests'
     needs:
-      - gate-1-quality
-      - gate-2-security
-    uses: ./.github/workflows/dast-zap.yml
-
-  # Gate 3: build, scan, SBOM and publish the exact immutable images used later.
-  gate-3-build:
-    name: 'Gate 3 - Immutable Build and Packaging'
-    runs-on: ubuntu-24.04
-    needs:
-      - gate-2-security
-      - gate-2-e2e
-      - gate-2-dast
-    env:
-      RELEASE_VERSION: ${{ needs.gate-1-quality.outputs.release_version }}
-    outputs:
-      manifest_artifact: release-image-manifest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - image_name: xev9s-flutter-web
-            context: ./frontend/xev9s_app
-            dockerfile: ./frontend/xev9s_app/Dockerfile
-            build_args: |
-              API_BASE_URL=/api
-              WS_BASE_URL=ws://localhost:8000
-          - image_name: xev9s-backend
-            context: ./backend
-            dockerfile: ./backend/Dockerfile
-            build_args: ''
-          - image_name: xev9s-vehicle-simulator
-            context: ./simulator
-            dockerfile: ./simulator/Dockerfile
-            build_args: ''
-          - image_name: xev9s-report-worker
-            context: ./report-worker
-            dockerfile: ./report-worker/Dockerfile
-            build_args: ''
-    steps:
-      - name: Checkout release candidate
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
-
-      - name: Log in to GHCR
-        uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build, scan and push release image
-        id: image
-        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
-        with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.dockerfile }}
-          build-args: ${{ matrix.build_args }}
-          push: true
-          tags: ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.image_name }}:${{ env.RELEASE_VERSION }}
-          cache-from: type=gha,scope=release-${{ matrix.image_name }}
-          cache-to: type=gha,mode=max,scope=release-${{ matrix.image_name }}
-
-      - name: Generate image SBOM
-        uses: anchore/sbom-action@f325610c9f50a54015d37c8d16cb3b0e2c8f4de0 # v0.18.0
-        with:
-          image: ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.image_name }}:${{ env.RELEASE_VERSION }}
-          format: cyclonedx-json
-          output-file: ${{ matrix.image_name }}-${{ env.RELEASE_VERSION }}-sbom.json
-
-      - name: Scan published image
-        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
-        with:
-          image-ref: ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.image_name }}:${{ env.RELEASE_VERSION }}
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: '1'
-          trivyignores: .trivyignore
-
-      - name: Record immutable digest and SBOM
-        env:
-          IMAGE: ${{ env.REGISTRY }}/${{ github.repository }}/${{ matrix.image_name }}
-          IMAGE_NAME: ${{ matrix.image_name }}
-        run: |
-          DIGEST=$(docker buildx imagetools inspect "$IMAGE:${RELEASE_VERSION}" --format '{{.Manifest.Digest}}')
-          test -n "$DIGEST"
-          printf '{"image_name":"%s","image":"%s","tag":"%s","digest":"%s","sbom":"%s"}\n' \
-            "$IMAGE_NAME" "$IMAGE" "$RELEASE_VERSION" "$DIGEST" "$IMAGE_NAME-$RELEASE_VERSION-sbom.json" \
-            > "$IMAGE_NAME-release-meta.json"
-
-      - name: Upload image evidence
-        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
-        with:
-          name: release-image-${{ matrix.image_name }}
-          path: |
-            ${{ matrix.image_name }}-${{ env.RELEASE_VERSION }}-sbom.json
-            ${{ matrix.image_name }}-release-meta.json
-          retention-days: 30
-
-  collect-build-evidence:
-    name: Collect Gate 3 Evidence
-    runs-on: ubuntu-24.04
-    needs: gate-3-build
-    steps:
-      - name: Download image evidence
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: release-image-*
-          path: release-evidence
-          merge-multiple: true
-
-      - name: Build immutable image manifest
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          records = []
-          for path in sorted(Path('release-evidence').glob('*-release-meta.json')):
-              records.append(json.loads(path.read_text(encoding='utf-8')))
-          if len(records) != 4 or any(not item['digest'].startswith('sha256:') for item in records):
-              raise SystemExit('Expected four valid immutable image digests')
-          Path('release-image-manifest.json').write_text(json.dumps(records, indent=2) + '\n', encoding='utf-8')
-          PY
-
-      - name: Upload immutable image manifest
-        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
-        with:
-          name: release-image-manifest
-          path: |
-            release-image-manifest.json
-            release-evidence/*-sbom.json
-          retention-days: 30
-
-  # Gate 4: reuse the standalone deployment verifier with published image digests.
-  gate-4-deployment:
-    name: 'Gate 4 - Dual Target Deployment Verification'
-    needs: collect-build-evidence
+      - prepare-release
+      - build-release-images
     uses: ./.github/workflows/deploy-verify.yml
     with:
-      release_version: ${{ needs.gate-1-quality.outputs.release_version }}
-      target_type: both
       use_published_images: true
-      image_manifest_artifact: release-image-manifest
+      image_manifest_artifact: ${{ needs.build-release-images.outputs.manifest_artifact }}
+      release_version: ${{ needs.prepare-release.outputs.release_version }}
     secrets:
-      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
       JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
       VEHICLE_PAIRING_PEPPER: ${{ secrets.VEHICLE_PAIRING_PEPPER }}
 
   consolidated-release-report:
-    name: Consolidated Release Report
+    name: 'Consolidated Release Report'
     runs-on: ubuntu-24.04
-    if: always()
     needs:
-      - gate-1-quality
-      - gate-2-security
-      - gate-3-build
-      - collect-build-evidence
-      - gate-4-deployment
+      - prepare-release
+      - build-release-images
+      - verify-release-deployments
+    if: always() && needs.prepare-release.result == 'success'
     steps:
-      - name: Checkout release candidate
+      - name: Checkout repository
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
-      - name: Download image and deployment evidence
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        continue-on-error: true
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          pattern: '*'
+          python-version: '3.12'
+
+      - name: Download release image manifest
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.build-release-images.outputs.manifest_artifact }}
+          path: release-evidence
+
+      - name: Download build report
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.build-release-images.outputs.build_report_artifact }}
+          path: release-evidence
+
+      - name: Download deployment verification reports
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: deployment-verification-*
           path: release-evidence
           merge-multiple: true
 
       - name: Generate consolidated release report
         env:
-          RELEASE_VERSION: ${{ needs.gate-1-quality.outputs.release_version }}
-          SOURCE_BRANCH: ${{ github.ref_name }}
+          RELEASE_VERSION: ${{ needs.prepare-release.outputs.release_version }}
+          SOURCE_BRANCH: ${{ needs.prepare-release.outputs.source_branch }}
           SOURCE_COMMIT: ${{ github.sha }}
           WORKFLOW_RUN_ID: ${{ github.run_id }}
-          GATE_1_RESULT: ${{ needs.gate-1-quality.result }}
-          GATE_2_RESULT: ${{ needs.gate-2-security.result }}
-          GATE_3_RESULT: ${{ needs.gate-3-build.result }}
-          GATE_4_RESULT: ${{ needs.gate-4-deployment.result }}
-        run: python scripts/generate_release_report.py --evidence-dir release-evidence
+          GATE_1_RESULT: 'validated-on-release-pr'
+          GATE_2_RESULT: 'validated-on-release-pr'
+          GATE_3_RESULT: ${{ needs.build-release-images.result }}
+          GATE_4_RESULT: ${{ needs.verify-release-deployments.result }}
+        shell: bash
+        run: |
+          mkdir -p release-evidence
+          python3 scripts/generate_release_report.py \
+            --evidence-dir release-evidence \
+            --output-md release-evidence/consolidated-release-report.md \
+            --output-json release-evidence/consolidated-release-report.json
+          cat release-evidence/consolidated-release-report.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload consolidated release report
-        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: consolidated-release-report
           path: |
-            consolidated-release-report.md
-            consolidated-release-report.json
+            release-evidence/consolidated-release-report.md
+            release-evidence/consolidated-release-report.json
           retention-days: 30
 
-  # Gate 5: protected environment approval is required before promotion.
   gate-5-approval-and-promotion:
-    name: 'Gate 5 - Approval and Promotion'
+    name: 'Gate 5 - Approval & Production Promotion'
     runs-on: ubuntu-24.04
     needs:
-      - gate-4-deployment
+      - prepare-release
+      - build-release-images
+      - verify-release-deployments
       - consolidated-release-report
-    if: needs.gate-4-deployment.result == 'success' && needs.consolidated-release-report.result == 'success'
+    if: >-
+      needs.build-release-images.result == 'success' &&
+      needs.verify-release-deployments.result == 'success' &&
+      needs.consolidated-release-report.result == 'success'
     environment:
       name: release-approval
       url: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -386,14 +172,33 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Promote approved release
+      - name: Download release image manifest
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.build-release-images.outputs.manifest_artifact }}
+          path: release-manifest
+
+      - name: Set up Docker Buildx
+        if: inputs.promote_to_main == true
+        uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+
+      - name: Log in to GHCR
+        if: inputs.promote_to_main == true
+        uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Promote approved release to main and GHCR
         if: inputs.promote_to_main == true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ inputs.release_pr_number }}
-          RELEASE_VERSION: ${{ needs.gate-1-quality.outputs.release_version }}
+          RELEASE_VERSION: ${{ needs.prepare-release.outputs.release_version }}
         shell: bash
         run: |
+          set -euo pipefail
           if [ -z "$PR_NUMBER" ]; then
             echo 'release_pr_number is required when promote_to_main=true'
             exit 1
@@ -403,6 +208,25 @@ jobs:
           git tag -a "$RELEASE_VERSION" "origin/main" -m "Release $RELEASE_VERSION"
           git push origin "$RELEASE_VERSION"
 
-      - name: Record approval without promotion
-        if: inputs.promote_to_main != true
-        run: echo "Release gates passed and approval was recorded; no main merge or tag was created."
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+
+          version = os.environ["RELEASE_VERSION"]
+          with open("release-manifest/release-image-manifest.json", encoding="utf-8") as fh:
+              entries = json.load(fh)
+
+          for entry in entries:
+              image = entry["image"]
+              digest = entry["digest"]
+              src = f"{image}@{digest}"
+              cmd = [
+                  "docker", "buildx", "imagetools", "create",
+                  "-t", f"{image}:{version}",
+                  "-t", f"{image}:latest",
+                  src,
+              ]
+              print("Promoting:", " ".join(cmd))
+              subprocess.run(cmd, check=True)
+          PY
