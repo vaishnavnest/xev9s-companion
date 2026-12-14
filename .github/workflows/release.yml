@@ -232,4 +232,3 @@ jobs:
               print("Promoting:", " ".join(cmd))
               subprocess.run(cmd, check=True)
           PY
-8
