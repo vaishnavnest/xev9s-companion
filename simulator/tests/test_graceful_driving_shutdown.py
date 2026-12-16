@@ -164,3 +164,34 @@ def test_shutdown_cleans_up_when_stop_mutate_and_disconnect_fail(tmp_path):
     persist_fn.assert_called_once()
     mqtt_client.disconnect.assert_called_once()
     assert outbox._conn is None
+
+
+def test_shutdown_waits_for_pending_ack_and_handles_timeout(tmp_path):
+    state = VehicleState(vehicle_id="XEV-006", operating_state=OperatingState.PARKED)
+    coordinator = StateCoordinator(state)
+    controller = ScenarioControlHandler(state, SimulationEngine(state, coordinator=coordinator), coordinator=coordinator)
+    mqtt_client = _mock_mqtt_client("XEV-006")
+    outbox = TelemetryOutbox(tmp_path / "ack_wait.db")
+    outbox.enqueue("evt-wait", "XEV-006", {"vehicle_id": "XEV-006"})
+    checks = {"n": 0}
+
+    def _delete_on_second_poll(_secs):
+        checks["n"] += 1
+        if checks["n"] >= 2:
+            outbox.delete_acknowledged("evt-wait", "XEV-006")
+
+    shutdown = SimulatorShutdown(state, coordinator, controller, lambda: None, MagicMock(), mqtt_client, outbox, deque(), deque())
+    with patch("simulator.vehicle.shutdown.time.sleep", side_effect=_delete_on_second_poll):
+        assert shutdown.execute() is True
+    assert checks["n"] == 2
+    assert outbox._conn is None
+
+    outbox2 = TelemetryOutbox(tmp_path / "ack_timeout.db")
+    outbox2.enqueue("evt-stay", "XEV-006", {"vehicle_id": "XEV-006"})
+    shutdown2 = SimulatorShutdown(state, coordinator, controller, lambda: None, MagicMock(), mqtt_client, outbox2, deque(), deque())
+    with patch("simulator.vehicle.shutdown.time.monotonic", side_effect=[0.0, 0.1, 2.0]), patch("simulator.vehicle.shutdown.time.sleep"):
+        assert shutdown2.execute() is True
+    assert outbox2._conn is None
+    reopened = TelemetryOutbox(tmp_path / "ack_timeout.db")
+    assert reopened.count_pending("XEV-006") == 1
+    reopened.close()
