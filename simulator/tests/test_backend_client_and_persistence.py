@@ -1,7 +1,6 @@
 from unittest.mock import MagicMock
 
 import pytest
-
 from simulator.scenarios.control_handler import ScenarioControlHandler
 from simulator.scenarios.execution_models import ConnectivityStatus
 from simulator.telemetry.generator import generate_telemetry
