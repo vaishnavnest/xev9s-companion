@@ -110,12 +110,11 @@ class ScenarioControlHandler:
             **extra,
         })
 
-    def _queue_abort_event(self, action: str, session_id: str | None = None) -> None:
+    def _queue_abort_event(self, action: str, session_id: str | None = None, emit_driving: bool = True) -> None:
         scenario = self.executor.manager.selected_scenario if self.executor else None
-        if scenario in (
-            ScenarioType.DRIVING_ROUTE, ScenarioType.COMPLETED_JOURNEY,
-            ScenarioType.CHARGING_TO_TARGET, ScenarioType.CHARGING_INTERRUPTION,
-        ):
+        charging = (ScenarioType.CHARGING_TO_TARGET, ScenarioType.CHARGING_INTERRUPTION)
+        driving = (ScenarioType.DRIVING_ROUTE, ScenarioType.COMPLETED_JOURNEY)
+        if scenario in charging or (emit_driving and scenario in driving):
             extra: dict[str, Any] = {"scenario": scenario.value, "action": action}
             if session_id is not None:
                 extra["session_id"] = session_id
@@ -160,7 +159,7 @@ class ScenarioControlHandler:
             self._queue_event("scenario_low_battery_configured", threshold=None)
         return {"status": "SUCCESS", "action": "select", "scenario": scenario.value, "scenario_status": new_executor.manager.status.value}
 
-    def stop_if_running(self) -> bool:
+    def stop_if_running(self, emit_driving_abort: bool = True) -> bool:
         """Stop the active scenario safely under the controller lock."""
         with self._lock:
             if self.executor is None or self.executor.manager.status != ScenarioStatus.RUNNING:
@@ -169,7 +168,7 @@ class ScenarioControlHandler:
             self.executor.stop()
             if self.charging_tracker is not None:
                 self.charging_tracker.reset()
-            self._queue_abort_event("stop", session_id)
+            self._queue_abort_event("stop", session_id, emit_driving=emit_driving_abort)
             return True
 
     def step(

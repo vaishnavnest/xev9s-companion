@@ -60,7 +60,7 @@ class SimulatorShutdown:
 
         stopped_running = False
         try:
-            stopped_running = bool(self._controller.stop_if_running())
+            stopped_running = bool(self._controller.stop_if_running(emit_driving_abort=False))
         except Exception:
             logger.warning("Failed to stop active scenario during shutdown", exc_info=True)
 

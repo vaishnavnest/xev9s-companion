@@ -59,7 +59,7 @@ def test_ctrl_c_during_driving_parks_persists_and_publishes_final_telemetry(tmp_
 
     scenario_msgs = [json.loads(c.args[1]) for c in mqtt_client.publish.call_args_list if c.args[0] == mqtt_client.scenario_events_topic]
     telemetry_msgs = [json.loads(c.args[1]) for c in mqtt_client.publish.call_args_list if c.args[0] == mqtt_client.telemetry_topic]
-    assert any(m["event_type"] == "scenario_aborted" for m in scenario_msgs)
+    assert not any(m["event_type"] == "scenario_aborted" for m in scenario_msgs)
     assert telemetry_msgs[-1]["operating_state"] == "parked"
     assert telemetry_msgs[-1]["speed_kph"] == 0.0
     assert telemetry_msgs[-1]["state_hash"] == compute_state_hash(state)
