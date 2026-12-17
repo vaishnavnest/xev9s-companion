@@ -1,4 +1,5 @@
 import logging
+import time
 from collections import deque
 from collections.abc import Callable
 from threading import Lock
@@ -9,7 +10,7 @@ from simulator.communication.mqtt_handlers import publish_telemetry_and_events
 from simulator.communication.telemetry_publisher import TelemetryPublisher
 from simulator.scenarios.control_handler import ScenarioControlHandler
 from simulator.telemetry.generator import generate_telemetry
-from simulator.telemetry.outbox import TelemetryOutbox
+from simulator.telemetry.outbox import OutboxStorageError, TelemetryOutbox
 from simulator.vehicle.state import ChargingStatus, OperatingState, VehicleState
 from simulator.vehicle.state_coordinator import StateCoordinator
 
@@ -106,6 +107,8 @@ class SimulatorShutdown:
                 except Exception:
                     logger.warning("Failed to publish final telemetry during shutdown", exc_info=True)
 
+        self._wait_for_pending_acks()
+
         try:
             self._mqtt_client.disconnect()
         except Exception:
@@ -115,3 +118,23 @@ class SimulatorShutdown:
         except Exception:
             logger.warning("Error closing telemetry outbox during shutdown", exc_info=True)
         return True
+
+    def _wait_for_pending_acks(self, timeout_seconds: float = 1.5) -> None:
+        """Wait briefly for in-flight telemetry acks before closing MQTT/outbox."""
+        if not getattr(self._mqtt_client, "is_connected", False):
+            return
+        vehicle_id = getattr(self._state, "vehicle_id", None)
+        if not isinstance(vehicle_id, str) or not vehicle_id.strip():
+            return
+        deadline = time.monotonic() + max(0.0, timeout_seconds)
+        try:
+            while self._outbox.count_pending(vehicle_id) > 0:
+                if time.monotonic() >= deadline:
+                    logger.warning(
+                        "Timed out waiting for %s pending telemetry ack(s) during shutdown",
+                        self._outbox.count_pending(vehicle_id),
+                    )
+                    break
+                time.sleep(0.05)
+        except (OutboxStorageError, RuntimeError, OSError, KeyboardInterrupt, StopIteration):
+            logger.warning("Interrupted or failed waiting for pending telemetry acks during shutdown")
